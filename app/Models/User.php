@@ -167,7 +167,7 @@ class User extends Authenticatable
 
     public function isPmh(): bool
     {
-        return $this->role === 'pmh';
+        return $this->role === 'pmh' && session('active_role', 'pmh') !== 'pm';
     }
 
     public function isPresales(): bool
@@ -182,6 +182,6 @@ class User extends Authenticatable
 
     public function canSwitchToPm(): bool
     {
-        return $this->role === 'pmh' && $this->can_act_as_pm === true;
+        return $this->role === 'pmh' && (bool) $this->can_act_as_pm;
     }
 }

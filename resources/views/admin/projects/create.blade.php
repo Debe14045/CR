@@ -55,11 +55,15 @@
                         <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
                             Pilih Klien Pemilik Proyek <span style="color: #EF4444;">*</span>
                         </label>
-                        <select name="client_id" class="form-select @error('client_id') is-invalid @enderror" required
+                        <select name="client_id" id="client_select" class="form-select @error('client_id') is-invalid @enderror" required
+                                onchange="generateAutoProjectCode()"
                                 style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
                             <option value="">-- Pilih Perusahaan Klien --</option>
                             @foreach($clients as $client)
-                                <option value="{{ $client->id }}" {{ old('client_id', $selectedClientId) == $client->id ? 'selected' : '' }}>
+                                <option value="{{ $client->id }}"
+                                        data-company="{{ $client->company }}"
+                                        data-nickname="{{ $client->nickname }}"
+                                        {{ old('client_id', $selectedClientId) == $client->id ? 'selected' : '' }}>
                                     {{ $client->company }} {{ $client->nickname ? '('.$client->nickname.')' : '' }}
                                 </option>
                             @endforeach
@@ -73,14 +77,21 @@
                     </div>
 
                     <div class="col-md-3 col-12">
-                        <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
-                            Kode Proyek <span style="color: #EF4444;">*</span>
-                        </label>
-                        <input type="text" name="kode_proyek" maxlength="50" class="form-control font-monospace text-uppercase @error('kode_proyek') is-invalid @enderror"
-                               placeholder="Contoh: PRJ-BCA-001"
-                               value="{{ old('kode_proyek') }}" required
-                               style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
-                        <div class="form-text small" style="font-size: 0.74rem; color: #64748B;">Kode unik identifikasi proyek sistem.</div>
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <label class="form-label fw-bold mb-0" style="font-size: 0.78rem; color: #0F172A;">
+                                Kode Proyek <span style="color: #EF4444;">*</span>
+                            </label>
+                            <span class="badge" style="background: #E2E8F0; color: #475569; font-size: 0.68rem; font-weight: 700; border-radius: 4px;">
+                                <i class="bi bi-magic me-1"></i>Otomatis
+                            </span>
+                        </div>
+                        <input type="text" id="kode_proyek_display" disabled
+                               class="form-control text-uppercase font-monospace @error('kode_proyek') is-invalid @enderror"
+                               placeholder="Otomatis dibuat sistem (Contoh: PRJ-BCA-001)"
+                               value="{{ old('kode_proyek') }}"
+                               style="background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 600; color: #64748B; cursor: not-allowed;">
+                        <input type="hidden" name="kode_proyek" id="kode_proyek_hidden" value="{{ old('kode_proyek') }}">
+                        <div class="form-text small" style="font-size: 0.74rem; color: #64748B;">Kode unik proyek dibuat otomatis oleh sistem dan terkunci (disabled).</div>
                         @error('kode_proyek')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
@@ -90,9 +101,10 @@
                         <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
                             Nama Proyek / Sistem <span style="color: #EF4444;">*</span>
                         </label>
-                        <input type="text" name="nama_proyek" maxlength="255" class="form-control @error('nama_proyek') is-invalid @enderror"
+                        <input type="text" name="nama_proyek" id="nama_proyek_input" maxlength="150" class="form-control @error('nama_proyek') is-invalid @enderror"
                                placeholder="Contoh: Implementasi Payment Gateway QRIS"
                                value="{{ old('nama_proyek') }}" required
+                               oninput="generateAutoProjectCode()"
                                style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
                         @error('nama_proyek')
                             <div class="invalid-feedback">{{ $message }}</div>
@@ -105,7 +117,7 @@
                         <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
                             Deskripsi Lingkup Pekerjaan <span class="text-muted fw-normal small">(Opsional)</span>
                         </label>
-                        <textarea name="deskripsi" rows="3" maxlength="65535" class="form-control @error('deskripsi') is-invalid @enderror"
+                        <textarea name="deskripsi" rows="3" maxlength="250" class="form-control @error('deskripsi') is-invalid @enderror"
                                   placeholder="Jelaskan gambaran umum sistem atau ruang lingkup proyek yang disepakati..."
                                   style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">{{ old('deskripsi') }}</textarea>
                         @error('deskripsi')
@@ -132,4 +144,53 @@
     </form>
 
 </div>
+
+<script>
+    function generateAutoProjectCode() {
+        const clientSelect = document.getElementById('client_select');
+        const namaProyekInput = document.getElementById('nama_proyek_input');
+
+        let tag = '';
+        if (clientSelect && clientSelect.selectedIndex > 0) {
+            const opt = clientSelect.options[clientSelect.selectedIndex];
+            const nickname = opt.dataset.nickname ? opt.dataset.nickname.trim() : '';
+            const company = opt.dataset.company ? opt.dataset.company.trim() : '';
+            if (nickname) {
+                tag = nickname.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().substring(0, 4);
+            } else if (company) {
+                const clean = company.replace(/^(pt\.?|cv\.?|tbk\.?)\s+/i, '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+                tag = clean.substring(0, 4);
+            }
+        }
+
+        if (!tag && namaProyekInput && namaProyekInput.value.trim()) {
+            tag = namaProyekInput.value.trim().replace(/[^a-zA-Z0-9]/g, '').toUpperCase().substring(0, 4);
+        }
+
+        if (!tag) {
+            tag = 'PRJ';
+        }
+
+        if (!window._projectAutoNum) {
+            window._projectAutoNum = String(Math.floor(100 + Math.random() * 900));
+        }
+
+        const autoCode = `PRJ-${tag}-${window._projectAutoNum}`;
+        const displayEl = document.getElementById('kode_proyek_display');
+        const hiddenEl = document.getElementById('kode_proyek_hidden');
+
+        if (displayEl) displayEl.value = autoCode;
+        if (hiddenEl) hiddenEl.value = autoCode;
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const hiddenEl = document.getElementById('kode_proyek_hidden');
+        if (!hiddenEl || !hiddenEl.value) {
+            generateAutoProjectCode();
+        } else {
+            const displayEl = document.getElementById('kode_proyek_display');
+            if (displayEl) displayEl.value = hiddenEl.value;
+        }
+    });
+</script>
 @endsection

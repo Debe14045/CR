@@ -28,21 +28,27 @@
         </div>
     @endif
 
-    <form action="{{ route('admin.pegawai.store') }}" method="POST">
+    <form action="{{ route('admin.pegawai.store') }}" method="POST" id="pegawaiForm" onsubmit="return validatePegawaiForm(event)">
         @csrf
 
         @include('admin.pegawai._form-fields', ['pegawai' => null])
 
-        {{-- ── Tombol Aksi (Sesuai Gaya Ajukan CR) ── --}}
-        <div class="d-flex justify-content-end align-items-center gap-3 mt-4 pt-2">
-            <a href="{{ route('admin.pegawai.index') }}" class="btn"
-               style="border: 1px solid #CBD5E1; background: #FFFFFF; color: #475569; border-radius: 8px; padding: 0.6rem 1.6rem; font-size: 0.86rem; font-weight: 600; text-decoration: none;">
-                Batal
+        {{-- ── Tombol Aksi Bawah ── --}}
+        <div class="d-flex justify-content-end align-items-center gap-3 mt-4 pt-2 mb-4">
+            {{-- Button 1: Kembali (Red Pill) --}}
+            <a href="{{ route('admin.pegawai.index') }}"
+               class="btn text-white fw-semibold d-inline-flex align-items-center justify-content-center"
+               style="background: #DC2626; border-radius: 8px; font-size: 0.875rem; font-weight: 600; border: none; height: 42px; min-height: 42px; max-height: 42px; line-height: 1; padding: 0 22px; width: auto; white-space: nowrap; text-decoration: none; transition: transform 0.15s ease, opacity 0.15s ease; box-sizing: border-box;"
+               onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
+                Kembali
             </a>
-            <button type="submit" class="btn fw-bold d-inline-flex align-items-center gap-2"
-                    style="background: #10B981; border: none; border-radius: 8px; padding: 0.6rem 1.8rem; font-size: 0.86rem; font-weight: 700; color: #FFFFFF; box-shadow: 0 2px 6px rgba(16,185,129,0.3);">
-                <i class="bi bi-check-lg" style="font-size: 1rem;"></i>
-                <span>Simpan &amp; Daftarkan Pegawai</span>
+
+            {{-- Button 2: Simpan Pegawai (Emerald Green Pill with Checkmark) --}}
+            <button type="submit" class="btn text-white fw-semibold d-inline-flex align-items-center justify-content-center gap-2"
+                    style="background: #10B981; border-radius: 8px; font-size: 0.875rem; font-weight: 600; border: none; height: 42px; min-height: 42px; max-height: 42px; line-height: 1; padding: 0 22px; width: auto; white-space: nowrap; transition: transform 0.15s ease, opacity 0.15s ease; box-sizing: border-box;"
+                    onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
+                <i class="bi bi-check-lg" style="font-size: 1.05rem;"></i>
+                <span>Simpan Pegawai</span>
             </button>
         </div>
     </form>

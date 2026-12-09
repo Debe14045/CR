@@ -17,13 +17,118 @@
     @endif
 
     {{-- ── 1. Page Header (Figma Exact: Outside & Above the Cards) ── --}}
-    <div class="mb-4">
-        <h1 class="fw-bold mb-1" style="color: #0F172A; font-size: 1.68rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2;">
-            {{ !empty($isEdit) ? 'Edit Draft Change Request' : 'Ajukan Change Request Baru' }}
-        </h1>
-        <div style="color: #64748B; font-size: 0.82rem; font-weight: 400;">
-            {{ !empty($isEdit) ? 'Perbarui draft pengajuan Change Request sebelum disubmit' : 'Pembuatan Pengajuan CR' }}
+    @php
+        $currentClient = $client ?? (Auth::user()?->clientPic?->client ?? Auth::user()?->client);
+        $defaultComp = old('nama_perusahaan', !empty($changeRequest) ? ($changeRequest->client?->company ?: ($changeRequest->klien ?: '')) : ($currentClient?->company ?? ''));
+        $defaultCompId = old('client_id', !empty($changeRequest) ? ($changeRequest->client_id ?: '') : ($currentClient?->id ?? ''));
+        $defaultProj = old('nama_project', !empty($changeRequest) ? ($changeRequest->project?->nama_proyek ?: ($changeRequest->proyek_terkait ?: '')) : '');
+        $defaultProjId = old('project_id', !empty($changeRequest) ? ($changeRequest->project_id ?: '') : '');
+        $defaultInitial = old('inisial_klien', $currentClient?->nickname ?: '');
+        if (!$defaultInitial && !empty($defaultComp)) {
+            $cleanName = trim(preg_replace('/^(pt\.?|cv\.?)\s+/i', '', $defaultComp));
+            $words = preg_split('/\s+/', $cleanName);
+            if (count($words) >= 2) {
+                $defaultInitial = strtoupper(substr($words[0], 0, 1) . substr($words[1], 0, 1));
+            } elseif (!empty($words[0])) {
+                $defaultInitial = strtoupper(substr($words[0], 0, min(2, strlen($words[0]))));
+            }
+        }
+        if (!$defaultInitial) $defaultInitial = '-';
+
+        // Koleksi PIC dari seluruh master client (untuk PM dropdown)
+        $picItems = collect();
+        if (isset($clients) && count($clients) > 0) {
+            foreach ($clients as $cl) {
+                if (is_object($cl) && isset($cl->pics)) {
+                    foreach ($cl->pics as $p) {
+                        $picItems->push([
+                            'id' => $p->id,
+                            'name' => $p->name,
+                            'client_id' => $cl->id,
+                            'company' => strtolower($cl->company ?? ''),
+                            'role_type' => $p->role_type ? ucfirst($p->role_type) : '',
+                        ]);
+                    }
+                }
+            }
+        }
+
+        $defaultPic = old('nama_pic', !empty($changeRequest) ? ($changeRequest->nama_pic ?: ($changeRequest->user?->name ?: '')) : (Auth::user()?->isClient() ? Auth::user()?->name : ''));
+        if (!$defaultPic && !empty($defaultCompId) && $picItems->isNotEmpty()) {
+            $matchedPic = $picItems->firstWhere('client_id', $defaultCompId);
+            if ($matchedPic) {
+                $defaultPic = $matchedPic['name'];
+            }
+        }
+    @endphp
+
+    {{-- ── 1. Page Header (Dengan Info Client Ringkas di Sebelah Judul) ── --}}
+    <div class="d-flex flex-column flex-xl-row align-items-xl-center justify-content-between gap-4 mb-4 pb-2">
+        <div>
+            <h1 class="fw-bold mb-1" style="color: #0F172A; font-size: 1.68rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2;">
+                {{ !empty($isEdit) ? 'Edit Draft Change Request' : 'Ajukan Change Request Baru' }}
+            </h1>
+            <div style="color: #64748B; font-size: 0.82rem; font-weight: 400;">
+                {{ !empty($isEdit) ? 'Perbarui draft pengajuan Change Request sebelum disubmit' : 'Pembuatan Pengajuan CR' }}
+            </div>
         </div>
+
+        @if(Auth::user()?->isClient())
+            {{-- Info Client Modern, Elegan & Lega di Sebelah Judul --}}
+            <div class="client-info-header-card d-inline-flex align-items-center flex-shrink-0">
+                
+                {{-- 1. Nama Perusahaan --}}
+                <div class="d-flex align-items-center client-meta-item">
+                    <div class="client-meta-icon client-icon-company">
+                        <i class="bi bi-buildings-fill"></i>
+                    </div>
+                    <div class="client-meta-content">
+                        <span class="client-meta-label">Nama Perusahaan</span>
+                        <span class="client-meta-val text-truncate" style="max-width: 220px;" title="{{ $defaultComp ?: '-' }}">
+                            {{ $defaultComp ?: '-' }}
+                        </span>
+                    </div>
+                </div>
+
+                {{-- Divider --}}
+                <div class="client-meta-divider"></div>
+
+                {{-- 2. Inisial Klien --}}
+                <div class="d-flex align-items-center client-meta-item">
+                    <div class="client-meta-icon client-icon-tag">
+                        <i class="bi bi-tag-fill"></i>
+                    </div>
+                    <div class="client-meta-content">
+                        <span class="client-meta-label">Inisial Klien</span>
+                        <div class="client-meta-val">
+                            <span class="client-initial-badge">
+                                {{ $defaultInitial ?: '-' }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Divider --}}
+                <div class="client-meta-divider"></div>
+
+                {{-- 3. Nama PIC --}}
+                <div class="d-flex align-items-center client-meta-item">
+                    <div class="client-meta-icon client-icon-pic">
+                        <i class="bi bi-person-check-fill"></i>
+                    </div>
+                    <div class="client-meta-content">
+                        <span class="client-meta-label d-flex align-items-center gap-1.5">
+                            Nama PIC
+                            <span class="client-status-dot"></span>
+                        </span>
+                        <span class="client-meta-val text-truncate" style="max-width: 180px;" title="{{ Auth::user()?->name ?? '-' }}">
+                            {{ Auth::user()?->name ?? '-' }}
+                        </span>
+                    </div>
+                </div>
+
+            </div>
+        @endif
     </div>
 
     <form method="POST" action="{{ !empty($isEdit) ? route('change-requests.update', $changeRequest) : route('change-requests.store') }}" enctype="multipart/form-data" id="figmaCrForm" onsubmit="return validateFormBeforeSubmit()">
@@ -33,35 +138,29 @@
         @endif
 
         {{-- Hidden inputs for backend compatibility --}}
-        @php
-            $currentClient = $client ?? (Auth::user()?->clientPic?->client ?? Auth::user()?->client);
-            $defaultComp = old('nama_perusahaan', !empty($changeRequest) ? ($changeRequest->client?->company ?: ($changeRequest->klien ?: '')) : ($currentClient?->company ?? ''));
-            $defaultCompId = old('client_id', !empty($changeRequest) ? ($changeRequest->client_id ?: '') : ($currentClient?->id ?? ''));
-            $defaultProj = old('nama_project', !empty($changeRequest) ? ($changeRequest->project?->nama_proyek ?: ($changeRequest->proyek_terkait ?: '')) : '');
-            $defaultProjId = old('project_id', !empty($changeRequest) ? ($changeRequest->project_id ?: '') : '');
-            $defaultInitial = !empty($defaultComp) ? strtoupper(substr(trim(preg_replace('/^(pt\.?|cv\.?)\s+/i', '', $defaultComp)), 0, 2)) : '';
-            if (!$defaultInitial && !empty($defaultComp)) $defaultInitial = strtoupper(substr($defaultComp, 0, 2));
-            if (!$defaultInitial) $defaultInitial = '-';
-        @endphp
         <input type="hidden" name="client_id" id="client_id_input" value="{{ $defaultCompId }}">
         <input type="hidden" name="nama_perusahaan" id="nama_perusahaan_input" value="{{ $defaultComp }}">
         <input type="hidden" name="nama_project" id="nama_project_input" value="{{ $defaultProj }}">
         <input type="hidden" name="project_id" id="project_id_input" value="{{ $defaultProjId }}">
         <input type="hidden" name="prioritas" id="prioritas_input" value="{{ old('prioritas', !empty($changeRequest) ? ($changeRequest->prioritas ?: 'normal') : 'normal') }}">
+        @if(Auth::user()?->isClient())
+            <input type="hidden" name="inisial_klien" id="inisial_klien" value="{{ old('inisial_klien', $defaultInitial) }}">
+            <input type="hidden" name="nama_pic" id="nama_pic" value="{{ old('nama_pic', Auth::user()?->name ?? '') }}">
+        @endif
 
         {{-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-             CARD 1: INFORMASI KLIEN (#DFEDFD Header Strip)
+             CARD: INFORMASI CHANGE REQUEST (#E1F6F1 Header Strip)
         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ --}}
-        <div class="card border-0 mb-4 shadow-xs" style="border-radius: 14px; background: #FFFFFF; border: 1px solid #E2E8F0 !important; position: relative; z-index: 50;">
+        <div class="card border-0 mb-4 shadow-xs" style="border-radius: 14px; background: #FFFFFF; border: 1px solid #E2E8F0 !important; position: relative; z-index: 30; overflow: visible !important;">
             
             {{-- Header Strip --}}
-            <div class="d-flex align-items-center justify-content-between px-4 py-3" style="background: #DFEDFD; border-bottom: 1px solid rgba(0,0,0,0.03); border-top-left-radius: 13px; border-top-right-radius: 13px;">
+            <div class="d-flex align-items-center justify-content-between px-4 py-3" style="background: #E1F6F1; border-bottom: 1px solid rgba(0,0,0,0.03); border-top-left-radius: 13px; border-top-right-radius: 13px;">
                 <div class="d-flex align-items-center gap-2">
                     <div class="d-flex align-items-center justify-content-center text-white rounded-circle shadow-xs"
-                         style="width: 30px; height: 30px; background: #156BE9; flex-shrink: 0;">
-                        <i class="bi bi-person-fill" style="font-size: 1rem;"></i>
+                         style="width: 30px; height: 30px; background: #03A086; flex-shrink: 0;">
+                        <i class="bi bi-file-earmark-text-fill" style="font-size: 1rem;"></i>
                     </div>
-                    <span class="fw-bold" style="color: #0F172A; font-size: 0.95rem; letter-spacing: -0.01em;">Informasi Klien</span>
+                    <span class="fw-bold" style="color: #0F172A; font-size: 0.95rem; letter-spacing: -0.01em;">Informasi Change Request</span>
                 </div>
                 <div class="d-none d-sm-block" style="font-size: 0.78rem; color: #64748B; font-weight: 400;">
                     Lengkapi detail informasi perubahan yang akan diajukan
@@ -70,23 +169,166 @@
 
             {{-- Card Body --}}
             <div class="p-4" style="background: #FFFFFF;">
-                <div class="figma-grid-3col">
-                    
-                    {{-- Col 1: Nama Perusahaan (Dropdown) --}}
-                    <div class="grid-col-1">
-                        <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
-                            Nama Perusahaan <span style="color: #EF4444;">*</span>
-                        </label>
-                        <div class="position-relative" id="companyDropdownWrapper" style="position: relative; z-index: 60;">
-                            @if(Auth::user()?->isClient())
-                                {{-- Klien terikat pada perusahaannya sendiri --}}
-                                <div class="w-100 d-flex align-items-center justify-content-between text-start"
-                                     style="background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 600; color: #1E293B;">
-                                    <span id="selectedCompanyName">{{ $defaultComp ?: 'Perusahaan Klien' }}</span>
-                                    <span class="badge bg-light text-secondary border small" style="font-size: 0.72rem;">Klien Terdaftar</span>
+                
+                @if(Auth::user()?->isClient())
+                    {{-- ── TAMPILAN KHUSUS CLIENT ── --}}
+                    {{-- Row 1: CR Owner, Nama Project, Tanggal (1 Baris) --}}
+                    <div class="card-cr-row1 mb-3">
+                        
+                        {{-- Col 1: CR Owner* --}}
+                        <div>
+                            <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                                CR Owner <span style="color: #EF4444;">*</span>
+                            </label>
+                            <input type="text" name="cr_owner" id="cr_owner_client" maxlength="50"
+                                   value="{{ old('cr_owner', !empty($changeRequest) ? ($changeRequest->owner_cr ?? '') : '') }}" required
+                                   placeholder="Nama pemohon / CR Owner"
+                                   style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; color: #1E293B; width: 100%;">
+                        </div>
+
+                        {{-- Col 2: Nama Project (Dropdown) --}}
+                        <div>
+                            <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                                Nama Project <span style="color: #EF4444;">*</span>
+                            </label>
+                            <div class="position-relative" id="projectDropdownWrapper" style="position: relative; z-index: 40;">
+                                <button type="button" class="btn w-100 d-flex align-items-center justify-content-between text-start"
+                                        id="projectDropdownBtn"
+                                        onclick="toggleCustomDropdown('projectDropdownMenu', event)"
+                                        style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B; transition: all 0.15s ease;">
+                                    <span id="selectedProjectName" class="text-truncate">{{ $defaultProj ?: 'Pilih Project' }}</span>
+                                    <svg id="projectDropdownChevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="ms-2 flex-shrink-0" style="transition: transform 0.2s ease;">
+                                        <polyline points="6 9 12 15 18 9"></polyline>
+                                    </svg>
+                                </button>
+                                
+                                <div class="position-absolute w-100 py-1" id="projectDropdownMenu"
+                                     style="display: none; top: calc(100% + 4px); left: 0; z-index: 9999; background: #FFFFFF; border: 1.5px solid #0098EA; border-radius: 8px; box-shadow: 0 12px 28px -4px rgba(15, 23, 42, 0.18), 0 4px 8px -2px rgba(15, 23, 42, 0.08); max-height: 240px; overflow-y: auto;">
+                                    @php
+                                        $projectItems = collect();
+                                        if (isset($projects) && count($projects) > 0) {
+                                            foreach ($projects as $p) {
+                                                if (is_object($p)) {
+                                                    $projectItems->push([
+                                                        'id' => $p->id,
+                                                        'name' => $p->nama_proyek,
+                                                        'client_id' => $p->client_id,
+                                                        'company' => strtolower($p->client?->company ?? '')
+                                                    ]);
+                                                } else {
+                                                    $projectItems->push([
+                                                        'id' => '',
+                                                        'name' => (string)$p,
+                                                        'client_id' => '',
+                                                        'company' => ''
+                                                    ]);
+                                                }
+                                            }
+                                        }
+                                        if (!empty($changeRequest?->project) && !$projectItems->contains('id', $changeRequest->project->id)) {
+                                            $projectItems->prepend([
+                                                'id' => $changeRequest->project->id,
+                                                'name' => $changeRequest->project->nama_proyek,
+                                                'client_id' => $changeRequest->project->client_id,
+                                                'company' => strtolower($changeRequest->project->client?->company ?? '')
+                                            ]);
+                                        }
+                                    @endphp
+
+                                    <div id="noProjectsMessage" class="px-3 py-2 text-muted small fst-italic" style="display: {{ $projectItems->isEmpty() ? 'block' : 'none' }};">
+                                        Belum ada proyek terdaftar untuk perusahaan ini.
+                                    </div>
+
+                                    @foreach ($projectItems as $pItem)
+                                        <div class="dropdown-item py-2 px-3 cursor-pointer text-truncate project-item"
+                                             data-project-id="{{ $pItem['id'] }}"
+                                             data-project-name="{{ $pItem['name'] }}"
+                                             data-client-id="{{ $pItem['client_id'] }}"
+                                             data-company="{{ $pItem['company'] }}"
+                                             onclick="selectProject('{{ addslashes($pItem['name']) }}', '{{ $pItem['id'] ?? '' }}')"
+                                             style="display: none; font-size: 0.84rem; color: #1E293B; cursor: pointer; transition: background 0.15s ease;"
+                                             onmouseover="this.style.background='#F0F9FF'; this.style.color='#0098EA';"
+                                             onmouseout="this.style.background='transparent'; this.style.color='#1E293B';">
+                                            {{ $pItem['name'] }}
+                                        </div>
+                                    @endforeach
                                 </div>
-                            @else
-                                {{-- PM / Admin dapat memilih perusahaan klien mitra --}}
+                            </div>
+                        </div>
+
+                        {{-- Col 3: Tanggal --}}
+                        <div>
+                            <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                                Tanggal
+                            </label>
+                            <div class="position-relative cursor-pointer" onclick="openDatePicker('date_input_1', event)">
+                                <input type="text" name="date" id="date_input_1"
+                                        value="{{ old('date', !empty($changeRequest?->tanggal_pengajuan) ? $changeRequest->tanggal_pengajuan->format('d M Y') : now()->format('d M Y')) }}" readonly
+                                        onclick="openDatePicker('date_input_1', event)"
+                                        style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 34px 0 12px; font-size: 0.84rem; color: #1E293B; width: 100%; cursor: pointer;">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                                     style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none;">
+                                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                                </svg>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    {{-- Row 2: Nama CR & Request Date (Di Bawah Baris Pertama) --}}
+                    <div class="card-cr-row2 mb-3">
+                        
+                        {{-- Col 1: Nama CR* --}}
+                        <div>
+                            <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                                Nama CR <span style="color: #EF4444;">*</span>
+                            </label>
+                            <input type="text" name="cr_name" id="cr_name" maxlength="155"
+                                   placeholder="Contoh: Integrasi API Pembayaran OVO"
+                                   value="{{ old('cr_name', old('judul', !empty($changeRequest) ? $changeRequest->judul : '')) }}" required
+                                   oninput="updateCrNameCounter()"
+                                   onkeyup="updateCrNameCounter()"
+                                   onpaste="setTimeout(updateCrNameCounter, 20);"
+                                   style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; color: #1E293B; width: 100%;">
+                            <input type="hidden" name="judul" id="judul_hidden" value="{{ old('judul', old('cr_name', !empty($changeRequest) ? $changeRequest->judul : '')) }}">
+                        </div>
+
+                        {{-- Col 2: Request Date* (Ukuran & Tampilan Sama Persis dengan Tanggal) --}}
+                        <div>
+                            <label class="form-label fw-bold mb-1 text-nowrap" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                                Request Date <span style="color: #EF4444;">*</span>
+                            </label>
+                            <div class="position-relative cursor-pointer" onclick="openDatePicker('date_input_2', event)">
+                                <input type="text" name="request_date" id="date_input_2"
+                                        value="{{ old('request_date', old('target_golive', !empty($changeRequest?->target_selesai) ? $changeRequest->target_selesai->format('d M Y') : now()->addMonth()->format('d M Y'))) }}" readonly
+                                        onclick="openDatePicker('date_input_2', event)"
+                                        style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 34px 0 12px; font-size: 0.84rem; color: #1E293B; width: 100%; cursor: pointer;">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                                     style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none;">
+                                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                                </svg>
+                            </div>
+                        </div>
+
+                    </div>
+                @else
+                    {{-- ── TAMPILAN PM / INTERNAL (Info Client digabung ke Info CR, ditata rapi & presisi) ── --}}
+                    
+                    {{-- Row 1: Informasi Klien (Nama Perusahaan, Inisial Klien & Nama PIC, CR Owner) --}}
+                    <div class="figma-grid-3col mb-3" style="position: relative; z-index: 50;">
+                        
+                        {{-- Col 1: Nama Perusahaan (Dropdown) --}}
+                        <div class="grid-col-1">
+                            <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                                Nama Perusahaan <span style="color: #EF4444;">*</span>
+                            </label>
+                            <div class="position-relative" id="companyDropdownWrapper" style="position: relative; z-index: 60;">
                                 <button type="button" class="btn w-100 d-flex align-items-center justify-content-between text-start"
                                         id="companyDropdownBtn"
                                         onclick="toggleCustomDropdown('companyDropdownMenu', event)"
@@ -122,206 +364,220 @@
                                         </div>
                                     @empty
                                         <div class="px-3 py-2 text-muted small fst-italic">
-                                            Belum ada perusahaan klien terdaftar.
+                                             Belum ada perusahaan klien terdaftar.
                                         </div>
                                     @endforelse
                                 </div>
-                            @endif
-                        </div>
-                    </div>
-
-                    {{-- Col 2: Inisial Klien (Small box) + Nama PIC (Readonly box) --}}
-                    <div class="grid-col-2">
-                        <div class="d-flex align-items-center gap-2 w-100">
-                            {{-- Inisial Klien --}}
-                            <div style="width: 72px; flex-shrink: 0;">
-                                <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
-                                    Inisial Klien
-                                </label>
-                                <input type="text" name="inisial_klien" id="inisial_klien" maxlength="50"
-                                       value="{{ old('inisial_klien', $defaultInitial) }}" readonly
-                                       style="background-color: #E9EDF1; color: #475569; font-weight: 600; border: none; border-radius: 8px; height: 42px; padding: 0 8px; font-size: 0.84rem; width: 100%; text-align: center;">
-                            </div>
-
-                            {{-- Nama PIC --}}
-                            <div style="flex: 1 1 auto; min-width: 0;">
-                                <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
-                                    Nama PIC
-                                </label>
-                                <input type="text" name="nama_pic" id="nama_pic" maxlength="255"
-                                       value="{{ old('nama_pic', Auth::user()?->name ?? '') }}" readonly
-                                       style="background-color: #E9EDF1; color: #475569; font-weight: 500; border: none; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                             </div>
                         </div>
-                    </div>
 
-                    {{-- Col 3: CR Owner* --}}
-                    <div class="grid-col-3">
-                        <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
-                            CR Owner <span style="color: #EF4444;">*</span>
-                        </label>
-                        <input type="text" name="cr_owner" id="cr_owner" maxlength="50"
-                               value="{{ old('cr_owner', !empty($changeRequest) ? ($changeRequest->owner_cr ?: (Auth::user()?->name ?? '')) : (Auth::user()?->name ?? '')) }}" required
-                               style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; color: #1E293B; width: 100%;">
-                    </div>
-
-                </div>
-            </div>
-        </div>
-
-        {{-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-             CARD 2: INFORMASI CHANGE REQUEST (#DCFCE7 Header Strip)
-        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ --}}
-        <div class="card border-0 mb-4 shadow-xs" style="border-radius: 14px; background: #FFFFFF; border: 1px solid #E2E8F0 !important; position: relative; z-index: 30;">
-            
-            {{-- Header Strip --}}
-            <div class="d-flex align-items-center justify-content-between px-4 py-3" style="background: #E1F6F1; border-bottom: 1px solid rgba(0,0,0,0.03); border-top-left-radius: 13px; border-top-right-radius: 13px;">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="d-flex align-items-center justify-content-center text-white rounded-circle shadow-xs"
-                         style="width: 30px; height: 30px; background: #03A086; flex-shrink: 0;">
-                        <i class="bi bi-file-earmark-text-fill" style="font-size: 1rem;"></i>
-                    </div>
-                    <span class="fw-bold" style="color: #0F172A; font-size: 0.95rem; letter-spacing: -0.01em;">Informasi Change Request</span>
-                </div>
-                <div class="d-none d-sm-block" style="font-size: 0.78rem; color: #64748B; font-weight: 400;">
-                    Lengkapi detail informasi perubahan yang akan diajukan
-                </div>
-            </div>
-
-            {{-- Card Body --}}
-            <div class="p-4" style="background: #FFFFFF;">
-                
-                {{-- Row 1: Nama Project (Dropdown), Tanggal, Request Date --}}
-                <div class="figma-grid-3col mb-3">
-                    
-                    {{-- Col 1: Nama Project (Dropdown) --}}
-                    <div class="grid-col-1">
-                        <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
-                            Nama Project <span style="color: #EF4444;">*</span>
-                        </label>
-                        <div class="position-relative" id="projectDropdownWrapper" style="position: relative; z-index: 40;">
-                            <button type="button" class="btn w-100 d-flex align-items-center justify-content-between text-start"
-                                    id="projectDropdownBtn"
-                                    onclick="toggleCustomDropdown('projectDropdownMenu', event)"
-                                    style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B; transition: all 0.15s ease;">
-                                <span id="selectedProjectName" class="text-truncate">{{ $defaultProj ?: 'Pilih Project' }}</span>
-                                <svg id="projectDropdownChevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="ms-2 flex-shrink-0" style="transition: transform 0.2s ease;">
-                                    <polyline points="6 9 12 15 18 9"></polyline>
-                                </svg>
-                            </button>
-                            
-                            <div class="position-absolute w-100 py-1" id="projectDropdownMenu"
-                                 style="display: none; top: calc(100% + 4px); left: 0; z-index: 9999; background: #FFFFFF; border: 1.5px solid #0098EA; border-radius: 8px; box-shadow: 0 12px 28px -4px rgba(15, 23, 42, 0.18), 0 4px 8px -2px rgba(15, 23, 42, 0.08); max-height: 240px; overflow-y: auto;">
-                                @php
-                                    $projectItems = collect();
-                                    if (isset($projects) && count($projects) > 0) {
-                                        foreach ($projects as $p) {
-                                            if (is_object($p)) {
-                                                $projectItems->push([
-                                                    'id' => $p->id,
-                                                    'name' => $p->nama_proyek,
-                                                    'client_id' => $p->client_id,
-                                                    'company' => strtolower($p->client?->company ?? '')
-                                                ]);
-                                            } else {
-                                                $projectItems->push([
-                                                    'id' => '',
-                                                    'name' => (string)$p,
-                                                    'client_id' => '',
-                                                    'company' => ''
-                                                ]);
-                                            }
-                                        }
-                                    }
-                                    if (!empty($changeRequest?->project) && !$projectItems->contains('id', $changeRequest->project->id)) {
-                                        $projectItems->prepend([
-                                            'id' => $changeRequest->project->id,
-                                            'name' => $changeRequest->project->nama_proyek,
-                                            'client_id' => $changeRequest->project->client_id,
-                                            'company' => strtolower($changeRequest->project->client?->company ?? '')
-                                        ]);
-                                    }
-                                @endphp
-
-                                <div id="noProjectsMessage" class="px-3 py-2 text-muted small fst-italic" style="display: {{ $projectItems->isEmpty() ? 'block' : 'none' }};">
-                                    Belum ada proyek terdaftar untuk perusahaan ini.
+                        {{-- Col 2: Inisial Klien (Small box) + Nama PIC (Dropdown sesuai PT yang dipilih) --}}
+                        <div class="grid-col-2">
+                            <div class="d-flex align-items-start gap-2 w-100">
+                                {{-- Inisial Klien --}}
+                                <div style="width: 72px; flex-shrink: 0;">
+                                    <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                                        Inisial Klien
+                                    </label>
+                                    <input type="text" name="inisial_klien" id="inisial_klien" maxlength="50"
+                                           value="{{ old('inisial_klien', $defaultInitial) }}" readonly
+                                           style="background-color: #E9EDF1; color: #475569; font-weight: 600; border: none; border-radius: 8px; height: 42px; padding: 0 8px; font-size: 0.84rem; width: 100%; text-align: center;">
                                 </div>
 
-                                @foreach ($projectItems as $pItem)
-                                    <div class="dropdown-item py-2 px-3 cursor-pointer text-truncate project-item"
-                                         data-project-id="{{ $pItem['id'] }}"
-                                         data-project-name="{{ $pItem['name'] }}"
-                                         data-client-id="{{ $pItem['client_id'] }}"
-                                         data-company="{{ $pItem['company'] }}"
-                                         onclick="selectProject('{{ addslashes($pItem['name']) }}', '{{ $pItem['id'] ?? '' }}')"
-                                         style="font-size: 0.84rem; color: #1E293B; cursor: pointer; transition: background 0.15s ease;"
-                                         onmouseover="this.style.background='#F0F9FF'; this.style.color='#0098EA';"
-                                         onmouseout="this.style.background='transparent'; this.style.color='#1E293B';">
-                                        {{ $pItem['name'] }}
+                                {{-- Nama PIC (Dropdown sesuai PT) --}}
+                                <div style="flex: 1 1 auto; min-width: 0;">
+                                    <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                                        Nama PIC <span style="color: #EF4444;">*</span>
+                                    </label>
+                                    <div class="position-relative" id="picDropdownWrapper" style="position: relative; z-index: 60;">
+                                        <button type="button" class="btn w-100 d-flex align-items-center justify-content-between text-start"
+                                                id="picDropdownBtn"
+                                                onclick="toggleCustomDropdown('picDropdownMenu', event)"
+                                                style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B; transition: all 0.15s ease;">
+                                            <span id="selectedPicName" class="text-truncate">{{ $defaultPic ?: 'Pilih PIC' }}</span>
+                                            <svg id="picDropdownChevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="ms-2 flex-shrink-0" style="transition: transform 0.2s ease;">
+                                                <polyline points="6 9 12 15 18 9"></polyline>
+                                            </svg>
+                                        </button>
+                                        
+                                        <div class="position-absolute w-100 py-1" id="picDropdownMenu"
+                                             style="display: none; top: calc(100% + 4px); left: 0; z-index: 9999; background: #FFFFFF; border: 1.5px solid #0098EA; border-radius: 8px; box-shadow: 0 12px 28px -4px rgba(15, 23, 42, 0.18), 0 4px 8px -2px rgba(15, 23, 42, 0.08); max-height: 240px; overflow-y: auto;">
+                                            
+                                            <div id="noPicsMessage" class="px-3 py-2 text-muted small fst-italic" style="display: none;">
+                                                Belum ada PIC terdaftar untuk perusahaan ini.
+                                            </div>
+
+                                            @foreach ($picItems as $pc)
+                                                <div class="dropdown-item py-2 px-3 cursor-pointer pic-item"
+                                                     data-pic-id="{{ $pc['id'] }}"
+                                                     data-pic-name="{{ $pc['name'] }}"
+                                                     data-client-id="{{ $pc['client_id'] }}"
+                                                     data-company="{{ $pc['company'] }}"
+                                                     onclick="selectPic('{{ addslashes($pc['name']) }}')"
+                                                     style="display: none; align-items: center; justify-content: space-between; font-size: 0.84rem; color: #1E293B; cursor: pointer; transition: background 0.15s ease;"
+                                                     onmouseover="this.style.background='#F0F9FF'; this.style.color='#0098EA';"
+                                                     onmouseout="this.style.background='transparent'; this.style.color='#1E293B';">
+                                                    <span class="text-truncate" style="font-weight: 500;">{{ $pc['name'] }}</span>
+                                                    @if($pc['role_type'])
+                                                        <span style="background: #E0F2FE; color: #0284C7; font-size: 0.68rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; margin-left: 6px; flex-shrink: 0;">{{ $pc['role_type'] }}</span>
+                                                    @endif
+                                                </div>
+                                            @endforeach
+                                        </div>
                                     </div>
-                                @endforeach
+                                    <input type="hidden" name="nama_pic" id="nama_pic" value="{{ $defaultPic }}">
+                                </div>
                             </div>
                         </div>
-                    </div>
 
-                    {{-- Col 2: Tanggal (No asterisk in reference) --}}
-                    <div class="grid-col-2">
-                        <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
-                            Tanggal
-                        </label>
-                        <div class="position-relative cursor-pointer" onclick="openDatePicker('date_input_1', event)">
-                            <input type="text" name="date" id="date_input_1"
-                                    value="{{ old('date', !empty($changeRequest?->tanggal_pengajuan) ? $changeRequest->tanggal_pengajuan->format('d M Y') : now()->format('d M Y')) }}" readonly
-                                    onclick="openDatePicker('date_input_1', event)"
-                                    style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 38px 0 14px; font-size: 0.84rem; color: #1E293B; width: 100%; cursor: pointer;">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                                 style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none;">
-                                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                                <line x1="16" y1="2" x2="16" y2="6"></line>
-                                <line x1="8" y1="2" x2="8" y2="6"></line>
-                                <line x1="3" y1="10" x2="21" y2="10"></line>
-                            </svg>
+                        {{-- Col 3: CR Owner* --}}
+                        <div class="grid-col-3">
+                            <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                                CR Owner <span style="color: #EF4444;">*</span>
+                            </label>
+                            <input type="text" name="cr_owner" id="cr_owner" maxlength="50"
+                                   value="{{ old('cr_owner', !empty($changeRequest) ? ($changeRequest->owner_cr ?? '') : '') }}" required
+                                   placeholder="Nama pemohon / CR Owner"
+                                   style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; color: #1E293B; width: 100%;">
                         </div>
+
                     </div>
 
-                    {{-- Col 3: Request Date* (With asterisk in reference) --}}
-                    <div class="grid-col-3">
-                        <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
-                            Request Date <span style="color: #EF4444;">*</span>
-                        </label>
-                        <div class="position-relative cursor-pointer" onclick="openDatePicker('date_input_2', event)">
-                            <input type="text" name="request_date" id="date_input_2"
-                                    value="{{ old('request_date', old('target_golive', !empty($changeRequest?->target_selesai) ? $changeRequest->target_selesai->format('d M Y') : now()->addMonth()->format('d M Y'))) }}" readonly
-                                    onclick="openDatePicker('date_input_2', event)"
-                                    style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 38px 0 14px; font-size: 0.84rem; color: #1E293B; width: 100%; cursor: pointer;">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                                 style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none;">
-                                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                                <line x1="16" y1="2" x2="16" y2="6"></line>
-                                <line x1="8" y1="2" x2="8" y2="6"></line>
-                                <line x1="3" y1="10" x2="21" y2="10"></line>
-                            </svg>
+                    {{-- Row 2: Informasi Project & Tanggal (Nama Project, Tanggal, Request Date) --}}
+                    <div class="figma-grid-3col mb-3" style="position: relative; z-index: 40;">
+                        
+                        {{-- Col 1: Nama Project (Dropdown) --}}
+                        <div class="grid-col-1">
+                            <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                                Nama Project <span style="color: #EF4444;">*</span>
+                            </label>
+                            <div class="position-relative" id="projectDropdownWrapper" style="position: relative; z-index: 40;">
+                                <button type="button" class="btn w-100 d-flex align-items-center justify-content-between text-start"
+                                        id="projectDropdownBtn"
+                                        onclick="toggleCustomDropdown('projectDropdownMenu', event)"
+                                        style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B; transition: all 0.15s ease;">
+                                    <span id="selectedProjectName" class="text-truncate">{{ $defaultProj ?: 'Pilih Project' }}</span>
+                                    <svg id="projectDropdownChevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="ms-2 flex-shrink-0" style="transition: transform 0.2s ease;">
+                                        <polyline points="6 9 12 15 18 9"></polyline>
+                                    </svg>
+                                </button>
+                                
+                                <div class="position-absolute w-100 py-1" id="projectDropdownMenu"
+                                     style="display: none; top: calc(100% + 4px); left: 0; z-index: 9999; background: #FFFFFF; border: 1.5px solid #0098EA; border-radius: 8px; box-shadow: 0 12px 28px -4px rgba(15, 23, 42, 0.18), 0 4px 8px -2px rgba(15, 23, 42, 0.08); max-height: 240px; overflow-y: auto;">
+                                    @php
+                                        $projectItems = collect();
+                                        if (isset($projects) && count($projects) > 0) {
+                                            foreach ($projects as $p) {
+                                                if (is_object($p)) {
+                                                    $projectItems->push([
+                                                        'id' => $p->id,
+                                                        'name' => $p->nama_proyek,
+                                                        'client_id' => $p->client_id,
+                                                        'company' => strtolower($p->client?->company ?? '')
+                                                    ]);
+                                                } else {
+                                                    $projectItems->push([
+                                                        'id' => '',
+                                                        'name' => (string)$p,
+                                                        'client_id' => '',
+                                                        'company' => ''
+                                                    ]);
+                                                }
+                                            }
+                                        }
+                                        if (!empty($changeRequest?->project) && !$projectItems->contains('id', $changeRequest->project->id)) {
+                                            $projectItems->prepend([
+                                                'id' => $changeRequest->project->id,
+                                                'name' => $changeRequest->project->nama_proyek,
+                                                'client_id' => $changeRequest->project->client_id,
+                                                'company' => strtolower($changeRequest->project->client?->company ?? '')
+                                            ]);
+                                        }
+                                    @endphp
+
+                                    <div id="noProjectsMessage" class="px-3 py-2 text-muted small fst-italic" style="display: {{ $projectItems->isEmpty() ? 'block' : 'none' }};">
+                                        Belum ada proyek terdaftar untuk perusahaan ini.
+                                    </div>
+
+                                    @foreach ($projectItems as $pItem)
+                                        <div class="dropdown-item py-2 px-3 cursor-pointer text-truncate project-item"
+                                             data-project-id="{{ $pItem['id'] }}"
+                                             data-project-name="{{ $pItem['name'] }}"
+                                             data-client-id="{{ $pItem['client_id'] }}"
+                                             data-company="{{ $pItem['company'] }}"
+                                             onclick="selectProject('{{ addslashes($pItem['name']) }}', '{{ $pItem['id'] ?? '' }}')"
+                                             style="display: none; font-size: 0.84rem; color: #1E293B; cursor: pointer; transition: background 0.15s ease;"
+                                             onmouseover="this.style.background='#F0F9FF'; this.style.color='#0098EA';"
+                                             onmouseout="this.style.background='transparent'; this.style.color='#1E293B';">
+                                            {{ $pItem['name'] }}
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
                         </div>
+
+                        {{-- Col 2: Tanggal --}}
+                        <div class="grid-col-2">
+                            <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                                Tanggal
+                            </label>
+                            <div class="position-relative cursor-pointer" onclick="openDatePicker('date_input_1', event)">
+                                <input type="text" name="date" id="date_input_1"
+                                        value="{{ old('date', !empty($changeRequest?->tanggal_pengajuan) ? $changeRequest->tanggal_pengajuan->format('d M Y') : now()->format('d M Y')) }}" readonly
+                                        onclick="openDatePicker('date_input_1', event)"
+                                        style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 38px 0 14px; font-size: 0.84rem; color: #1E293B; width: 100%; cursor: pointer;">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                                     style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none;">
+                                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                                </svg>
+                            </div>
+                        </div>
+
+                        {{-- Col 3: Request Date* --}}
+                        <div class="grid-col-3">
+                            <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                                Request Date <span style="color: #EF4444;">*</span>
+                            </label>
+                            <div class="position-relative cursor-pointer" onclick="openDatePicker('date_input_2', event)">
+                                <input type="text" name="request_date" id="date_input_2"
+                                        value="{{ old('request_date', old('target_golive', !empty($changeRequest?->target_selesai) ? $changeRequest->target_selesai->format('d M Y') : now()->addMonth()->format('d M Y'))) }}" readonly
+                                        onclick="openDatePicker('date_input_2', event)"
+                                        style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 38px 0 14px; font-size: 0.84rem; color: #1E293B; width: 100%; cursor: pointer;">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                                     style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none;">
+                                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                                </svg>
+                            </div>
+                        </div>
+
                     </div>
 
-                </div>
+                    {{-- Row 3: Nama CR* (Full Width dengan Karakter Counter) --}}
+                    <div class="mb-3">
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <label class="form-label fw-bold mb-0" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                                Nama CR <span style="color: #EF4444;">*</span>
+                            </label>
+                            <span id="crNameCounter" style="font-size: 0.72rem; color: #94A3B8; font-weight: 500;">0 / 155 karakter</span>
+                        </div>
+                        <input type="text" name="cr_name" id="cr_name" maxlength="155"
+                               placeholder="Contoh: Integrasi API Pembayaran OVO"
+                               value="{{ old('cr_name', old('judul', !empty($changeRequest) ? $changeRequest->judul : '')) }}" required
+                               oninput="updateCrNameCounter()"
+                               onkeyup="updateCrNameCounter()"
+                               onpaste="setTimeout(updateCrNameCounter, 20);"
+                               style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; color: #1E293B; width: 100%;">
+                        <input type="hidden" name="judul" id="judul_hidden" value="{{ old('judul', old('cr_name', !empty($changeRequest) ? $changeRequest->judul : '')) }}">
+                    </div>
+                @endif
 
-                {{-- Row 2: Nama CR* --}}
-                <div class="mb-3">
-                    <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
-                        Nama CR <span style="color: #EF4444;">*</span>
-                    </label>
-                    <input type="text" name="cr_name" id="cr_name" maxlength="155"
-                           placeholder="Contoh: Integrasi API Pembayaran OVO"
-                           value="{{ old('cr_name', old('judul', !empty($changeRequest) ? $changeRequest->judul : '')) }}" required
-                           oninput="updateCrNameCounter()"
-                           onkeyup="updateCrNameCounter()"
-                           onpaste="setTimeout(updateCrNameCounter, 20);"
-                           style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; color: #1E293B; width: 100%;">
-                    <input type="hidden" name="judul" id="judul_hidden" value="{{ old('judul', old('cr_name', !empty($changeRequest) ? $changeRequest->judul : '')) }}">
-                </div>
-
-                {{-- Row 3: Detail CR* (Interactive TinyMCE Style Editor) --}}
+                {{-- Row 2: Detail CR* (Interactive TinyMCE Style Editor) --}}
                 <div>
                     <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
                         Detail CR <span style="color: #EF4444;">*</span>
@@ -408,7 +664,7 @@
                             <div class="dropdown d-inline-block">
                                 <span class="cursor-pointer py-1 px-2 rounded menubar-btn" data-bs-toggle="dropdown" aria-expanded="false" role="button">Help</span>
                                 <ul class="dropdown-menu shadow-sm border py-1" style="font-size: 0.8rem; border-radius: 8px; min-width: 160px;">
-                                    <li><a class="dropdown-item py-1 px-3" href="javascript:void(0)" onclick="openHelpModal()"><i class="bi bi-question-circle me-2"></i> Bantuan & Shortcut</a></li>
+                                    <li><a class="dropdown-item py-1 px-3" href="javascript:void(0)" onclick="openHelpModal()"><i class="bi bi-question-circle me-2"></i> Bantuan &amp; Shortcut</a></li>
                                 </ul>
                             </div>
 
@@ -492,26 +748,20 @@
 
                         {{-- Contenteditable Area --}}
                         <div id="editorBody" contenteditable="true"
-                             style="min-height: 220px; padding: 14px 16px; outline: none; font-size: 0.86rem; line-height: 1.6; color: #1E293B;"
+                             style="min-height: 250px; padding: 16px; outline: none; font-size: 0.88rem; line-height: 1.6; color: #1E293B;"
                              onkeydown="handleEditorKeydown(event)"
                              oninput="handleEditorInput(event)"
                              onkeyup="syncEditor(); updateDetailWordCount();"
                              onpaste="handleEditorPaste(event)"
-                             data-placeholder="Tuliskan rincian kebutuhan perubahan sistem, spesifikasi fitur baru, atau alur kerja yang diinginkan...">
-                            {!! old('detail_cr', old('deskripsi_cr', old('deskripsi', !empty($changeRequest) ? $changeRequest->deskripsi : ''))) !!}
-                        </div>
+                             data-placeholder="Tuliskan rincian kebutuhan perubahan sistem, spesifikasi fitur baru, atau alur kerja yang diinginkan...">{!! old('detail_cr', old('deskripsi_cr', old('deskripsi', !empty($changeRequest) ? $changeRequest->deskripsi : ''))) !!}</div>
                         <textarea name="detail_cr" id="deskripsi_cr_hidden" class="d-none" maxlength="25000">{{ old('detail_cr', old('deskripsi_cr', old('deskripsi', !empty($changeRequest) ? $changeRequest->deskripsi : ''))) }}</textarea>
                         <textarea name="deskripsi" id="deskripsi_hidden" class="d-none" maxlength="25000">{{ old('deskripsi', old('detail_cr', !empty($changeRequest) ? $changeRequest->deskripsi : '')) }}</textarea>
 
-                        {{-- TinyMCE Statusbar at bottom with Live Word Counter --}}
+                        {{-- TinyMCE Statusbar at bottom --}}
                         <div class="px-3 py-1.5 border-top d-flex justify-content-between align-items-center text-muted"
                              style="background: #F8FAFC; font-size: 0.72rem; user-select: none; border-color: #F1F5F9 !important;">
                             <div class="d-flex align-items-center gap-2">
                                 <span style="color: #64748B; font-weight: 600;">p</span>
-                                <span class="text-muted opacity-50">|</span>
-                                <span class="fw-medium text-dark" style="font-size: 0.72rem;">
-                                    <i class="bi bi-file-text me-1 text-secondary"></i><span id="editorWordCount">0</span> kata
-                                </span>
                             </div>
                             <span style="color: #94A3B8; cursor: pointer;" onclick="openHelpModal()" title="Klik untuk bantuan shortcut">Press ⌥0 for help</span>
                             <div class="d-flex align-items-center gap-1" style="color: #64748B;">
@@ -551,99 +801,83 @@
             {{-- Card Body --}}
             <div class="p-4" style="background: #FFFFFF;">
                 
-                {{-- Row 1: Dokumen CR Upload (50%) & Prioritas CR (50%) --}}
-                <div class="row g-3 mb-3 align-items-stretch">
+                {{-- Row 1: Dokumen CR (50%) & Prioritas CR (50%) --}}
+                <div class="row g-3 mb-3 align-items-start">
                     
-                    {{-- Left: Dokumen CR Upload Dropzone (Hanya PDF) --}}
-                    <div class="col-lg-6 col-12 d-flex flex-column">
+                    {{-- Left: Dokumen CR Upload (Desain seperti di Verifikasi CR Admin) --}}
+                    <div class="col-lg-6 col-12">
                         <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
-                            Dokumen CR <span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1" style="font-size: 0.68rem; font-weight: 600;">Hanya Format PDF</span>
+                            Dokumen CR
                         </label>
                         
-                        <div id="dropzoneBox"
-                             class="p-2 text-center d-flex flex-column align-items-center justify-content-center cursor-pointer flex-grow-1"
+                        <div id="dokumen_cr_upload_box"
                              onclick="triggerFileInput()"
                              ondragover="handleDragOver(event)"
                              ondragleave="handleDragLeave(event)"
                              ondrop="handleFileDrop(event)"
-                             style="border: 1.5px dashed #CBD5E1; border-radius: 10px; background: #FFFFFF; min-height: 104px; transition: all 0.2s ease;">
+                             style="display: flex; align-items: center; background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 8px; height: 42px; overflow: hidden; width: 100%; cursor: pointer; transition: all 0.2s ease;">
                             
-                            {{-- Upload Tray Icon matching Figma --}}
-                            <div id="dropzonePlaceholder">
-                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="mb-1">
-                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                    <polyline points="14 2 14 8 20 8"></polyline>
-                                    <line x1="16" y1="13" x2="8" y2="13"></line>
-                                    <line x1="16" y1="17" x2="8" y2="17"></line>
-                                    <polyline points="10 9 9 9 8 9"></polyline>
-                                </svg>
-                                <div id="dropzoneText" style="font-size: 0.82rem; color: #1E293B; font-weight: 600;">
-                                    Klik untuk upload PDF atau seret file ke sini
-                                </div>
-                                <div class="text-muted small mt-0.5" style="font-size: 0.7rem;">
-                                    Hanya file <strong>.pdf</strong> (Maksimal 5 MB, dokumen lain ditolak)
-                                </div>
-                            </div>
-
-                            {{-- Active File Display State (Hidden initially) --}}
-                            <div id="dropzoneFilePreview" style="display: none;" class="w-100 px-3">
-                                <div class="d-flex align-items-center justify-content-between">
-                                    <div class="d-flex align-items-center gap-2 text-start text-truncate">
-                                        <i class="bi bi-file-earmark-pdf-fill text-danger fs-4"></i>
-                                        <div class="text-truncate">
-                                            <div class="fw-bold text-dark text-truncate" id="fileNameDisplay" style="font-size: 0.82rem;">nama_dokumen.pdf</div>
-                                            <div class="text-muted" id="fileSizeDisplay" style="font-size: 0.72rem;">0 KB</div>
-                                        </div>
-                                    </div>
-                                    <button type="button" class="btn btn-sm btn-outline-danger p-1 px-2 border-0"
-                                            onclick="removeSelectedFile(event)" title="Hapus file" style="font-size: 0.8rem;">
-                                        <i class="bi bi-trash3"></i>
-                                    </button>
-                                </div>
-                            </div>
+                            <button type="button" onclick="triggerFileInput()"
+                                    style="background: #0B3C70; color: #FFFFFF; font-size: 0.8rem; font-weight: 700; height: 100%; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; border: none; cursor: pointer; flex-shrink: 0; transition: background 0.15s ease;">
+                                <i class="bi bi-cloud-arrow-up-fill"></i> Pilih File
+                            </button>
+                            
+                            <span id="fileNameDisplay" style="padding: 0 14px; color: #94A3B8; font-size: 0.82rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;">
+                                {{ !empty($changeRequest?->dokumen_fsd) ? basename($changeRequest->dokumen_fsd) : 'Tidak ada file yang dipilih' }}
+                            </span>
+                            
+                            <button type="button" id="btnRemoveFile" class="btn btn-sm text-danger p-0 me-2 border-0 bg-transparent"
+                                    onclick="removeSelectedFile(event)" title="Hapus file" style="{{ !empty($changeRequest?->dokumen_fsd) ? 'display: inline-block;' : 'display: none;' }} font-size: 1rem; line-height: 1;">
+                                <i class="bi bi-x-circle-fill"></i>
+                            </button>
 
                             <input type="file" name="dokumen_fsd" id="dokumen_fsd_file" class="d-none"
                                    accept="application/pdf,.pdf"
                                    onchange="handleFileChange(this)">
                         </div>
+                        <div class="text-muted small mt-1" style="font-size: 0.72rem;">
+                            Hanya file <strong>.pdf</strong> (Maksimal 5 MB, dokumen lain ditolak)
+                        </div>
                     </div>
 
-                    {{-- Right: Prioritas CR (Normal & Urgent Cards) --}}
-                    <div class="col-lg-6 col-12 d-flex flex-column">
+                    {{-- Right: Prioritas CR (Bersebelahan & Sesuai Ukuran 42px) --}}
+                    <div class="col-lg-6 col-12">
                         <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
                             Prioritas CR <span style="color: #EF4444;">*</span>
                         </label>
 
-                        <div class="d-flex flex-column gap-2 flex-grow-1 justify-content-between">
-                            
+                        <div class="d-flex align-items-center gap-2" style="width: 100%;">
                             {{-- Normal Option Card (Active by Default) --}}
                             <div id="priorityCardNormal"
-                                 class="p-2 px-3 d-flex align-items-center justify-content-between cursor-pointer"
+                                 class="px-3 d-flex align-items-center justify-content-between cursor-pointer flex-fill"
                                  onclick="selectPriority('normal')"
-                                 style="border: 1.5px solid #00A3FF; background: #FFFFFF; height: 48px; border-radius: 8px; transition: all 0.15s ease;">
+                                 style="border: 1.5px solid #00A3FF; background: #FFFFFF; height: 42px; border-radius: 8px; transition: all 0.15s ease;">
                                 <div class="d-flex align-items-center gap-2">
-                                    <span style="width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #4ADE80, #16A34A); display: inline-block; box-shadow: 0 1px 3px rgba(22,163,74,0.4);"></span>
+                                    <span style="width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #4ADE80, #16A34A); display: inline-block; box-shadow: 0 1px 3px rgba(22,163,74,0.4);"></span>
                                     <span class="fw-semibold" id="labelNormal" style="font-size: 0.85rem; color: #0284C7;">Normal</span>
                                 </div>
                                 <span id="radioIndicatorNormal">
-                                    <span style="width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid #00A3FF; display: inline-flex; align-items: center; justify-content: center;"><span style="width: 9px; height: 9px; border-radius: 50%; background: #00A3FF; display: inline-block;"></span></span>
+                                    <span style="width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #00A3FF; display: inline-flex; align-items: center; justify-content: center;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #00A3FF; display: inline-block;"></span></span>
                                 </span>
                             </div>
 
                             {{-- Urgent Option Card --}}
                             <div id="priorityCardUrgent"
-                                 class="p-2 px-3 d-flex align-items-center justify-content-between cursor-pointer"
+                                 class="px-3 d-flex align-items-center justify-content-between cursor-pointer flex-fill"
                                  onclick="selectPriority('urgent')"
-                                 style="border: 1px solid #CBD5E1; background: #FFFFFF; height: 48px; border-radius: 8px; transition: all 0.15s ease;">
+                                 style="border: 1px solid #CBD5E1; background: #FFFFFF; height: 42px; border-radius: 8px; transition: all 0.15s ease;">
                                 <div class="d-flex align-items-center gap-2">
-                                    <span style="width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #F87171, #DC2626); display: inline-block; box-shadow: 0 1px 3px rgba(220,38,38,0.4);"></span>
+                                    <span style="width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #F87171, #DC2626); display: inline-block; box-shadow: 0 1px 3px rgba(220,38,38,0.4);"></span>
                                     <span class="fw-semibold" id="labelUrgent" style="font-size: 0.85rem; color: #64748B;">Urgent</span>
                                 </div>
                                 <span id="radioIndicatorUrgent">
-                                    <span style="width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid #CBD5E1; display: inline-block;"></span>
+                                    <span style="width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #CBD5E1; display: inline-block;"></span>
                                 </span>
                             </div>
 
+                        </div>
+                        <div class="form-text small mt-1" style="font-size: 0.72rem; color: #64748B;">
+                            Tingkat urgensi pengerjaan Change Request.
                         </div>
                     </div>
 
@@ -652,23 +886,25 @@
                 {{-- Row 2: CR Notes --}}
                 <div>
                     <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
-                        CR Notes
+                        CR Notes <small class="text-muted fw-normal ms-1">(Catatan tambahan atau konteks khusus untuk PM)</small>
                     </label>
                     <textarea name="cr_notes" id="cr_notes" rows="3" class="form-control" maxlength="25000"
-                              style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.84rem; padding: 12px 14px; width: 100%; height: 90px; outline: none;"
+                              oninput="updateCrNotesCounter()"
+                              onkeyup="updateCrNotesCounter()"
+                              style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.84rem; padding: 12px 14px; width: 100%; height: 85px; outline: none;"
                               placeholder="Catatan tambahan, prioritas, atau informasi lain yang perlu diketahui PM...">{{ old('cr_notes', !empty($changeRequest) ? $changeRequest->catatan_pengajuan : '') }}</textarea>
                 </div>
 
             </div>
         </div>
 
-        {{-- ── 4. Bottom Action Buttons (Figma Exact: Outside Cards at Bottom Right) ── --}}
+        {{-- ── 4. Bottom Action Buttons (Outside Cards at Bottom Right) ── --}}
         <div class="d-flex align-items-center justify-content-end gap-3 mt-4 mb-4">
             
             {{-- Button 1: Kembali (Red Pill) --}}
             <a href="{{ route('change-requests.index') }}"
                class="btn text-white fw-semibold d-inline-flex align-items-center justify-content-center"
-               style="background: #DC2626; border-radius: 8px; font-size: 0.84rem; border: none; padding: 0.55rem 1.7rem; text-decoration: none; transition: transform 0.15s ease, opacity 0.15s ease;"
+               style="background: #DC2626; border-radius: 8px; font-size: 0.875rem; font-weight: 600; border: none; height: 42px; min-height: 42px; max-height: 42px; line-height: 1; padding: 0 22px; width: auto; white-space: nowrap; text-decoration: none; transition: transform 0.15s ease, opacity 0.15s ease; box-sizing: border-box;"
                onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
                 Kembali
             </a>
@@ -676,20 +912,20 @@
             {{-- Button 2: Simpan Draft (Yellow/Amber Pill with Checkmark) --}}
             <button type="submit" name="action" value="draft" formnovalidate
                     onclick="prepareDraftSubmit()"
-                    class="btn text-white fw-semibold d-inline-flex align-items-center justify-content-center gap-1"
-                    style="background: #FFC107; border-radius: 8px; font-size: 0.84rem; border: none; padding: 0.55rem 1.7rem; transition: transform 0.15s ease, opacity 0.15s ease;"
+                    class="btn text-white fw-semibold d-inline-flex align-items-center justify-content-center gap-2"
+                    style="background: #FFC107; border-radius: 8px; font-size: 0.875rem; font-weight: 600; border: none; height: 42px; min-height: 42px; max-height: 42px; line-height: 1; padding: 0 22px; width: auto; white-space: nowrap; transition: transform 0.15s ease, opacity 0.15s ease; box-sizing: border-box;"
                     onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
-                <i class="bi bi-check-lg" style="font-size: 1rem; stroke-width: 1px;"></i>
+                <i class="bi bi-check-lg" style="font-size: 1.05rem;"></i>
                 <span>Simpan Draft</span>
             </button>
 
             {{-- Button 3: Submit CR (Emerald Green Pill with Checkmark) --}}
             <button type="submit" name="action" value="submit"
                     onclick="syncEditor()"
-                    class="btn text-white fw-semibold d-inline-flex align-items-center justify-content-center gap-1"
-                    style="background: #50CD89; border-radius: 8px; font-size: 0.84rem; border: none; padding: 0.55rem 1.7rem; transition: transform 0.15s ease, opacity 0.15s ease;"
+                    class="btn text-white fw-semibold d-inline-flex align-items-center justify-content-center gap-2"
+                    style="background: #10B981; border-radius: 8px; font-size: 0.875rem; font-weight: 600; border: none; height: 42px; min-height: 42px; max-height: 42px; line-height: 1; padding: 0 22px; width: auto; white-space: nowrap; transition: transform 0.15s ease, opacity 0.15s ease; box-sizing: border-box;"
                     onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
-                <i class="bi bi-check-lg" style="font-size: 1rem; stroke-width: 1px;"></i>
+                <i class="bi bi-check-lg" style="font-size: 1.05rem;"></i>
                 <span>Submit CR</span>
             </button>
 
@@ -829,7 +1065,148 @@
 </div>
 
 <style>
-/* 3-Column Unified CSS Grid matching Figma layout */
+/* Modern & Elegant Client Info Header Badge (Lega & Nyaman Dipandang) */
+.client-info-header-card {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    padding: 12px 28px;
+    box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.02);
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+}
+
+.client-info-header-card:hover {
+    border-color: #CBD5E1;
+    box-shadow: 0 8px 25px -4px rgba(15, 23, 42, 0.08), 0 3px 8px -2px rgba(15, 23, 42, 0.03);
+    transform: translateY(-1px);
+}
+
+.client-meta-item {
+    gap: 14px;
+}
+
+.client-meta-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: transform 0.2s ease;
+}
+
+.client-icon-company {
+    background: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%);
+    border: 1px solid #BFDBFE;
+    color: #0284C7;
+    font-size: 1.1rem;
+}
+
+.client-icon-tag {
+    background: linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%);
+    border: 1px solid #E2E8F0;
+    color: #0284C7;
+    font-size: 1.05rem;
+}
+
+.client-icon-pic {
+    background: linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%);
+    border: 1px solid #A7F3D0;
+    color: #059669;
+    font-size: 1.15rem;
+}
+
+.client-meta-content {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.client-meta-label {
+    color: #64748B;
+    font-size: 0.66rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    line-height: 1.1;
+    margin-bottom: 5px;
+}
+
+.client-meta-val {
+    color: #0F172A;
+    font-size: 0.92rem;
+    font-weight: 800;
+    line-height: 1.25;
+}
+
+.client-meta-divider {
+    width: 1px;
+    height: 34px;
+    background: linear-gradient(180deg, rgba(226, 232, 240, 0) 0%, #CBD5E1 50%, rgba(226, 232, 240, 0) 100%);
+    margin: 0 24px;
+    flex-shrink: 0;
+}
+
+.client-initial-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 36px;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #0284C7 0%, #0098EA 100%);
+    color: #FFFFFF;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
+}
+
+.client-status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #10B981;
+    display: inline-block;
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25);
+}
+
+@media (max-width: 991.98px) {
+    .client-info-header-card {
+        width: 100%;
+        justify-content: space-between;
+        padding: 12px 18px;
+        overflow-x: auto;
+    }
+    .client-meta-divider {
+        margin: 0 14px;
+    }
+    .client-meta-val {
+        max-width: 140px !important;
+        font-size: 0.86rem;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .client-info-header-card {
+        padding: 10px 14px;
+    }
+    .client-meta-divider {
+        margin: 0 10px;
+    }
+    .client-meta-item {
+        gap: 10px;
+    }
+    .client-meta-icon {
+        width: 34px;
+        height: 34px;
+    }
+}
+
+/* 3-Column Unified CSS Grid matching Figma layout (PM / Internal View) */
 .figma-grid-3col {
     display: grid;
     grid-template-columns: minmax(0, 3.8fr) minmax(0, 3fr) minmax(0, 3.2fr);
@@ -842,6 +1219,59 @@
         grid-template-columns: 1fr;
         gap: 12px;
     }
+}
+
+/* Full Width Form Canvas (Sesuai Layout Awal) */
+.page-shell {
+    width: 100%;
+}
+
+.card-client-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) 90px minmax(0, 1.4fr);
+    gap: 16px;
+    align-items: start;
+    width: 100%;
+}
+
+@media (max-width: 991.98px) {
+    .card-client-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+}
+
+.card-cr-row1 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 180px;
+    gap: 20px;
+    align-items: start;
+    width: 100%;
+}
+
+.card-cr-row2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 180px;
+    gap: 20px;
+    align-items: start;
+    width: 100%;
+}
+
+@media (max-width: 991.98px) {
+    .card-cr-row1,
+    .card-cr-row2 {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+}
+
+.card {
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+input:focus, select:focus, textarea:focus, .form-control:focus {
+    border-color: #0098EA !important;
+    box-shadow: 0 0 0 3px rgba(0, 152, 234, 0.12) !important;
 }
 
 .menubar-btn {
@@ -858,6 +1288,9 @@
     pointer-events: none;
     display: block;
 }
+#editorBody:focus:empty::before {
+    content: '';
+}
 </style>
 
 {{-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -870,21 +1303,114 @@
         const menu = document.getElementById(menuId);
         const isOpen = menu && menu.style.display === 'block';
         
-        // Close both custom dropdowns first & reset chevrons
+        // Close all custom dropdowns first & reset chevrons
         const m1 = document.getElementById('companyDropdownMenu');
         const m2 = document.getElementById('projectDropdownMenu');
+        const m3 = document.getElementById('picDropdownMenu');
         const c1 = document.getElementById('companyDropdownChevron');
         const c2 = document.getElementById('projectDropdownChevron');
+        const c3 = document.getElementById('picDropdownChevron');
 
         if (m1) m1.style.display = 'none';
         if (m2) m2.style.display = 'none';
+        if (m3) m3.style.display = 'none';
         if (c1) c1.style.transform = 'rotate(0deg)';
         if (c2) c2.style.transform = 'rotate(0deg)';
+        if (c3) c3.style.transform = 'rotate(0deg)';
         
         if (!isOpen && menu) {
             menu.style.display = 'block';
             if (menuId === 'companyDropdownMenu' && c1) c1.style.transform = 'rotate(180deg)';
-            if (menuId === 'projectDropdownMenu' && c2) c2.style.transform = 'rotate(180deg)';
+            if (menuId === 'projectDropdownMenu') {
+                if (c2) c2.style.transform = 'rotate(180deg)';
+                const curClientId = document.getElementById('client_id_input')?.value;
+                const curCompName = document.getElementById('nama_perusahaan_input')?.value;
+                filterProjectsByClient(curClientId, curCompName);
+            }
+            if (menuId === 'picDropdownMenu') {
+                if (c3) c3.style.transform = 'rotate(180deg)';
+                const curClientId = document.getElementById('client_id_input')?.value;
+                const curCompName = document.getElementById('nama_perusahaan_input')?.value;
+                filterPicsByClient(curClientId, curCompName);
+            }
+        }
+    }
+
+    function selectPic(picName) {
+        const selectedEl = document.getElementById('selectedPicName');
+        const inputEl = document.getElementById('nama_pic');
+        if (selectedEl) selectedEl.innerText = picName;
+        if (inputEl) inputEl.value = picName;
+        const m3 = document.getElementById('picDropdownMenu');
+        const c3 = document.getElementById('picDropdownChevron');
+        if (m3) m3.style.display = 'none';
+        if (c3) c3.style.transform = 'rotate(0deg)';
+    }
+
+    function filterPicsByClient(clientId, companyName) {
+        const items = document.querySelectorAll('.pic-item');
+        const noPicMsg = document.getElementById('noPicsMessage');
+        let visibleCount = 0;
+        let firstVisibleName = '';
+        const compLower = (companyName || '').toLowerCase().trim();
+        const hasCompany = Boolean((clientId && String(clientId).trim() !== '') || compLower);
+
+        items.forEach(item => {
+            const itemClientId = (item.getAttribute('data-client-id') || '').trim();
+            const itemCompany = (item.getAttribute('data-company') || '').trim().toLowerCase();
+
+            let match = false;
+            if (hasCompany) {
+                if (clientId && itemClientId) {
+                    match = (String(itemClientId) === String(clientId));
+                } else if (compLower && itemCompany) {
+                    match = (itemCompany === compLower);
+                }
+            }
+
+            if (match) {
+                item.style.setProperty('display', 'flex', 'important');
+                if (!firstVisibleName) {
+                    firstVisibleName = item.getAttribute('data-pic-name');
+                }
+                visibleCount++;
+            } else {
+                item.style.setProperty('display', 'none', 'important');
+            }
+        });
+
+        if (noPicMsg) {
+            if (!hasCompany) {
+                noPicMsg.innerText = 'Silakan pilih Nama Perusahaan terlebih dahulu.';
+                noPicMsg.style.setProperty('display', 'block', 'important');
+            } else if (visibleCount === 0) {
+                noPicMsg.innerText = 'Belum ada PIC terdaftar untuk perusahaan ini.';
+                noPicMsg.style.setProperty('display', 'block', 'important');
+            } else {
+                noPicMsg.style.setProperty('display', 'none', 'important');
+            }
+        }
+
+        const picInput = document.getElementById('nama_pic');
+        const currentPicName = picInput?.value;
+        let isCurrentValid = false;
+        if (currentPicName && hasCompany) {
+            items.forEach(item => {
+                const isItemVisible = item.style.display !== 'none';
+                if (isItemVisible && item.getAttribute('data-pic-name') === currentPicName) {
+                    isCurrentValid = true;
+                }
+            });
+        }
+
+        if (!isCurrentValid) {
+            if (firstVisibleName) {
+                selectPic(firstVisibleName);
+            } else {
+                const selectedEl = document.getElementById('selectedPicName');
+                if (selectedEl) selectedEl.innerText = 'Pilih PIC';
+                if (picInput) picInput.value = '';
+            }
         }
     }
 
@@ -893,30 +1419,39 @@
         const noProjMsg = document.getElementById('noProjectsMessage');
         let visibleCount = 0;
         const compLower = (companyName || '').toLowerCase().trim();
+        const hasCompany = Boolean((clientId && String(clientId).trim() !== '') || compLower);
 
         items.forEach(item => {
-            const itemClientId = item.getAttribute('data-client-id');
-            const itemCompany = (item.getAttribute('data-company') || '').trim();
+            const itemClientId = (item.getAttribute('data-client-id') || '').trim();
+            const itemCompany = (item.getAttribute('data-company') || '').trim().toLowerCase();
 
             let match = false;
-            if (clientId && itemClientId) {
-                match = (String(itemClientId) === String(clientId));
-            } else if (compLower && itemCompany) {
-                match = (itemCompany === compLower);
-            } else if (!clientId && !compLower) {
-                match = true;
+            if (hasCompany) {
+                if (clientId && itemClientId) {
+                    match = (String(itemClientId) === String(clientId));
+                } else if (compLower && itemCompany) {
+                    match = (itemCompany === compLower);
+                }
             }
 
             if (match) {
-                item.style.display = 'block';
+                item.style.setProperty('display', 'block', 'important');
                 visibleCount++;
             } else {
-                item.style.display = 'none';
+                item.style.setProperty('display', 'none', 'important');
             }
         });
 
         if (noProjMsg) {
-            noProjMsg.style.display = visibleCount === 0 ? 'block' : 'none';
+            if (!hasCompany) {
+                noProjMsg.innerText = 'Silakan pilih Nama Perusahaan terlebih dahulu.';
+                noProjMsg.style.setProperty('display', 'block', 'important');
+            } else if (visibleCount === 0) {
+                noProjMsg.innerText = 'Belum ada proyek terdaftar untuk perusahaan ini.';
+                noProjMsg.style.setProperty('display', 'block', 'important');
+            } else {
+                noProjMsg.style.setProperty('display', 'none', 'important');
+            }
         }
 
         // Jika proyek yang sedang terpilih tidak cocok dengan client baru, reset pilihan proyek
@@ -940,8 +1475,9 @@
         }
         document.getElementById('inisial_klien').value = initial;
 
-        // Filter dropdown proyek agar HANYA proyek milik PT tersebut yang ditampilkan
+        // Filter dropdown proyek & PIC agar HANYA milik PT tersebut yang ditampilkan
         filterProjectsByClient(clientId, companyName);
+        filterPicsByClient(clientId, companyName);
 
         const m1 = document.getElementById('companyDropdownMenu');
         const c1 = document.getElementById('companyDropdownChevron');
@@ -975,6 +1511,12 @@
             const c2 = document.getElementById('projectDropdownChevron');
             if (m2) m2.style.display = 'none';
             if (c2) c2.style.transform = 'rotate(0deg)';
+        }
+        if (!e.target.closest('#picDropdownWrapper')) {
+            const m3 = document.getElementById('picDropdownMenu');
+            const c3 = document.getElementById('picDropdownChevron');
+            if (m3) m3.style.display = 'none';
+            if (c3) c3.style.transform = 'rotate(0deg)';
         }
     });
 
@@ -1010,7 +1552,7 @@
             labelNormal.style.color = '#64748B';
             radioNormal.innerHTML = '<span style="width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid #CBD5E1; display: inline-block;"></span>';
         }
-    }
+            }
 
     // 3. TinyMCE Editor Logic
     function execCmd(command, value = null) {
@@ -1213,54 +1755,81 @@
     }
 
     function displaySelectedFile(file) {
-        document.getElementById('dropzonePlaceholder').style.display = 'none';
-        document.getElementById('dropzoneFilePreview').style.display = 'block';
-        document.getElementById('fileNameDisplay').innerText = file.name;
-        document.getElementById('fileSizeDisplay').innerText = (file.size / 1024).toFixed(1) + ' KB';
-        
-        const box = document.getElementById('dropzoneBox');
-        box.style.borderColor = '#50CD89';
-        box.style.background = '#F0FDF4';
+                const fileNameDisplay = document.getElementById('fileNameDisplay');
+        const box = document.getElementById('dokumen_cr_upload_box');
+        const btnRemove = document.getElementById('btnRemoveFile');
+
+        if (fileNameDisplay) {
+            fileNameDisplay.innerText = file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)';
+            fileNameDisplay.style.color = '#0F172A';
+            fileNameDisplay.style.fontWeight = '600';
+        }
+        if (box) {
+            box.style.borderColor = '#10B981';
+            box.style.background = '#F0FDF4';
+        }
+        if (btnRemove) {
+            btnRemove.style.display = 'inline-block';
+        }
     }
 
     function removeSelectedFile(event) {
-        if (event) event.stopPropagation();
+                if (event) event.stopPropagation();
         const input = document.getElementById('dokumen_fsd_file');
-        input.value = '';
-        
-        document.getElementById('dropzonePlaceholder').style.display = 'block';
-        document.getElementById('dropzoneFilePreview').style.display = 'none';
-        
-        const box = document.getElementById('dropzoneBox');
-        box.style.borderColor = '#CBD5E1';
-        box.style.background = '#FFFFFF';
+        if (input) input.value = '';
+
+        const fileNameDisplay = document.getElementById('fileNameDisplay');
+        const box = document.getElementById('dokumen_cr_upload_box');
+        const btnRemove = document.getElementById('btnRemoveFile');
+
+        if (fileNameDisplay) {
+            fileNameDisplay.innerText = 'Tidak ada file yang dipilih';
+            fileNameDisplay.style.color = '#94A3B8';
+            fileNameDisplay.style.fontWeight = '500';
+        }
+        if (box) {
+            box.style.borderColor = '#CBD5E1';
+            box.style.background = '#FFFFFF';
+        }
+        if (btnRemove) {
+            btnRemove.style.display = 'none';
+        }
     }
 
     function handleDragOver(e) {
         e.preventDefault();
         e.stopPropagation();
-        const box = document.getElementById('dropzoneBox');
-        box.style.borderColor = '#0063D7';
-        box.style.background = '#EFF6FF';
+        const box = document.getElementById('dokumen_cr_upload_box');
+        if (box) {
+            box.style.borderColor = '#0063D7';
+            box.style.background = '#EFF6FF';
+        }
     }
 
     function handleDragLeave(e) {
         e.preventDefault();
         e.stopPropagation();
-        const box = document.getElementById('dropzoneBox');
+        const box = document.getElementById('dokumen_cr_upload_box');
         const input = document.getElementById('dokumen_fsd_file');
-        if (input.files && input.files.length > 0) {
-            box.style.borderColor = '#50CD89';
-            box.style.background = '#F0FDF4';
-        } else {
-            box.style.borderColor = '#CBD5E1';
-            box.style.background = '#FFFFFF';
+        if (box) {
+            if (input && input.files && input.files.length > 0) {
+                box.style.borderColor = '#10B981';
+                box.style.background = '#F0FDF4';
+            } else {
+                box.style.borderColor = '#CBD5E1';
+                box.style.background = '#FFFFFF';
+            }
         }
     }
 
     function handleFileDrop(e) {
         e.preventDefault();
         e.stopPropagation();
+        const box = document.getElementById('dokumen_cr_upload_box');
+        if (box) {
+            box.style.borderColor = '#CBD5E1';
+            box.style.background = '#FFFFFF';
+        }
         if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
             const file = e.dataTransfer.files[0];
             if (!validatePdfFile(file)) {
@@ -1294,6 +1863,15 @@
             alert('Silakan pilih Nama Project yang tersedia untuk perusahaan ini sebelum mengirim pengajuan.');
             const btn = document.getElementById('projectDropdownBtn');
             if (btn) btn.focus();
+            return false;
+        }
+
+        const picName = document.getElementById('nama_pic')?.value;
+        const picBtn = document.getElementById('picDropdownBtn');
+        const hasVisiblePics = document.querySelectorAll('.pic-item:not([style*="display: none"])').length > 0;
+        if (picBtn && hasVisiblePics && !picName) {
+            alert('Silakan pilih Nama PIC yang mewakili perusahaan klien sebelum mengirim pengajuan.');
+            picBtn.focus();
             return false;
         }
 
@@ -1332,8 +1910,17 @@
     }
 
     // 6. Real-time Counter & Limit Reminder for Judul CR & Detail CR (Sesuai Kolom Database)
+        // 6b. Counter untuk CR Notes (Maks 25.000 karakter)
+    function updateCrNotesCounter() {
+        const input = document.getElementById('cr_notes');
+        const counterWrap = document.getElementById('crNotesCounter');
+        if (!input || !counterWrap) return;
+        const len = (input.value || '').length;
+        counterWrap.innerHTML = `<span>${len.toLocaleString('id-ID')}</span> / 25.000 karakter`;
+            }
+
     function updateCrNameCounter() {
-        const input = document.getElementById('cr_name');
+                const input = document.getElementById('cr_name');
         const hiddenJudul = document.getElementById('judul_hidden');
         if (!input) return;
 
@@ -1357,7 +1944,7 @@
     }
 
     function updateDetailWordCount() {
-        const editor = document.getElementById('editorBody');
+                const editor = document.getElementById('editorBody');
         const wordEl = document.getElementById('editorWordCount');
         const charEl = document.getElementById('editorCharCount');
         const badge = document.getElementById('editorWordBadge');
@@ -1482,6 +2069,14 @@
             if (inputId === 'date_input_2') {
                 modal.style.left = 'auto';
                 modal.style.right = '0px';
+            } else if (inputId === 'date_input_1') {
+                if (document.querySelector('.card-cr-row1')) {
+                    modal.style.left = 'auto';
+                    modal.style.right = '0px';
+                } else {
+                    modal.style.left = '0px';
+                    modal.style.right = 'auto';
+                }
             } else {
                 modal.style.left = '0px';
                 modal.style.right = 'auto';
@@ -1746,17 +2341,26 @@
         }
 
         closeDatePicker(e);
-    }
+            }
 
     // Inisialisasi Counter & Filter Proyek saat halaman selesai dimuat
     document.addEventListener('DOMContentLoaded', function() {
+        const editorEl = document.getElementById('editorBody');
+        if (editorEl && (editorEl.innerText || '').trim() === '' && !editorEl.querySelector('img, table, ul, ol')) {
+            editorEl.innerHTML = '';
+        }
         updateCrNameCounter();
         updateDetailWordCount();
-
+        updateCrNotesCounter();
+        
         const initialClientId = document.getElementById('client_id_input')?.value;
         const initialCompanyName = document.getElementById('nama_perusahaan_input')?.value;
-        if (initialClientId || initialCompanyName) {
-            filterProjectsByClient(initialClientId, initialCompanyName);
+        filterProjectsByClient(initialClientId, initialCompanyName);
+        filterPicsByClient(initialClientId, initialCompanyName);
+
+        const initPriority = document.getElementById('prioritas_input')?.value;
+        if (initPriority) {
+            selectPriority(initPriority);
         }
     });
 

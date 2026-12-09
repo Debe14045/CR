@@ -358,8 +358,7 @@
                         <div><div style="color: #94A3B8; font-size: 0.65rem; font-weight: 700;">INISIAL KLIEN</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $clientInitial }}</div></div>
                         <div><div style="color: #94A3B8; font-size: 0.65rem; font-weight: 700;">NAMA PIC</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $picName }}</div></div>
                         <div><div style="color: #94A3B8; font-size: 0.65rem; font-weight: 700;">NAMA PROJECT</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $projectName }}</div></div>
-                        <div><div style="color: #94A3B8; font-size: 0.65rem; font-weight: 700;">CR OWNER</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $crOwner }}</div></div>
-                        <div></div>
+                        <div style="grid-column: span 2;"><div style="color: #94A3B8; font-size: 0.65rem; font-weight: 700;">CR OWNER</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $crOwner }}</div></div>
                         <div><div style="color: #94A3B8; font-size: 0.65rem; font-weight: 700;">TANGGAL PENGAJUAN</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $tanggalPengajuan }}</div></div>
                         <div><div style="color: #94A3B8; font-size: 0.65rem; font-weight: 700;">REQUEST GO-LIVE</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $requestGoLive }}</div></div>
                         <div><div style="color: #94A3B8; font-size: 0.65rem; font-weight: 700;">PRIORITAS CR</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $priorityLabel }}</div></div>
@@ -387,11 +386,27 @@
             </div>
 
             {{-- DESKRIPSI & MANDAYS --}}
-            <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px 22px; margin-bottom: 18px;">
+            <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px 22px; margin-bottom: 18px; min-width: 0; overflow: hidden;">
                 <div style="font-weight: 800; font-size: 0.88rem; margin-bottom: 12px; color: #0F172A;">Detail Deskripsi CR</div>
-                <p style="font-size: 0.80rem; color: #334155; line-height: 1.6; margin-bottom: 0;">
-                    {!! nl2br(e($changeRequest->alasan ?: $changeRequest->deskripsi)) !!}
-                </p>
+                @php
+                    $rawDesc = (string) ($changeRequest->deskripsi ?: ($changeRequest->alasan ?: ''));
+                    $decodedDesc = html_entity_decode($rawDesc, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                    $hasHtmlDesc = $decodedDesc !== strip_tags($decodedDesc);
+                    if ($hasHtmlDesc) {
+                        $safeDescHtml = strip_tags($decodedDesc, '<p><br><b><strong><i><em><u><s><ul><ol><li><span><div><h1><h2><h3><h4><h5><h6><table><thead><tbody><tr><th><td><a><img><blockquote><pre><code><hr>');
+                        $safeDescHtml = preg_replace('/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $safeDescHtml);
+                        $safeDescHtml = preg_replace('/href\s*=\s*(["\'])\s*javascript:.*?\1/i', 'href="#"', $safeDescHtml);
+                    }
+                @endphp
+                <div style="font-size: 0.80rem; color: #334155; line-height: 1.6; overflow-wrap: anywhere; word-break: break-word;">
+                    @if(trim($rawDesc) === '')
+                        <span class="text-muted">-</span>
+                    @elseif($hasHtmlDesc)
+                        {!! $safeDescHtml !!}
+                    @else
+                        {!! nl2br(e($rawDesc)) !!}
+                    @endif
+                </div>
             </div>
 
             <div class="cr-grid-mandays-notes">
@@ -403,9 +418,9 @@
                     <hr style="margin: 12px 0;">
                     <div style="display: flex; justify-content: space-between;"><span>Total</span><strong>{{ $totalMandays }} hari kerja</strong></div>
                 </div>
-                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px 22px; display: flex; flex-direction: column;">
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px 22px; display: flex; flex-direction: column; min-width: 0; overflow: hidden;">
                     <div style="font-weight: 800; font-size: 0.84rem; margin-bottom: 12px;">CR Notes / Catatan</div>
-                    <div style="flex: 1; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 15px; color: #475569; font-size: 0.78rem;">&ldquo;{{ $catatanPengajuan }}&rdquo;</div>
+                    <div style="flex: 1; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 15px; color: #475569; font-size: 0.78rem; overflow-wrap: anywhere; word-break: break-word;">&ldquo;{{ $catatanPengajuan }}&rdquo;</div>
                 </div>
             </div>
 
@@ -428,7 +443,9 @@
                     <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;">
                         <div>
                             <label style="font-size: 0.74rem; font-weight: 700; margin-bottom: 6px; display: block;">Analisis (hari)*</label>
-                            <input type="number" id="v_analisis" name="mindesk_analisis" min="0" step="1" value="{{ $changeRequest->mindesk_analisis ?? 0 }}"
+                            <input type="number" id="v_analisis" name="mindesk_analisis" min="0" step="1"
+                                   value="{{ ($changeRequest->mindesk_analisis ?? 0) > 0 ? $changeRequest->mindesk_analisis : '' }}"
+                                   placeholder="0"
                                    onkeydown="if(['e','E','+','-','.'].includes(event.key)) event.preventDefault();"
                                    onfocus="handleMandaysFocus(this)" onclick="handleMandaysFocus(this)" onblur="handleMandaysBlur(this)"
                                    oninput="handleMandaysInput(this)" required
@@ -436,7 +453,9 @@
                         </div>
                         <div>
                             <label style="font-size: 0.74rem; font-weight: 700; margin-bottom: 6px; display: block;">Development (hari)*</label>
-                            <input type="number" id="v_dev" name="mindesk_development" min="0" step="1" value="{{ $changeRequest->mindesk_development ?? 0 }}"
+                            <input type="number" id="v_dev" name="mindesk_development" min="0" step="1"
+                                   value="{{ ($changeRequest->mindesk_development ?? 0) > 0 ? $changeRequest->mindesk_development : '' }}"
+                                   placeholder="0"
                                    onkeydown="if(['e','E','+','-','.'].includes(event.key)) event.preventDefault();"
                                    onfocus="handleMandaysFocus(this)" onclick="handleMandaysFocus(this)" onblur="handleMandaysBlur(this)"
                                    oninput="handleMandaysInput(this)" required
@@ -444,7 +463,9 @@
                         </div>
                         <div>
                             <label style="font-size: 0.74rem; font-weight: 700; margin-bottom: 6px; display: block;">Testing (hari)*</label>
-                            <input type="number" id="v_test" name="mindesk_testing" min="0" step="1" value="{{ $changeRequest->mindesk_testing ?? 0 }}"
+                            <input type="number" id="v_test" name="mindesk_testing" min="0" step="1"
+                                   value="{{ ($changeRequest->mindesk_testing ?? 0) > 0 ? $changeRequest->mindesk_testing : '' }}"
+                                   placeholder="0"
                                    onkeydown="if(['e','E','+','-','.'].includes(event.key)) event.preventDefault();"
                                    onfocus="handleMandaysFocus(this)" onclick="handleMandaysFocus(this)" onblur="handleMandaysBlur(this)"
                                    oninput="handleMandaysInput(this)" required
@@ -579,9 +600,7 @@
 <script>
     function handleMandaysFocus(el) {
         if (el.value === '0') {
-            setTimeout(function() {
-                try { el.select(); } catch(e) {}
-            }, 10);
+            el.value = '';
         }
     }
 
@@ -710,6 +729,12 @@
     }
 
     function validateVerifikasiCr(event) {
+        ['v_analisis', 'v_dev', 'v_test'].forEach(function(id) {
+            var el = document.getElementById(id);
+            if (el && (el.value === '' || isNaN(parseInt(el.value, 10)))) {
+                el.value = '0';
+            }
+        });
         var a = parseInt(document.getElementById('v_analisis')?.value || 0, 10) || 0;
         var d = parseInt(document.getElementById('v_dev')?.value || 0, 10) || 0;
         var t = parseInt(document.getElementById('v_test')?.value || 0, 10) || 0;

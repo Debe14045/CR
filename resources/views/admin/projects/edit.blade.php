@@ -82,7 +82,7 @@
                         <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
                             Nama Proyek / Sistem <span style="color: #EF4444;">*</span>
                         </label>
-                        <input type="text" name="nama_proyek" maxlength="255" class="form-control @error('nama_proyek') is-invalid @enderror"
+                        <input type="text" name="nama_proyek" maxlength="150" class="form-control @error('nama_proyek') is-invalid @enderror"
                                value="{{ old('nama_proyek', $project->nama_proyek) }}" required
                                style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
                         @error('nama_proyek')
@@ -96,7 +96,7 @@
                         <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
                             Deskripsi Lingkup Pekerjaan <span class="text-muted fw-normal small">(Opsional)</span>
                         </label>
-                        <textarea name="deskripsi" rows="3" maxlength="65535" class="form-control @error('deskripsi') is-invalid @enderror"
+                        <textarea name="deskripsi" rows="3" maxlength="250" class="form-control @error('deskripsi') is-invalid @enderror"
                                   style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">{{ old('deskripsi', $project->deskripsi) }}</textarea>
                         @error('deskripsi')
                             <div class="invalid-feedback">{{ $message }}</div>

@@ -316,9 +316,14 @@ Route::middleware(['auth'])->group(function () {
             return redirect()->route('notifications.index');
         })->name('notifications');
         Route::get('/review/{changeRequest}', function (\App\Models\ChangeRequest $changeRequest) {
+            $changeRequest->load(['client.pics', 'project.pm.pegawai', 'project.pms.pegawai', 'pm.pegawai', 'pms.pegawai', 'user', 'invoices']);
             return view('presales.review', compact('changeRequest'));
         })->name('review');
     });
+
+    // Invoice / Pembayaran Termin & GR Documents
+    Route::post('/invoices/{invoice}/documents', [\App\Http\Controllers\InvoiceController::class, 'uploadDocuments'])->name('invoices.documents.upload');
+    Route::get('/invoices/{invoice}/documents/{type}', [\App\Http\Controllers\InvoiceController::class, 'viewDocument'])->name('invoices.documents.view');
 
     // ── 5. CHANGE REQUESTS (Index, Create, Store, Show, Edit, Update, Destroy, DevBoard) ──
     Route::get('/change-requests', [ChangeRequestController::class, 'index'])->name('change-requests.index');
@@ -367,7 +372,7 @@ Route::middleware(['auth'])->group(function () {
     })->name('change-requests.export.pdf');
 
     // Switch Role (PMH <-> PM)
-    Route::post('/switch-role', [AuthController::class, 'switchRole'])->name('switch.role');
+    Route::match(['get', 'post'], '/switch-role', [AuthController::class, 'switchRole'])->name('switch.role');
 
     // Profile & Pengaturan
     Route::get('/profile', [AuthController::class, 'profile'])->name('profile');

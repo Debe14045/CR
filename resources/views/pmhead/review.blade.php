@@ -393,13 +393,20 @@
                 </div>
             </div>
 
-            <div class="text-secondary" style="font-size: 0.84rem; line-height: 1.65; color: #334155 !important;">
+            <div class="text-secondary" style="font-size: 0.84rem; line-height: 1.65; color: #334155 !important; overflow-wrap: anywhere; word-break: break-word;">
                 @php
-                    $deskripsiKonten = $changeRequest->deskripsi ?: ($changeRequest->alasan ?: '');
+                    $deskripsiKonten = (string) ($changeRequest->deskripsi ?: ($changeRequest->alasan ?: ''));
+                    $decodedKonten = html_entity_decode($deskripsiKonten, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                    $hasHtmlKonten = $decodedKonten !== strip_tags($decodedKonten);
+                    if ($hasHtmlKonten) {
+                        $safeKontenHtml = strip_tags($decodedKonten, '<p><br><b><strong><i><em><u><s><ul><ol><li><span><div><h1><h2><h3><h4><h5><h6><table><thead><tbody><tr><th><td><a><img><blockquote><pre><code><hr>');
+                        $safeKontenHtml = preg_replace('/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $safeKontenHtml);
+                        $safeKontenHtml = preg_replace('/href\s*=\s*(["\'])\s*javascript:.*?\1/i', 'href="#"', $safeKontenHtml);
+                    }
                 @endphp
                 @if (trim($deskripsiKonten))
-                    @if (strip_tags($deskripsiKonten) !== $deskripsiKonten)
-                        {!! $deskripsiKonten !!}
+                    @if ($hasHtmlKonten)
+                        {!! $safeKontenHtml !!}
                     @else
                         {!! nl2br(e($deskripsiKonten)) !!}
                     @endif
@@ -467,8 +474,8 @@
                         </span>
                     </div>
 
-                    <div class="p-4 flex-grow-1 d-flex align-items-center justify-content-center" style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px;">
-                        <p class="mb-0 text-center" style="font-size: 0.82rem; line-height: 1.65; color: #475569;">
+                    <div class="p-4 flex-grow-1 d-flex align-items-center justify-content-center" style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; min-width: 0; overflow: hidden;">
+                        <p class="mb-0 text-center" style="font-size: 0.82rem; line-height: 1.65; color: #475569; overflow-wrap: anywhere; word-break: break-word; width: 100%;">
                             &ldquo;{{ $catatanCR }}&rdquo;
                         </p>
                     </div>

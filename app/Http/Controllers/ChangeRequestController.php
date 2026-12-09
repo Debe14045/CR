@@ -106,7 +106,7 @@ class ChangeRequestController extends Controller
             $projects = $clientId ? Project::where('client_id', $clientId)->orderBy('nama_proyek')->get() : collect();
         } elseif ($activeRole === 'pm' || $user->role === 'pm' || $user->isAdmin()) {
             // Jika PM atau Admin, bisa memilih seluruh master klien dan memfilter proyek per klien
-            $clients = Client::with('projects')->orderBy('company')->get();
+            $clients = Client::with(['projects', 'pics'])->orderBy('company')->get();
             $projects = Project::with('client')->orderBy('nama_proyek')->get();
             $client = $clients->first();
         } else {
@@ -488,7 +488,7 @@ class ChangeRequestController extends Controller
 
     public function show(ChangeRequest $changeRequest)
     {
-        $changeRequest->load(['client', 'project.pm.pegawai', 'project.pms.pegawai', 'pm.pegawai', 'pms.pegawai', 'user', 'invoices']);
+        $changeRequest->load(['client.pics', 'project.pm.pegawai', 'project.pms.pegawai', 'pm.pegawai', 'pms.pegawai', 'user', 'invoices']);
         $user = auth()->user();
         $activeRole = session('active_role', $user?->role);
 
@@ -517,7 +517,7 @@ class ChangeRequestController extends Controller
             $projects = $clientId ? Project::where('client_id', $clientId)->orderBy('nama_proyek')->get() : collect();
             $clients = $client ? collect([$client]) : collect();
         } else {
-            $clients = Client::with('projects')->orderBy('company')->get();
+            $clients = Client::with(['projects', 'pics'])->orderBy('company')->get();
             $projects = Project::with('client')->orderBy('nama_proyek')->get();
             $client = $changeRequest->client ?: ($changeRequest->client_id ? Client::find($changeRequest->client_id) : $clients->first());
         }
@@ -642,7 +642,7 @@ class ChangeRequestController extends Controller
                     \App\Models\Invoice::create([
                         'change_request_id' => $changeRequest->id,
                         'invoice_number' => $invNum,
-                        'term_name' => $t['name'] . (!empty($t['badge']) ? ' (' . $t['badge'] . ')' : ''),
+                        'term_name' => 'Termin ' . ($idx + 1),
                         'percentage' => $pct,
                         'nominal' => $t['nominal'],
                         'job_description' => $t['deliverable'] ?? null,

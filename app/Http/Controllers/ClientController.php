@@ -43,22 +43,36 @@ class ClientController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'company' => 'required|string|max:255',
-            'nickname' => 'nullable|string|max:50',
-            'address' => 'nullable|string',
+            'company' => 'required|string|max:50',
+            'nickname' => 'nullable|string|max:10',
+            'address' => 'nullable|string|max:255',
 
             // Validasi data PIC (Minimal 1 PIC, bisa sampai 3 PIC)
             'pics' => 'required|array|min:1',
-            'pics.*.name' => 'required|string|max:255',
-            'pics.*.email' => 'required|email|unique:users,email',
+            'pics.*.name' => 'required|string|max:50',
+            'pics.*.email' => 'required|email:filter|unique:users,email',
             'pics.*.role_type' => 'required|in:marketing,procurement,it',
             'pics.*.phone' => 'required|string|max:25',
             'pics.*.password' => 'nullable|string|min:6',
 
             // Data Proyek Awal (Opsional)
             'kode_proyek' => 'nullable|string|max:50|unique:projects,kode_proyek',
-            'nama_proyek' => 'nullable|string|max:255',
-            'deskripsi_proyek' => 'nullable|string',
+            'nama_proyek' => 'nullable|string|max:150',
+            'deskripsi_proyek' => 'nullable|string|max:250',
+        ], [
+            'company.required' => 'Nama perusahaan wajib diisi.',
+            'company.max' => 'Nama perusahaan maksimal 50 karakter.',
+            'nickname.max' => 'Nama singkatan maksimal 10 karakter.',
+            'address.max' => 'Alamat kantor operasional maksimal 255 karakter.',
+            'pics.*.name.required' => 'Nama PIC wajib diisi.',
+            'pics.*.name.max' => 'Nama PIC maksimal 50 karakter.',
+            'pics.*.email.required' => 'Email PIC wajib diisi.',
+            'pics.*.email.email' => 'Format email PIC tidak valid (wajib menyertakan @ dan domain resmi, contoh: pic@perusahaan.com).',
+            'pics.*.email.unique' => 'Email ini sudah terdaftar di sistem. Gunakan email lain.',
+            'pics.*.phone.required' => 'Nomor WhatsApp / HP wajib diisi.',
+            'pics.*.phone.max' => 'Nomor WhatsApp / HP maksimal 25 karakter.',
+            'nama_proyek.max' => 'Nama proyek maksimal 150 karakter.',
+            'deskripsi_proyek.max' => 'Deskripsi lingkup proyek maksimal 250 karakter.',
         ]);
 
         DB::beginTransaction();
@@ -97,10 +111,23 @@ class ClientController extends Controller
             }
 
             // 3. Jika proyek awal diisi, buatkan langsung agar klien bisa mengajukan CR
-            if ($request->filled('kode_proyek') && $request->filled('nama_proyek')) {
+            if ($request->filled('nama_proyek')) {
+                $kodeProyek = strtoupper(trim($request->input('kode_proyek', '')));
+                if (empty($kodeProyek)) {
+                    $tag = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $request->nickname ?: $request->company ?: 'PROJ'), 0, 4));
+                    if (!$tag) $tag = 'PROJ';
+                    $kodeProyek = 'PRJ-' . $tag . '-' . rand(100, 999);
+                }
+
+                while (Project::where('kode_proyek', $kodeProyek)->exists()) {
+                    $tag = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $request->nickname ?: $request->company ?: 'PROJ'), 0, 4));
+                    if (!$tag) $tag = 'PROJ';
+                    $kodeProyek = 'PRJ-' . $tag . '-' . rand(100, 999);
+                }
+
                 Project::create([
                     'client_id' => $client->id,
-                    'kode_proyek' => strtoupper(trim($request->kode_proyek)),
+                    'kode_proyek' => $kodeProyek,
                     'nama_proyek' => $request->nama_proyek,
                     'deskripsi' => $request->deskripsi_proyek,
                 ]);
@@ -136,14 +163,23 @@ class ClientController extends Controller
     public function update(Request $request, Client $client)
     {
         $request->validate([
-            'company' => 'required|string|max:255',
-            'nickname' => 'nullable|string|max:50',
-            'address' => 'nullable|string',
+            'company' => 'required|string|max:50',
+            'nickname' => 'nullable|string|max:10',
+            'address' => 'nullable|string|max:255',
             'pics' => 'nullable|array',
             'pics.*.id' => 'nullable|integer',
-            'pics.*.name' => 'required|string|max:255',
+            'pics.*.name' => 'required|string|max:50',
             'pics.*.phone' => 'required|string|max:25',
             'pics.*.password' => 'nullable|string|min:6',
+        ], [
+            'company.required' => 'Nama perusahaan wajib diisi.',
+            'company.max' => 'Nama perusahaan maksimal 50 karakter.',
+            'nickname.max' => 'Nama singkatan maksimal 10 karakter.',
+            'address.max' => 'Alamat kantor operasional maksimal 255 karakter.',
+            'pics.*.name.required' => 'Nama PIC wajib diisi.',
+            'pics.*.name.max' => 'Nama PIC maksimal 50 karakter.',
+            'pics.*.phone.required' => 'Nomor WhatsApp / HP wajib diisi.',
+            'pics.*.phone.max' => 'Nomor WhatsApp / HP maksimal 25 karakter.',
         ]);
 
         DB::beginTransaction();

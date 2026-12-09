@@ -45,9 +45,24 @@
         </div>
     </div>
     <div class="p-4" style="background: #FFFFFF;">
-        <div class="row g-3">
-            <div class="col-md-4 col-12">
-                <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
+        <style>
+            .card-pegawai-identity-grid {
+                display: grid;
+                grid-template-columns: minmax(150px, 190px) minmax(0, 1.4fr) minmax(0, 1.3fr) minmax(150px, 1.1fr);
+                gap: 16px;
+                align-items: start;
+            }
+            @media (max-width: 991px) {
+                .card-pegawai-identity-grid {
+                    grid-template-columns: 1fr;
+                }
+            }
+        </style>
+        {{-- Baris 1: NIP, Nama Lengkap, Email Pegawai, Nomor WhatsApp / HP --}}
+        <div class="card-pegawai-identity-grid mb-3">
+            {{-- Col 1: NIP --}}
+            <div>
+                <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
                     Nomor Induk Pegawai (NIP) <span style="color: #EF4444;">*</span>
                 </label>
                 <input type="text" name="nip" maxlength="50" class="form-control font-monospace text-uppercase @error('nip') is-invalid @enderror"
@@ -58,11 +73,13 @@
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
             </div>
-            <div class="col-md-8 col-12">
-                <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
+
+            {{-- Col 2: Nama Lengkap --}}
+            <div>
+                <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
                     Nama Lengkap <span style="color: #EF4444;">*</span>
                 </label>
-                <input type="text" name="name" maxlength="255" class="form-control @error('name') is-invalid @enderror"
+                <input type="text" name="name" maxlength="50" class="form-control @error('name') is-invalid @enderror"
                        placeholder="Contoh: Budi Santoso, S.Kom."
                        value="{{ old('name', $pegawai?->name) }}" required
                        style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
@@ -71,126 +88,142 @@
                 @enderror
             </div>
 
-            <div class="col-md-6 col-12">
-                <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
-                    Email Pegawai
-                    <span id="emailRequiredStar" style="color: #EF4444; {{ $hasSelectedRole ? '' : 'display: none;' }}">*</span>
-                    <span id="emailOptionalHint" class="text-muted fw-normal small" style="{{ $hasSelectedRole ? 'display: none;' : '' }}">(Opsional jika tanpa role)</span>
+            {{-- Col 3: Email Pegawai --}}
+            <div>
+                <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
+                    Email Pegawai <span style="color: #EF4444;">*</span>
                 </label>
                 <input type="email" name="email" id="pegawaiEmailInput" maxlength="255"
                        class="form-control @error('email') is-invalid @enderror"
-                       placeholder="contoh: nama.pegawai@itpi.co.id"
-                       value="{{ $emailValue }}"
-                       {{ $hasSelectedRole ? 'required' : '' }}
+                       placeholder="nama.pegawai@itpi.co.id"
+                       value="{{ $emailValue }}" required
+                       oninput="validatePegawaiEmail(this)"
+                       onblur="validatePegawaiEmail(this)"
                        style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
-                <div id="emailHelperText" class="form-text small" style="font-size: 0.74rem; color: #64748B;">
-                    {{ $hasSelectedRole ? 'Digunakan sebagai email login web & tersimpan di data identitas pegawai.' : 'Tersimpan pada data identitas pegawai (pilih role di bawah jika pegawai diberi akses login web).' }}
+                <div class="invalid-email-alert text-danger small mt-1" id="pegawaiEmailError" style="display: none; font-size: 0.74rem;">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i>Format email tidak valid.
                 </div>
                 @error('email')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
             </div>
 
-            <div class="col-md-6 col-12">
-                <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
+            {{-- Col 4: Nomor WhatsApp / HP --}}
+            <div>
+                <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
                     Nomor WhatsApp / HP <span style="color: #EF4444;">*</span>
                 </label>
-                <input type="text" name="phone" maxlength="25" class="form-control @error('phone') is-invalid @enderror"
-                       placeholder="Contoh: 08123456789"
+                <input type="text" name="phone" id="pegawaiPhoneInput" maxlength="19" class="form-control @error('phone') is-invalid @enderror"
+                       placeholder="0812-3456-7890"
                        value="{{ old('phone', $pegawai?->phone) }}" required
+                       onkeydown="handlePhoneKeydown(event)"
+                       oninput="formatPhoneInput(this)"
+                       onpaste="setTimeout(() => formatPhoneInput(this), 10)"
                        style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
                 @error('phone')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
             </div>
+        </div>
 
-            {{-- Struktur Organisasi (Minimal salah satu dari Divisi, Departemen, atau Jabatan wajib diisi) --}}
-            <div class="col-12">
-                <div class="p-3 rounded-3" style="background: #F8FAFC; border: 1px solid {{ $hasOrgError ? '#FCA5A5' : '#E2E8F0' }};">
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 pb-2 border-bottom">
-                        <span class="fw-bold" style="font-size: 0.82rem; color: #0F172A;">
-                            <i class="bi bi-diagram-3 me-1 text-primary"></i>Penempatan Organisasi &amp; Jabatan
-                        </span>
-                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.72rem; font-weight: 600;">
-                            Wajib pilih minimal 1 kolom
-                        </span>
-                    </div>
+        <style>
+            .card-pegawai-org-grid {
+                display: grid;
+                grid-template-columns: 270px 270px 270px minmax(0, 1fr);
+                gap: 16px;
+                align-items: start;
+            }
+            @media (max-width: 1199px) {
+                .card-pegawai-org-grid {
+                    grid-template-columns: 240px 240px 240px minmax(0, 1fr);
+                }
+            }
+            @media (max-width: 991px) {
+                .card-pegawai-org-grid {
+                    grid-template-columns: 1fr 1fr;
+                }
+            }
+            @media (max-width: 576px) {
+                .card-pegawai-org-grid {
+                    grid-template-columns: 1fr;
+                }
+            }
+        </style>
 
-                    <div class="row g-3">
-                        <div class="col-md-4 col-12 org-field-col">
-                            <label for="pegawaiDivisiSelect" class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
-                                Divisi
-                                <span class="org-req-star" style="color: #EF4444;">*</span>
-                                <span class="org-opt-hint text-muted fw-normal small" style="display: none;">(Opsional)</span>
-                            </label>
-                            <select name="divisi" id="pegawaiDivisiSelect"
-                                    class="form-select org-select @error('divisi') is-invalid @enderror"
-                                    onchange="syncOrgMandatory()"
-                                    style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
-                                <option value="">-- Pilih Divisi --</option>
-                                @foreach($divisiOptions as $opt)
-                                    <option value="{{ $opt }}" {{ $selectedDivisi === $opt ? 'selected' : '' }}>{{ $opt }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div class="col-md-4 col-12 org-field-col">
-                            <label for="pegawaiDepartemenSelect" class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
-                                Departemen
-                                <span class="org-req-star" style="color: #EF4444;">*</span>
-                                <span class="org-opt-hint text-muted fw-normal small" style="display: none;">(Opsional)</span>
-                            </label>
-                            <select name="departemen" id="pegawaiDepartemenSelect"
-                                    class="form-select org-select @error('departemen') is-invalid @enderror"
-                                    onchange="syncOrgMandatory()"
-                                    style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
-                                <option value="">-- Pilih Departemen --</option>
-                                @foreach($departemenOptions as $opt)
-                                    <option value="{{ $opt }}" {{ $selectedDepartemen === $opt ? 'selected' : '' }}>{{ $opt }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div class="col-md-4 col-12 org-field-col">
-                            <label for="pegawaiPositionSelect" class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
-                                Jabatan
-                                <span class="org-req-star" style="color: #EF4444;">*</span>
-                                <span class="org-opt-hint text-muted fw-normal small" style="display: none;">(Opsional)</span>
-                            </label>
-                            <select name="position" id="pegawaiPositionSelect"
-                                    class="form-select org-select @error('position') is-invalid @enderror"
-                                    onchange="syncOrgMandatory()"
-                                    style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
-                                <option value="">-- Pilih Jabatan --</option>
-                                @foreach($jabatanOptions as $opt)
-                                    <option value="{{ $opt }}" {{ $selectedPosition === $opt ? 'selected' : '' }}>{{ $opt }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="form-text small mt-2" style="font-size: 0.74rem; color: #64748B;">
-                        Jika salah satu kolom (misalnya <strong>Divisi</strong>) sudah dipilih, kolom lainnya tidak wajib diisi.
-                    </div>
-                    @if($hasOrgError)
-                        <div class="text-danger small fw-semibold mt-1" style="font-size: 0.78rem;">
-                            {{ $errors->first('divisi') ?: ($errors->first('departemen') ?: $errors->first('position')) }}
-                        </div>
-                    @endif
-                </div>
+        {{-- Baris 2: Penempatan Jabatan & Alamat Domisili (Tanpa Pembungkus) --}}
+        <div class="card-pegawai-org-grid mb-2">
+            {{-- Col 1: Divisi --}}
+            <div class="org-field-col">
+                <label for="pegawaiDivisiSelect" class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
+                    Divisi <span class="org-req-star" style="color: #EF4444;">*</span><span class="org-opt-hint text-muted fw-normal small" style="display: none;">(Opsional)</span>
+                </label>
+                <select name="divisi" id="pegawaiDivisiSelect"
+                        class="form-select org-select @error('divisi') is-invalid @enderror"
+                        onchange="syncOrgMandatory()"
+                        style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; font-size: 0.84rem; font-weight: 500; color: #1E293B; padding-right: 36px; text-overflow: ellipsis;">
+                    <option value="">-- Pilih Divisi --</option>
+                    @foreach($divisiOptions as $opt)
+                        <option value="{{ $opt }}" {{ $selectedDivisi === $opt ? 'selected' : '' }}>{{ $opt }}</option>
+                    @endforeach
+                </select>
             </div>
 
-            <div class="col-12">
-                <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
+            {{-- Col 2: Departemen --}}
+            <div class="org-field-col">
+                <label for="pegawaiDepartemenSelect" class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
+                    Departemen <span class="org-req-star" style="color: #EF4444;">*</span><span class="org-opt-hint text-muted fw-normal small" style="display: none;">(Opsional)</span>
+                </label>
+                <select name="departemen" id="pegawaiDepartemenSelect"
+                        class="form-select org-select @error('departemen') is-invalid @enderror"
+                        onchange="syncOrgMandatory()"
+                        style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; font-size: 0.84rem; font-weight: 500; color: #1E293B; padding-right: 36px; text-overflow: ellipsis;">
+                    <option value="">-- Pilih Departemen --</option>
+                    @foreach($departemenOptions as $opt)
+                        <option value="{{ $opt }}" {{ $selectedDepartemen === $opt ? 'selected' : '' }}>{{ $opt }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            {{-- Col 3: Jabatan (Pilih Jabatan) --}}
+            <div class="org-field-col">
+                <label for="pegawaiPositionSelect" class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
+                    Jabatan <span class="org-req-star" style="color: #EF4444;">*</span><span class="org-opt-hint text-muted fw-normal small" style="display: none;">(Opsional)</span>
+                </label>
+                <select name="position" id="pegawaiPositionSelect"
+                        class="form-select org-select @error('position') is-invalid @enderror"
+                        onchange="syncOrgMandatory()"
+                        style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; font-size: 0.84rem; font-weight: 500; color: #1E293B; padding-right: 36px; text-overflow: ellipsis;">
+                    <option value="">-- Pilih Jabatan --</option>
+                    @foreach($jabatanOptions as $opt)
+                        <option value="{{ $opt }}" {{ $selectedPosition === $opt ? 'selected' : '' }}>{{ $opt }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            {{-- Col 4: Alamat Domisili (Satu Baris dengan Pilih Jabatan) --}}
+            <div>
+                <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
                     Alamat Domisili <span class="text-muted fw-normal small">(Opsional)</span>
                 </label>
-                <textarea name="address" rows="2" maxlength="65535" class="form-control @error('address') is-invalid @enderror"
-                          placeholder="Alamat domisili pegawai..."
-                          style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">{{ old('address', $pegawai?->address) }}</textarea>
+                <input type="text" name="address" maxlength="255" class="form-control @error('address') is-invalid @enderror"
+                       placeholder="Contoh: Jl. Sudirman No. 12, Jakarta"
+                       value="{{ old('address', $pegawai?->address) }}"
+                       style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
                 @error('address')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
             </div>
+        </div>
+
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-1">
+            <span class="text-muted small" style="font-size: 0.73rem;">
+                <i class="bi bi-info-circle me-1 text-primary"></i>Penempatan: Pilih minimal salah satu dari <strong>Divisi</strong>, <strong>Departemen</strong>, atau <strong>Jabatan</strong>.
+            </span>
+            @if($hasOrgError)
+                <span class="text-danger small fw-semibold" style="font-size: 0.76rem;">
+                    {{ $errors->first('divisi') ?: ($errors->first('departemen') ?: $errors->first('position')) }}
+                </span>
+            @endif
         </div>
     </div>
 </div>
@@ -210,85 +243,124 @@
         </div>
     </div>
     <div class="p-4" style="background: #FFFFFF;">
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-            <label class="form-label fw-bold mb-0" style="font-size: 0.78rem; color: #0F172A;">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2.5">
+            <label class="form-label fw-bold mb-0" style="font-size: 0.8rem; color: #0F172A;">
                 Pilih Role Sistem CR <span class="text-muted fw-normal small">(Opsional — klik lagi untuk membatalkan)</span>
             </label>
             <button type="button" id="clearRoleBtn" onclick="clearSelectedRole()"
-                    class="btn btn-sm btn-outline-secondary py-1 px-2"
-                    style="font-size: 0.72rem; border-radius: 6px; {{ $hasSelectedRole ? '' : 'display: none;' }}">
+                    class="btn btn-sm btn-outline-secondary py-1 px-2.5"
+                    style="font-size: 0.74rem; border-radius: 6px; {{ $hasSelectedRole ? '' : 'display: none;' }}">
                 <i class="bi bi-x-circle me-1"></i>Kosongkan Role (Non-Login)
             </button>
         </div>
 
-        <div class="row g-3">
-            <div class="col-md-6 col-12">
-                <label class="p-3 border rounded-3 d-flex align-items-start gap-3 h-100 role-card" data-role-card
-                       style="border-radius: 10px !important; cursor: pointer; border-color: #E2E8F0; background: #FFFFFF; transition: all 0.15s ease;">
-                    <input type="radio" name="role" value="pm" class="form-check-input mt-1 role-radio"
-                           {{ $selectedRole === 'pm' ? 'checked' : '' }} onchange="syncRoleState()">
-                    <div>
-                        <div class="fw-bold text-dark d-flex align-items-center gap-2" style="font-size: 0.88rem;">
-                            <span class="badge bg-success" style="font-size: 0.68rem;">PM</span>
-                            <span>Project Manager</span>
-                        </div>
-                        <div class="text-muted small mt-1" style="font-size: 0.76rem; line-height: 1.4;">
-                            Verifikasi CR, Solution Paper, estimasi mandays, Dev Board, status &amp; Berita Acara.
-                        </div>
-                    </div>
-                </label>
-            </div>
+        <style>
+            .role-selection-grid {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 12px;
+            }
+            .role-card {
+                border: 1.5px solid #E2E8F0;
+                border-radius: 10px;
+                background: #FFFFFF;
+                padding: 14px 16px;
+                cursor: pointer;
+                transition: all 0.18s ease;
+                min-height: 116px;
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                position: relative;
+            }
+            .role-card:hover {
+                border-color: #93C5FD !important;
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+            }
+            @media (max-width: 991px) {
+                .role-selection-grid {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+            }
+            @media (max-width: 576px) {
+                .role-selection-grid {
+                    grid-template-columns: 1fr;
+                }
+            }
+        </style>
 
-            <div class="col-md-6 col-12">
-                <label class="p-3 border rounded-3 d-flex align-items-start gap-3 h-100 role-card" data-role-card
-                       style="border-radius: 10px !important; cursor: pointer; border-color: #E2E8F0; background: #FFFFFF; transition: all 0.15s ease;">
-                    <input type="radio" name="role" value="pmh" class="form-check-input mt-1 role-radio" id="rolePmhInput"
-                           {{ $selectedRole === 'pmh' ? 'checked' : '' }} onchange="syncRoleState()">
-                    <div>
-                        <div class="fw-bold text-dark d-flex align-items-center gap-2" style="font-size: 0.88rem;">
-                            <span class="badge bg-danger" style="font-size: 0.68rem;">PMH</span>
-                            <span>PM Head (Project Manager Head)</span>
-                        </div>
-                        <div class="text-muted small mt-1" style="font-size: 0.76rem; line-height: 1.4;">
-                            Validasi &amp; approval resmi CR, monitoring outstanding payment, validasi Go-Live.
-                        </div>
+        <div class="role-selection-grid">
+            {{-- Role 1: PM --}}
+            <label class="role-card" data-role-card>
+                <div>
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <span class="badge bg-success" style="font-size: 0.72rem; font-weight: 700; padding: 4px 8px; border-radius: 6px;">PM</span>
+                        <input type="radio" name="role" value="pm" class="form-check-input m-0 role-radio"
+                               {{ $selectedRole === 'pm' ? 'checked' : '' }} onchange="syncRoleState()"
+                               style="cursor: pointer; width: 1.15rem; height: 1.15rem;">
                     </div>
-                </label>
-            </div>
+                    <div class="fw-bold text-dark" style="font-size: 0.86rem; letter-spacing: -0.01em;">
+                        Project Manager
+                    </div>
+                    <div class="text-secondary small mt-1" style="font-size: 0.73rem; line-height: 1.38; color: #64748B;">
+                        Verifikasi CR, Solution Paper, estimasi mandays, Dev Board &amp; Berita Acara.
+                    </div>
+                </div>
+            </label>
 
-            <div class="col-md-6 col-12">
-                <label class="p-3 border rounded-3 d-flex align-items-start gap-3 h-100 role-card" data-role-card
-                       style="border-radius: 10px !important; cursor: pointer; border-color: #E2E8F0; background: #FFFFFF; transition: all 0.15s ease;">
-                    <input type="radio" name="role" value="presales" class="form-check-input mt-1 role-radio"
-                           {{ $selectedRole === 'presales' ? 'checked' : '' }} onchange="syncRoleState()">
-                    <div>
-                        <div class="fw-bold text-dark d-flex align-items-center gap-2" style="font-size: 0.88rem;">
-                            <span class="badge bg-primary" style="font-size: 0.68rem;">Presales</span>
-                            <span>Presales Engineer</span>
-                        </div>
-                        <div class="text-muted small mt-1" style="font-size: 0.76rem; line-height: 1.4;">
-                            Penyusunan penawaran harga/quotation CR, pipeline CR, dan review dokumen teknis.
-                        </div>
+            {{-- Role 2: PMH --}}
+            <label class="role-card" data-role-card>
+                <div>
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <span class="badge bg-danger" style="font-size: 0.72rem; font-weight: 700; padding: 4px 8px; border-radius: 6px;">PMH</span>
+                        <input type="radio" name="role" value="pmh" class="form-check-input m-0 role-radio" id="rolePmhInput"
+                               {{ $selectedRole === 'pmh' ? 'checked' : '' }} onchange="syncRoleState()"
+                               style="cursor: pointer; width: 1.15rem; height: 1.15rem;">
                     </div>
-                </label>
-            </div>
+                    <div class="fw-bold text-dark" style="font-size: 0.86rem; letter-spacing: -0.01em;">
+                        PM Head
+                    </div>
+                    <div class="text-secondary small mt-1" style="font-size: 0.73rem; line-height: 1.38; color: #64748B;">
+                        Validasi &amp; approval resmi CR, monitoring outstanding payment, validasi Go-Live.
+                    </div>
+                </div>
+            </label>
 
-            <div class="col-md-6 col-12">
-                <label class="p-3 border rounded-3 d-flex align-items-start gap-3 h-100 role-card" data-role-card
-                       style="border-radius: 10px !important; cursor: pointer; border-color: #E2E8F0; background: #FFFFFF; transition: all 0.15s ease;">
-                    <input type="radio" name="role" value="admin" class="form-check-input mt-1 role-radio"
-                           {{ $selectedRole === 'admin' ? 'checked' : '' }} onchange="syncRoleState()">
-                    <div>
-                        <div class="fw-bold text-dark d-flex align-items-center gap-2" style="font-size: 0.88rem;">
-                            <span class="badge text-white" style="background: #4F46E5; font-size: 0.68rem;">Admin</span>
-                            <span>Administrator</span>
-                        </div>
-                        <div class="text-muted small mt-1" style="font-size: 0.76rem; line-height: 1.4;">
-                            Master data perusahaan klien, pembuatan data pegawai, dan master proyek.
-                        </div>
+            {{-- Role 3: Presales --}}
+            <label class="role-card" data-role-card>
+                <div>
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <span class="badge bg-primary" style="font-size: 0.72rem; font-weight: 700; padding: 4px 8px; border-radius: 6px;">Presales</span>
+                        <input type="radio" name="role" value="presales" class="form-check-input m-0 role-radio"
+                               {{ $selectedRole === 'presales' ? 'checked' : '' }} onchange="syncRoleState()"
+                               style="cursor: pointer; width: 1.15rem; height: 1.15rem;">
                     </div>
-                </label>
-            </div>
+                    <div class="fw-bold text-dark" style="font-size: 0.86rem; letter-spacing: -0.01em;">
+                        Presales Engineer
+                    </div>
+                    <div class="text-secondary small mt-1" style="font-size: 0.73rem; line-height: 1.38; color: #64748B;">
+                        Penyusunan penawaran harga/quotation CR, pipeline CR &amp; review teknis.
+                    </div>
+                </div>
+            </label>
+
+            {{-- Role 4: Admin --}}
+            <label class="role-card" data-role-card>
+                <div>
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <span class="badge text-white" style="background: #4F46E5; font-size: 0.72rem; font-weight: 700; padding: 4px 8px; border-radius: 6px;">Admin</span>
+                        <input type="radio" name="role" value="admin" class="form-check-input m-0 role-radio"
+                               {{ $selectedRole === 'admin' ? 'checked' : '' }} onchange="syncRoleState()"
+                               style="cursor: pointer; width: 1.15rem; height: 1.15rem;">
+                    </div>
+                    <div class="fw-bold text-dark" style="font-size: 0.86rem; letter-spacing: -0.01em;">
+                        Administrator
+                    </div>
+                    <div class="text-secondary small mt-1" style="font-size: 0.73rem; line-height: 1.38; color: #64748B;">
+                        Master data perusahaan klien, pembuatan data pegawai &amp; master proyek.
+                    </div>
+                </div>
+            </label>
         </div>
 
         {{-- Opsi Khusus PM Head --}}
@@ -338,15 +410,88 @@
                 </div>
             @endif
         </div>
+    </div>
+</div>
 
-        {{-- Info ketika Tanpa Role (Non-Login) --}}
-        <div id="noRoleNotice" class="mt-3" style="{{ !$hasSelectedRole ? '' : 'display: none;' }}">
-            <div class="alert d-flex align-items-start gap-2 mb-0" style="background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 10px; color: #475569; font-size: 0.82rem;">
-                <i class="bi bi-person-dash text-secondary mt-1 flex-shrink-0"></i>
-                <div>
-                    <strong>Tanpa Role Sistem (Tidak Bisa Login Web):</strong> Pegawai tetap tersimpan pada Data Pegawai tanpa akun login web. Pilih salah satu role di atas hanya jika pegawai perlu mengakses aplikasi CR.
-                </div>
-            </div>
+{{-- ── Modal Verifikasi Role di Tengah Tampilan (Center Notification) ── --}}
+<style>
+    .role-verify-modal-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background: rgba(15, 23, 42, 0.55);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        z-index: 999999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.25rem;
+        animation: roleFadeIn 0.15s ease-out;
+    }
+    .role-verify-modal-dialog {
+        background: #FFFFFF;
+        border-radius: 16px;
+        width: 100%;
+        max-width: 440px;
+        padding: 2rem 1.8rem 1.75rem;
+        text-align: center;
+        box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+        animation: rolePopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        border: 1px solid #E2E8F0;
+    }
+    .role-verify-icon-wrap {
+        width: 58px;
+        height: 58px;
+        background: #FEF3C7;
+        color: #D97706;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.8rem;
+        margin: 0 auto 1.2rem;
+    }
+    @keyframes roleFadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+    @keyframes rolePopIn {
+        from { opacity: 0; transform: scale(0.92); }
+        to { opacity: 1; transform: scale(1); }
+    }
+</style>
+
+<div id="roleVerificationModal" class="role-verify-modal-overlay" style="display: none;" onclick="if(event.target === this) closeRoleVerificationModal();">
+    <div class="role-verify-modal-dialog">
+        <div class="role-verify-icon-wrap">
+            <i class="bi bi-shield-exclamation"></i>
+        </div>
+        <h5 class="fw-bold mb-2 text-dark" style="font-size: 1.15rem; letter-spacing: -0.01em;">Role Sistem Belum Dipilih</h5>
+        <p class="text-secondary mb-4" style="font-size: 0.84rem; line-height: 1.55;">
+            Anda belum memilih <strong>Role Sistem</strong> untuk pegawai ini. Pegawai akan disimpan <em>tanpa hak akses login</em> ke aplikasi web CR.<br><br>
+            Apakah Anda ingin memilih role terlebih dahulu atau tetap menyimpannya tanpa role?
+        </p>
+        <div class="d-flex flex-column flex-sm-row align-items-center justify-content-center gap-3 w-100">
+            {{-- Tombol 1: Pilih Role (Warna Kuning) --}}
+            <button type="button" onclick="focusRoleSelection()"
+                    class="btn text-white fw-semibold d-inline-flex align-items-center justify-content-center gap-1"
+                    style="background: #FFC107; border-radius: 8px; height: 42px; font-size: 0.85rem; border: none; padding: 0 22px; width: auto; white-space: nowrap; transition: opacity 0.15s ease;"
+                    onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
+                <i class="bi bi-shield-plus" style="font-size: 1rem;"></i>
+                <span>Pilih Role</span>
+            </button>
+
+            {{-- Tombol 2: Simpan Tanpa Role (Warna Hijau) --}}
+            <button type="button" onclick="confirmSubmitWithoutRole()"
+                    class="btn text-white fw-semibold d-inline-flex align-items-center justify-content-center gap-1"
+                    style="background: #10B981; border-radius: 8px; height: 42px; font-size: 0.85rem; border: none; padding: 0 22px; width: auto; white-space: nowrap; transition: opacity 0.15s ease;"
+                    onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
+                <i class="bi bi-check-lg" style="font-size: 1.05rem;"></i>
+                <span>Simpan Tanpa Role</span>
+            </button>
         </div>
     </div>
 </div>
@@ -395,7 +540,6 @@
 
         const clearBtn = document.getElementById('clearRoleBtn');
         const roleLoginInfoBox = document.getElementById('roleLoginInfoBox');
-        const noRoleNotice = document.getElementById('noRoleNotice');
         const pmhContainer = document.getElementById('pmhOptionsContainer');
         const pmhInput = document.getElementById('rolePmhInput');
 
@@ -406,19 +550,16 @@
 
         if (clearBtn) clearBtn.style.display = hasRole ? 'inline-flex' : 'none';
         if (roleLoginInfoBox) roleLoginInfoBox.style.display = hasRole ? 'block' : 'none';
-        if (noRoleNotice) noRoleNotice.style.display = hasRole ? 'none' : 'block';
 
         if (pmhContainer && pmhInput) {
             pmhContainer.style.display = pmhInput.checked ? 'block' : 'none';
         }
 
-        if (emailInput) emailInput.required = hasRole;
-        if (emailReqStar) emailReqStar.style.display = hasRole ? 'inline' : 'none';
-        if (emailOptHint) emailOptHint.style.display = hasRole ? 'none' : 'inline';
+        if (emailInput) emailInput.required = true;
         if (emailHelperText) {
             emailHelperText.textContent = hasRole
                 ? 'Digunakan sebagai email login web & tersimpan di data identitas pegawai.'
-                : 'Tersimpan pada data identitas pegawai (pilih role di bawah jika pegawai diberi akses login web).';
+                : 'Tersimpan pada data identitas pegawai (dan digunakan untuk login jika role dipilih).';
         }
     }
 
@@ -429,7 +570,141 @@
         syncRoleState();
     }
 
+    function handlePhoneKeydown(e) {
+        // Izinkan special / navigation keys
+        const allowedNavKeys = ['Backspace', 'Tab', 'Enter', 'Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+        if (allowedNavKeys.includes(e.key)) {
+            if (e.key === 'Backspace') {
+                const input = e.target;
+                const start = input.selectionStart;
+                const end = input.selectionEnd;
+                if (start === end && start > 0 && input.value[start - 1] === '-') {
+                    e.preventDefault();
+                    const val = input.value;
+                    input.value = val.substring(0, start - 2) + val.substring(start);
+                    input.setSelectionRange(start - 2, start - 2);
+                    formatPhoneInput(input);
+                }
+            }
+            return;
+        }
+
+        // Izinkan shortcut keyboard (Ctrl+A, Ctrl+C, Ctrl+V, Ctrl+X)
+        if ((e.ctrlKey || e.metaKey) && ['a', 'c', 'v', 'x'].includes(e.key.toLowerCase())) {
+            return;
+        }
+
+        // Blokir semua karakter non-angka (termasuk 'e', 'E', '+', '-', '.', spasi)
+        if (!/^\d$/.test(e.key)) {
+            e.preventDefault();
+        }
+    }
+
+    function formatPhoneInput(input) {
+        if (!input) return;
+        let digits = input.value.replace(/\D/g, '');
+        if (digits.length > 15) {
+            digits = digits.substring(0, 15);
+        }
+        let parts = [];
+        for (let i = 0; i < digits.length; i += 4) {
+            parts.push(digits.substring(i, i + 4));
+        }
+        input.value = parts.join('-');
+    }
+
+    function validatePegawaiEmail(input) {
+        if (!input) return true;
+        const val = input.value.trim();
+        const errEl = document.getElementById('pegawaiEmailError');
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (val.length > 0 && !emailRegex.test(val)) {
+            if (errEl) errEl.style.display = 'block';
+            input.classList.add('is-invalid');
+            return false;
+        } else {
+            if (errEl) errEl.style.display = 'none';
+            input.classList.remove('is-invalid');
+            return true;
+        }
+    }
+
+    let _confirmedWithoutRole = false;
+
+    function openRoleVerificationModal() {
+        const modal = document.getElementById('roleVerificationModal');
+        if (modal) {
+            modal.style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+        }
+    }
+
+    function closeRoleVerificationModal() {
+        const modal = document.getElementById('roleVerificationModal');
+        if (modal) {
+            modal.style.display = 'none';
+            document.body.style.overflow = '';
+        }
+    }
+
+    function focusRoleSelection() {
+        closeRoleVerificationModal();
+        const roleGrid = document.querySelector('.role-selection-grid');
+        if (roleGrid) {
+            roleGrid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            roleGrid.style.outline = '2px solid #FFC107';
+            roleGrid.style.borderRadius = '12px';
+            setTimeout(() => { roleGrid.style.outline = ''; }, 2000);
+        }
+    }
+
+    function confirmSubmitWithoutRole() {
+        _confirmedWithoutRole = true;
+        closeRoleVerificationModal();
+        const form = document.getElementById('pegawaiForm');
+        if (form) {
+            form.submit();
+        }
+    }
+
+    function validatePegawaiForm(e) {
+        const form = document.getElementById('pegawaiForm');
+        if (form && !form.checkValidity()) {
+            form.reportValidity();
+            if (e) e.preventDefault();
+            return false;
+        }
+
+        const emailInput = document.getElementById('pegawaiEmailInput');
+        if (emailInput) {
+            const isValid = validatePegawaiEmail(emailInput);
+            if (!isValid || !emailInput.value.trim()) {
+                if (e) e.preventDefault();
+                validatePegawaiEmail(emailInput);
+                emailInput.focus();
+                return false;
+            }
+        }
+
+        // Cek pemilihan Role Sistem
+        const checkedRadio = document.querySelector('input.role-radio[name="role"]:checked');
+        const hasRole = Boolean(checkedRadio && checkedRadio.value);
+
+        if (!hasRole && !_confirmedWithoutRole) {
+            if (e) e.preventDefault();
+            openRoleVerificationModal();
+            return false;
+        }
+
+        return true;
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
+        const phoneInput = document.getElementById('pegawaiPhoneInput');
+        if (phoneInput && phoneInput.value) {
+            formatPhoneInput(phoneInput);
+        }
+
         document.querySelectorAll('.role-card[data-role-card]').forEach(function (card) {
             const radio = card.querySelector('input.role-radio[name="role"]');
             if (!radio) return;

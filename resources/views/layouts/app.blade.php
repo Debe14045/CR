@@ -18,7 +18,7 @@
             'presales' => ['brand' => '#0063D7', 'brand_dark' => '#02376A', 'soft' => '#EFF6FF', 'border' => '#BFDBFE', 'icon' => 'bi-briefcase-fill', 'label' => 'Presales', 'desc' => 'Presales Dashboard & Pipeline CR'],
             'admin'    => ['brand' => '#4F46E5', 'brand_dark' => '#4338CA', 'soft' => '#EEF2FF', 'border' => '#C7D2FE', 'icon' => 'bi-gear-wide-connected', 'label' => 'Administrator', 'desc' => 'Master Data (Client, Pegawai, Status)'],
         ];
-        $currentRole = auth()->user()?->role ?? 'guest';
+        $currentRole = session('active_role', auth()->user()?->role ?? 'guest');
         $rm = $roleMeta[$currentRole] ?? ['brand' => '#007DFF', 'brand_dark' => '#0062CC', 'soft' => '#EFF6FF', 'border' => '#BFDBFE', 'icon' => 'bi-person', 'label' => 'Tamu', 'desc' => 'Akses Publik'];
         $currentRouteName = Route::currentRouteName() ?? '';
     @endphp
@@ -211,6 +211,18 @@
         .topbar-search-input::placeholder {
             color: #94A3B8 !important;
             opacity: 1 !important;
+        }
+
+        /* Sembunyikan teks placeholder / contoh saat kolom difokuskan agar langsung bisa mengetik */
+        input:focus::placeholder,
+        textarea:focus::placeholder {
+            color: transparent !important;
+            opacity: 0 !important;
+        }
+        [contenteditable="true"]:focus:empty::before {
+            content: '' !important;
+            color: transparent !important;
+            opacity: 0 !important;
         }
 
         /* ── Modern Dropdown Styling & Reset Bootstrap Blue Active ── */
@@ -1729,20 +1741,6 @@
                         <i class="bi bi-file-earmark-bar-graph nav-icon" style="font-size: 0.95rem; color: #FFFFFF; opacity: 1;"></i>
                         <span data-i18n="nav_draft_cr" style="color: #FFFFFF; font-weight: {{ $isDraftActive ? '700' : '500' }};">Draft CR</span>
                     </a>
-
-                    @if(auth()->check() && auth()->user()->isPm())
-                    {{-- Dev Board PM --}}
-                    @php $isDevboardActive = request()->routeIs('change-requests.devboard'); @endphp
-                    <a href="{{ route('change-requests.devboard') }}"
-                       class="sidebar-link {{ $isDevboardActive ? 'active' : '' }}"
-                       style="border-radius: 9999px; padding: 0.55rem 1rem; font-size: 0.88rem; color: #FFFFFF; display: flex; align-items: center; gap: 0.65rem; background: transparent !important;">
-                        @if($isDevboardActive)
-                            <span style="width: 8px; height: 8px; border-radius: 50%; background: #00B4FF; display: inline-block; flex-shrink: 0; box-shadow: 0 0 10px #00B4FF;"></span>
-                        @endif
-                        <i class="bi bi-kanban nav-icon" style="font-size: 0.95rem; color: #FFFFFF; opacity: 1;"></i>
-                        <span style="color: #FFFFFF; font-weight: {{ $isDevboardActive ? '700' : '500' }};">Dev Board</span>
-                    </a>
-                    @endif
                 </div>
 
                 {{-- 3. Notifikasi --}}
@@ -1931,6 +1929,21 @@
                                 <i class="bi bi-person text-secondary"></i> Profil Saya
                             </a>
                         </li>
+                        @if (auth()->check() && auth()->user()->canSwitchToPm())
+                        <li>
+                            <form method="POST" action="{{ route('switch.role') }}" class="m-0">
+                                @csrf
+                                <button type="submit" class="dropdown-item py-2 px-3 small d-flex align-items-center justify-content-between fw-medium text-dark">
+                                    <span class="d-flex align-items-center gap-2">
+                                        <i class="bi bi-person-badge text-secondary"></i> Ganti Role
+                                    </span>
+                                    <span class="badge rounded-pill" style="font-size: 0.65rem; font-weight: 700; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;">
+                                        {{ session('active_role', 'pmh') === 'pmh' ? 'Mode PM' : 'Mode PM Head' }}
+                                    </span>
+                                </button>
+                            </form>
+                        </li>
+                        @endif
                         <li>
                             <form method="POST" action="{{ route('logout') }}" class="m-0">
                                 @csrf
@@ -1938,11 +1951,6 @@
                                     <i class="bi bi-box-arrow-right fs-6 text-danger"></i> Logout
                                 </button>
                             </form>
-                        </li>
-                        <li>
-                            <a href="{{ route('login') }}" class="dropdown-item py-2 px-3 small d-flex align-items-center gap-2 fw-medium text-secondary">
-                                <i class="bi bi-person-badge text-secondary"></i> Ganti Role
-                            </a>
                         </li>
                     </ul>
                 </div>
@@ -2820,6 +2828,52 @@
         requestAnimationFrame(render);
     })();
     @endif
+
+    // Global: Hapus teks placeholder/template saat kolom input difokuskan agar user langsung mengetik (Client, PM, PMH, Presales, Admin)
+    function clearPlaceholderOnFocus(target) {
+        if (!target || !target.matches) return;
+        const editable = target.closest ? target.closest('[contenteditable="true"]') : null;
+        if (target.matches('input:not([readonly]):not([disabled]), textarea:not([readonly]):not([disabled])')) {
+            if (target.hasAttribute('placeholder') && target.getAttribute('placeholder') !== '') {
+                target.dataset.origPlaceholder = target.getAttribute('placeholder');
+                target.setAttribute('placeholder', '');
+            }
+        } else if (editable) {
+            if (editable.hasAttribute('data-placeholder') && editable.getAttribute('data-placeholder') !== '') {
+                editable.dataset.origPlaceholder = editable.getAttribute('data-placeholder');
+                editable.setAttribute('data-placeholder', '');
+            }
+            if ((editable.innerText || '').trim() === '' && !editable.querySelector('img, table, ul, ol')) {
+                editable.innerHTML = '';
+            }
+        }
+    }
+
+    document.addEventListener('focusin', function (e) {
+        clearPlaceholderOnFocus(e.target);
+    });
+
+    document.addEventListener('focusout', function (e) {
+        const el = e.target;
+        if (!el || !el.matches) return;
+        const editable = el.closest ? el.closest('[contenteditable="true"]') : null;
+        if (el.matches('input:not([readonly]):not([disabled]), textarea:not([readonly]):not([disabled])')) {
+            if (!el.value && el.dataset.origPlaceholder !== undefined) {
+                el.setAttribute('placeholder', el.dataset.origPlaceholder);
+            }
+        } else if (editable) {
+            if ((editable.innerText || '').trim() === '' && !editable.querySelector('img, table, ul, ol')) {
+                editable.innerHTML = '';
+                if (editable.dataset.origPlaceholder !== undefined) {
+                    editable.setAttribute('data-placeholder', editable.dataset.origPlaceholder);
+                }
+            }
+        }
+    });
+
+    if (document.activeElement) {
+        clearPlaceholderOnFocus(document.activeElement);
+    }
 </script>
 
 @stack('scripts')

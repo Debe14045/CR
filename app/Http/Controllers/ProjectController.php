@@ -72,11 +72,27 @@ class ProjectController extends Controller
         $validated = $this->validateProject($request);
         $pmIds = $this->extractPmIds($validated);
 
-        $project = DB::transaction(function () use ($validated, $pmIds) {
+        // Pastikan kode_proyek otomatis terisi dan unik
+        $kodeProyek = !empty($validated['kode_proyek']) ? strtoupper(trim($validated['kode_proyek'])) : null;
+        if (!$kodeProyek) {
+            $client = Client::find($validated['client_id']);
+            $tag = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $client?->nickname ?: $client?->company ?: 'PRJ'), 0, 4));
+            if (!$tag) $tag = 'PRJ';
+            $kodeProyek = 'PRJ-' . $tag . '-' . rand(100, 999);
+        }
+
+        while (Project::where('kode_proyek', $kodeProyek)->exists()) {
+            $client = Client::find($validated['client_id']);
+            $tag = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $client?->nickname ?: $client?->company ?: 'PRJ'), 0, 4));
+            if (!$tag) $tag = 'PRJ';
+            $kodeProyek = 'PRJ-' . $tag . '-' . rand(100, 999);
+        }
+
+        $project = DB::transaction(function () use ($validated, $pmIds, $kodeProyek) {
             $proj = Project::create([
                 'client_id' => $validated['client_id'],
                 'pm_id' => $pmIds[0],
-                'kode_proyek' => strtoupper(trim($validated['kode_proyek'])),
+                'kode_proyek' => $kodeProyek,
                 'nama_proyek' => $validated['nama_proyek'],
                 'deskripsi' => $validated['deskripsi'] ?? null,
             ]);
@@ -117,7 +133,7 @@ class ProjectController extends Controller
             $project->update([
                 'client_id' => $validated['client_id'],
                 'pm_id' => $pmIds[0],
-                'kode_proyek' => strtoupper(trim($validated['kode_proyek'])),
+                'kode_proyek' => strtoupper(trim($validated['kode_proyek'] ?? $project->kode_proyek)),
                 'nama_proyek' => $validated['nama_proyek'],
                 'deskripsi' => $validated['deskripsi'] ?? null,
             ]);
@@ -142,18 +158,24 @@ class ProjectController extends Controller
             'pm_id' => ['required', Rule::in($eligiblePmIds)],
             'pm_id_2' => ['nullable', 'different:pm_id', Rule::in($eligiblePmIds)],
             'kode_proyek' => [
-                'required',
+                $project ? 'required' : 'nullable',
                 'string',
                 'max:50',
                 Rule::unique('projects', 'kode_proyek')->ignore($project?->id),
             ],
-            'nama_proyek' => 'required|string|max:255',
-            'deskripsi' => 'nullable|string',
+            'nama_proyek' => 'required|string|max:150',
+            'deskripsi' => 'nullable|string|max:250',
         ], [
+            'client_id.required' => 'Perusahaan klien pemilik proyek wajib dipilih.',
+            'client_id.exists' => 'Perusahaan klien yang dipilih tidak valid.',
             'pm_id.required' => 'Nama PM utama yang bertanggung jawab wajib dipilih.',
             'pm_id.in' => 'PM utama yang dipilih tidak valid atau bukan Project Manager aktif.',
             'pm_id_2.different' => 'PM ke-2 tidak boleh sama dengan PM utama.',
             'pm_id_2.in' => 'PM ke-2 yang dipilih tidak valid atau bukan Project Manager aktif.',
+            'kode_proyek.unique' => 'Kode proyek ini sudah digunakan. Sistem akan membuat kode unik secara otomatis.',
+            'nama_proyek.required' => 'Nama proyek / sistem wajib diisi.',
+            'nama_proyek.max' => 'Nama proyek / sistem maksimal 150 karakter.',
+            'deskripsi.max' => 'Deskripsi lingkup pekerjaan maksimal 250 karakter.',
         ]);
     }
 

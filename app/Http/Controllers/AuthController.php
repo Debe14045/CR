@@ -52,14 +52,15 @@ class AuthController extends Controller
     {
         $user = auth()->user();
 
-        if ($user->canSwitchToPm()) {
-            $currentActiveRole = session('active_role', 'pmh');
+        if ($user && $user->canSwitchToPm()) {
+            $currentActiveRole = session('active_role', $user->role ?? 'pmh');
             
             // Toggle active role antara 'pmh' dan 'pm'
             $newRole = $currentActiveRole === 'pmh' ? 'pm' : 'pmh';
             session(['active_role' => $newRole]);
 
-            return redirect()->back()->with('success', 'Berhasil beralih mode ke: ' . strtoupper($newRole));
+            $roleLabel = $newRole === 'pm' ? 'Project Manager (PM)' : 'PM Head';
+            return redirect()->route('dashboard')->with('success', 'Berhasil beralih mode ke: ' . $roleLabel);
         }
 
         return redirect()->back()->with('error', 'Anda tidak memiliki hak akses untuk beralih role.');
