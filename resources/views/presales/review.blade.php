@@ -76,7 +76,7 @@
     $currentStep = match($statusKey) {
         'diajukan' => 1,
         'awaiting_pm', 'analisa', 'dianalisis' => 2,
-        'awaiting_pmh' => 3,
+        'awaiting_pmh', 'revision_needed', 'ditolak' => 3,
         'validated', 'disetujui', 'quotation' => 4,
         'development', 'dikerjakan', 'sit', 'uat', 'training' => 5,
         'golive', 'selesai', 'invoicing', 'awaiting_golive_validation' => 6,
@@ -115,6 +115,7 @@
     $totalPending = $totalInvoiced - $totalPaid;
 
     $canBeQuoted = $changeRequest->canBeQuoted();
+    $isQuotationLocked = $changeRequest->isQuotationLocked();
     $isReadyInvoicing = $changeRequest->isReadyForInvoicing();
 
     $fmtIdr = fn($v) => 'Rp ' . number_format((float)$v, 0, ',', '.');
@@ -234,9 +235,47 @@
 
     <div class="mb-3">
         <h1 class="fw-bold mb-1" id="pageHeaderTitle" style="color: #0F172A; font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2;">
-            Quotation
+            {{ $isQuotationLocked ? 'Detail Change Request' : 'Quotation' }}
         </h1>
         <p class="text-muted mb-0" style="font-size: 0.86rem; color: #64748B;">Melihat Data Lengkap CR</p>
+    </div>
+
+    {{-- ============ RINGKASAN HEADER CR & STATUS ALUR (DI ATAS TAB) ============ --}}
+    <div class="cr-detail-container p-4 mb-4">
+        <div class="d-flex align-items-center gap-3 mb-3">
+            <div class="d-flex align-items-center justify-content-center text-white fw-bold shadow-sm"
+                 style="width: 44px; height: 44px; background: #007DFF; font-size: 1.35rem; border-radius: 12px; flex-shrink: 0;">
+                {{ $firstChar }}
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <h3 class="fw-bold mb-0" style="color: #0F172A; font-size: 1.35rem; font-weight: 800; letter-spacing: -0.015em;">
+                    {{ $crTitle }}
+                </h3>
+                <span class="badge px-3 py-1 fw-bold d-inline-flex align-items-center gap-1"
+                      style="background: {{ $statusBadgeCfg['bg'] }}; color: {{ $statusBadgeCfg['color'] }}; border-radius: 999px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em;">
+                    <span style="width: 5px; height: 5px; border-radius: 50%; background: {{ $statusBadgeCfg['color'] }};"></span>
+                    {{ $statusBadgeCfg['text'] }}
+                </span>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pb-3 mb-3 border-bottom">
+            <div class="d-flex align-items-center gap-3 flex-wrap">
+                <span style="font-size: 0.78rem; font-weight: 700; color: #475569; font-family: 'SF Mono', Monaco, Consolas, monospace;">
+                    ID: &nbsp;<strong style="color: #0F172A;">{{ $crCode }}</strong>
+                </span>
+                <span class="px-3 py-1 fw-semibold d-inline-flex align-items-center gap-2"
+                      style="border: 1px solid #E2E8F0; background: #F8FAFC; color: #475569; border-radius: 6px; font-size: 0.76rem; font-weight: 700;">
+                    Prioritas: {{ $priority }}
+                </span>
+            </div>
+            <div class="text-muted small d-flex align-items-center gap-1.5" style="font-size: 0.8rem; color: #64748B;">
+                <i class="bi bi-calendar3" style="font-size: 0.82rem; color: #94A3B8;"></i>
+                <span>Tanggal Pengajuan: <strong style="color: #0F172A; font-weight: 800;">{{ $tglHeader }}</strong></span>
+            </div>
+        </div>
+
+        @include('partials.cr-status-bar', ['changeRequest' => $changeRequest])
     </div>
 
     <div class="pm-filter-container" role="tablist" aria-label="Tab Detail CR">
@@ -245,10 +284,18 @@
             <i class="bi bi-check2 ms-1" style="font-size: 1.15rem; color: #0072D2; font-weight: bold;"></i>
         </button>
         <div class="pm-filter-divider" id="divDetailQuot"></div>
-        <button type="button" class="pm-filter-tab active" id="tabBtnQuotation" onclick="switchCrTab('quotation')" role="tab" aria-selected="true">
-            <span>Quotation</span>
-            <span style="color: #EF4444; font-weight: 800; margin-left: 2px;">*</span>
-        </button>
+        @if($isQuotationLocked)
+            <button type="button" class="pm-filter-tab is-locked" id="tabBtnQuotation" disabled aria-disabled="true" role="tab" aria-selected="false"
+                    title="Quotation telah disimpan dan terkunci">
+                <i class="bi bi-lock-fill" style="font-size: 0.84rem; margin-right: 5px;"></i>
+                <span>Quotation <small style="font-weight: 700;">(Terkunci)</small></span>
+            </button>
+        @else
+            <button type="button" class="pm-filter-tab active" id="tabBtnQuotation" onclick="switchCrTab('quotation')" role="tab" aria-selected="true">
+                <span>Quotation</span>
+                <span style="color: #EF4444; font-weight: 800; margin-left: 2px;">*</span>
+            </button>
+        @endif
         <div class="pm-filter-divider" id="divQuotPay"></div>
         @if(!$isReadyInvoicing)
             <button type="button" class="pm-filter-tab is-locked" id="tabBtnPayment" onclick="notifyPaymentLocked()" role="tab"
@@ -266,91 +313,6 @@
 
     {{-- ============ TAB: DETAIL ============ --}}
     <div id="tabContentDetail" class="cr-detail-container p-4 p-md-5 mb-4">
-
-        <div class="d-flex align-items-center gap-3 mb-4">
-            <div class="d-flex align-items-center justify-content-center text-white fw-bold shadow-sm"
-                 style="width: 44px; height: 44px; background: #007DFF; font-size: 1.35rem; border-radius: 12px; flex-shrink: 0;">
-                {{ $firstChar }}
-            </div>
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-                <h3 class="fw-bold mb-0" style="color: #0F172A; font-size: 1.35rem; font-weight: 800; letter-spacing: -0.015em;">
-                    {{ $crTitle }}
-                </h3>
-                <span class="badge px-3 py-1 fw-bold text-white d-inline-flex align-items-center gap-1"
-                      style="background: #00A3FF; border-radius: 999px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em;">
-                    <span style="width: 4px; height: 4px; border-radius: 50%; background: #FFFFFF;"></span>
-                    {{ ucfirst(str_replace('_', ' ', $changeRequest->status ?: '-')) }}
-                </span>
-            </div>
-        </div>
-
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pb-3 mb-3">
-            <div class="d-flex align-items-center gap-3 flex-wrap">
-                <span style="font-size: 0.78rem; font-weight: 700; color: #475569; font-family: 'SF Mono', Monaco, Consolas, monospace;">
-                    ID: &nbsp;<strong style="color: #0F172A;">{{ $crCode }}</strong>
-                </span>
-                <span class="px-3 py-1 fw-bold d-inline-flex align-items-center gap-1.5"
-                      style="border: 1px solid {{ $statusBadgeCfg['bg'] }}; background: {{ $statusBadgeCfg['bg'] }}; color: {{ $statusBadgeCfg['color'] }}; border-radius: 9999px; font-size: 0.74rem;">
-                    <span style="width: 6px; height: 6px; border-radius: 50%; background: {{ $statusBadgeCfg['color'] }}; flex-shrink: 0;"></span>
-                    <span>{{ $statusBadgeCfg['text'] }}</span>
-                </span>
-                <span class="px-3 py-1 fw-semibold d-inline-flex align-items-center gap-2"
-                      style="border: 1px solid #E2E8F0; background: #F8FAFC; color: #475569; border-radius: 6px; font-size: 0.76rem; font-weight: 700;">
-                    Prioritas: {{ $priority }}
-                </span>
-            </div>
-            <div class="text-muted small d-flex align-items-center gap-1.5" style="font-size: 0.8rem; color: #64748B;">
-                <i class="bi bi-calendar3" style="font-size: 0.82rem; color: #94A3B8;"></i>
-                <span>Tanggal Pengajuan: <strong style="color: #0F172A; font-weight: 800;">{{ $tglHeader }}</strong></span>
-            </div>
-        </div>
-
-        <div class="mb-4">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="fw-bold text-uppercase" style="font-size: 0.75rem; letter-spacing: 0.05em; color: #334155; font-weight: 800;">
-                    STATUS ALUR CR
-                </span>
-                <span class="text-muted small" style="font-size: 0.74rem; font-weight: 600; color: #64748B;">
-                    Total Progres Alur: <strong style="font-weight: 800; color: #1E293B;">{{ $pctProgress }}%</strong>
-                </span>
-            </div>
-            {{-- Continuous Track Bar --}}
-            <div class="position-relative mb-3" style="height: 5px; background: #E2E8F0; border-radius: 9999px; overflow: hidden;">
-                <div style="height: 100%; width: {{ $pctProgress }}%; background: #007DFF; border-radius: 9999px; transition: width 0.35s ease;"></div>
-            </div>
-            <div class="row g-2">
-                @for ($step = 1; $step <= 6; $step++)
-                    @php $isCompleted = $step < $currentStep; $isActive = $step === $currentStep; $title = $stepLabels[$step]; @endphp
-                    <div class="col-lg-2 col-md-4 col-6">
-                        @if ($isCompleted)
-                            <div class="flow-step-box h-100" style="background: #F0FDF4; border: 1.5px solid #86EFAC;">
-                                <i class="bi bi-check-circle-fill text-success" style="font-size: 1rem; flex-shrink: 0;"></i>
-                                <div style="line-height: 1.2;">
-                                    <div class="fw-bold" style="font-size: 0.74rem; color: #0F172A;">{{ $title }}</div>
-                                    <div class="text-success small fw-semibold" style="font-size: 0.65rem;">Selesai</div>
-                                </div>
-                            </div>
-                        @elseif ($isActive)
-                            <div class="flow-step-box h-100" style="background: #FFFFFF; border: 2px solid #0284C7; box-shadow: 0 1px 3px rgba(2,132,199,0.15);">
-                                <span class="rounded-circle d-flex align-items-center justify-content-center fw-bold text-white" style="width: 18px; height: 18px; background: #0284C7; font-size: 0.65rem; flex-shrink: 0;">{{ $step }}</span>
-                                <div style="line-height: 1.2;">
-                                    <div class="fw-bold" style="font-size: 0.74rem; color: #0284C7;">{{ $title }}</div>
-                                    <div class="small fw-semibold" style="font-size: 0.65rem; color: #0284C7;">Sedang Berjalan</div>
-                                </div>
-                            </div>
-                        @else
-                            <div class="flow-step-box h-100" style="background: #FAFAFA; border: 1.5px solid #E2E8F0;">
-                                <span class="rounded-circle d-flex align-items-center justify-content-center fw-bold" style="width: 18px; height: 18px; background: #E2E8F0; font-size: 0.65rem; flex-shrink: 0; color: #94A3B8;">{{ $step }}</span>
-                                <div style="line-height: 1.2;">
-                                    <div class="fw-semibold" style="font-size: 0.74rem; color: #64748B;">{{ $title }}</div>
-                                    <div class="text-muted small" style="font-size: 0.65rem;">Menunggu</div>
-                                </div>
-                            </div>
-                        @endif
-                    </div>
-                @endfor
-            </div>
-        </div>
 
         <div class="row g-4 mb-4">
             <div class="col-lg-6 col-12">
@@ -574,20 +536,6 @@
             <input type="hidden" name="biaya_pengerjaan" id="formBiayaPengerjaan" value="0">
             <input type="hidden" name="termins_json" id="formTerminsJson" value="">
 
-            <div class="d-flex align-items-center justify-content-between gap-3 mb-4 flex-wrap">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold shadow-sm"
-                         style="width: 42px; height: 42px; background: #0084FF; font-size: 1.35rem; flex-shrink: 0;">
-                        {{ $firstChar }}
-                    </div>
-                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <h3 class="fw-bold mb-0" style="color: #0F172A; font-size: 1.35rem; font-weight: 800;">
-                            {{ $crTitle }}
-                        </h3>
-                    </div>
-                </div>
-            </div>
-
             {{-- RINGKASAN INFORMASI REFERENSI (Non-Input: Nomor Quotation, Perusahaan, PIC & Mandays) --}}
             <div class="row g-3 mb-4">
                 {{-- Kiri: Info Quotation & Klien --}}
@@ -682,27 +630,35 @@
                                value="{{ $validUntilDefaultWib }}" min="{{ $todayWib }}"
                                onchange="syncQuotationDates(this)" oninput="syncQuotationDates(this)">
                     </div>
+                    @php
+                        $oldMetode = old('metode_pengiriman', 'email');
+                        $isWhatsappOld = $oldMetode === 'whatsapp';
+                    @endphp
                     <div class="col-lg-3 col-md-6 col-12">
                         <label class="field-label-sm">Metode Pengiriman<span class="text-danger">*</span></label>
-                        <select class="form-select form-select-custom bg-white" id="metodePengirimanSelect" onchange="onDeliveryMethodChange(this.value)">
-                            <option value="email" selected>Email</option>
-                            <option value="whatsapp">WhatsApp Business</option>
-                            <option value="portal">Client Portal</option>
+                        <select name="metode_pengiriman" class="form-select form-select-custom bg-white" id="metodePengirimanSelect" onchange="onDeliveryMethodChange(this.value)">
+                            <option value="email" {{ $oldMetode === 'email' ? 'selected' : '' }}>Email</option>
+                            <option value="whatsapp" {{ $oldMetode === 'whatsapp' ? 'selected' : '' }}>WhatsApp Business</option>
+                            <option value="portal" {{ $oldMetode === 'portal' ? 'selected' : '' }}>Client Portal</option>
                         </select>
                     </div>
                     <div class="col-lg-3 col-md-6 col-12">
-                        <label class="field-label-sm" id="tujuanPengirimanLabel">Alamat Email Tujuan</label>
-                        <input type="email" id="tujuanPengirimanInput" class="form-control form-control-white"
-                               value=""
-                               maxlength="255"
-                               placeholder="{{ $clientEmail ?: 'contoh@perusahaan.com' }}"
+                        <label class="field-label-sm" id="tujuanPengirimanLabel">{{ $isWhatsappOld ? 'Nomor HP Tujuan' : 'Alamat Email Tujuan' }}<span class="text-danger">*</span></label>
+                        <input type="{{ $isWhatsappOld ? 'tel' : 'email' }}"
+                               name="tujuan_pengiriman"
+                               id="tujuanPengirimanInput"
+                               required
+                               class="form-control form-control-white @error('tujuan_pengiriman') is-invalid @enderror"
+                               value="{{ old('tujuan_pengiriman', '') }}"
+                               maxlength="{{ $isWhatsappOld ? 19 : 255 }}"
+                               placeholder="{{ $isWhatsappOld ? ($clientPhone ?: '0812-3456-7890') : ($clientEmail ?: 'contoh@perusahaan.com') }}"
                                data-default-email="{{ $clientEmail }}"
                                data-default-phone="{{ $clientPhone }}"
                                onkeydown="handleTujuanKeydown(event)"
                                oninput="handleTujuanInput(this)"
                                onblur="validateTujuanPengirimanInput()">
-                        <div class="text-danger small mt-1" id="tujuanPengirimanError" style="display: none; font-size: 0.74rem;">
-                            Format alamat email tidak valid (contoh: nama@perusahaan.com).
+                        <div class="text-danger small mt-1" id="tujuanPengirimanError" style="display: {{ $errors->has('tujuan_pengiriman') ? 'block' : 'none' }}; font-size: 0.74rem;">
+                            {{ $errors->first('tujuan_pengiriman') ?: 'Format alamat email tidak valid (contoh: nama@perusahaan.com).' }}
                         </div>
                     </div>
                 </div>
@@ -771,7 +727,7 @@
                                 <th>TERMIN OF PAYMENT</th>
                                 <th>KETERANGAN / MILESTONE DELIVERABLE</th>
                                 <th class="text-end">NOMINAL (IDR)</th>
-                                <th class="text-center" style="width: 170px;">AKSI</th>
+                                <th class="text-center" style="width: 185px;">AKSI</th>
                             </tr>
                         </thead>
                         <tbody id="terminTableBody">
@@ -830,33 +786,115 @@
     <div id="tabContentPayment" class="cr-detail-container p-4 p-md-5 mb-4" style="display: none;">
         @php
             $orderedInvoices = $invoices->sortBy('id')->values();
-            $sisaTagihan = max(0, $totalInvoiced - $totalPaid);
+            $computedTotalTagihan = (float) $orderedInvoices->sum('nominal');
+            $totalBiayaCr = (float) ($changeRequest->harga_penawaran ?: $computedTotalTagihan);
+            $computedSudahDibayar = (float) $orderedInvoices->filter(fn ($inv) => $inv->hasPaymentProof())->sum('nominal');
+            $sisaTagihan = max(0, $computedTotalTagihan - $computedSudahDibayar);
+
+            $unpaidTerminList = [];
+            foreach ($orderedInvoices as $idx => $invCheck) {
+                if (!$invCheck->hasPaymentProof()) {
+                    $unpaidTerminList[] = 'Termin ' . ($idx + 1);
+                }
+            }
+            $totalTerminCount = $orderedInvoices->count();
+            $unpaidTerminCount = count($unpaidTerminList);
+            $paidTerminCount = max(0, $totalTerminCount - $unpaidTerminCount);
+            $unpaidTerminSummaryText = $totalTerminCount === 0
+                ? 'Belum ada skema termin'
+                : ($unpaidTerminCount > 0 ? implode(', ', $unpaidTerminList) : 'Semua termin sudah lunas');
+
+            $activePaymentForm = old('active_payment_form');
+            $activeErrorInvoiceId = old('active_invoice_id') ? (int) old('active_invoice_id') : null;
+            $hasCrGrError = isset($errors) && $errors->any() && in_array($activePaymentForm, ['cr_gr', 'cr_gr_modal'], true);
+            $hasTerminDocError = isset($errors) && $errors->any() && ($activeErrorInvoiceId || str_starts_with((string) $activePaymentForm, 'invoice_'));
+
+            $termMetaById = [];
+            $terminJsOptions = [];
+            foreach ($orderedInvoices as $idx => $invItem) {
+                $tLabel = 'Termin ' . ($idx + 1);
+                $pctStr = (float) $invItem->percentage > 0
+                    ? rtrim(rtrim(number_format((float) $invItem->percentage, 2, ',', '.'), '0'), ',') . '%'
+                    : null;
+                $nomStr = $fmtIdr($invItem->nominal);
+                $termMetaById[$invItem->id] = [
+                    'label' => $tLabel,
+                    'percentage' => $pctStr,
+                    'nominal' => $nomStr,
+                ];
+                $terminJsOptions[] = [
+                    'id' => (int) $invItem->id,
+                    'label' => $tLabel,
+                    'percentage' => $pctStr,
+                    'nominal' => $nomStr,
+                ];
+            }
+
+            $savedCrGrs = \Illuminate\Support\Facades\Schema::hasTable('change_request_grs')
+                ? ($changeRequest->relationLoaded('grs') ? $changeRequest->grs : $changeRequest->grs()->with('invoices')->get())
+                : collect();
+
+            $claimedTerminToGrMap = [];
+            foreach ($savedCrGrs as $gItem) {
+                $gLinkedIds = $gItem->relationLoaded('invoices')
+                    ? $gItem->invoices->pluck('id')->all()
+                    : $gItem->invoices()->pluck('invoices.id')->all();
+                foreach ($gLinkedIds as $lid) {
+                    $claimedTerminToGrMap[(int) $lid] = (int) $gItem->id;
+                }
+            }
+            $paidTerminIds = $orderedInvoices->filter(fn ($inv) => $inv->hasPaymentProof())->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $hasAvailableTerminForNewGr = $orderedInvoices->contains(fn ($inv) => !isset($claimedTerminToGrMap[(int) $inv->id]));
         @endphp
 
+        {{-- Header & 3 Kartu Ringkasan Kanan Atas --}}
         <div class="d-flex align-items-start justify-content-between gap-3 mb-4 flex-wrap">
             <div>
                 <h4 class="fw-bold mb-1" style="font-size: 1.18rem; color: #0F172A; font-weight: 800;">
-                    Data Pembayaran Termin, Invoice &amp; GR
+                    Data Pembayaran &amp; GR
                 </h4>
                 <p class="text-muted small mb-0" style="font-size: 0.84rem;">
-                    Unggah dokumen bukti pembayaran termin, invoice penagihan, dan data Goods Receipt (GR) untuk setiap termin.
+                    Catat Data GR (bisa mencakup beberapa termin) lalu unggah dokumen Invoice &amp; Bukti Pembayaran tiap termin secara berurutan.
                 </p>
             </div>
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-                <div class="px-3 py-2" style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px;">
-                    <div style="font-size: 0.68rem; font-weight: 700; color: #64748B; text-transform: uppercase;">Total Tagihan</div>
-                    <div class="fw-bold" style="font-size: 0.92rem; color: #0F172A;">{{ $fmtIdr($totalInvoiced) }}</div>
+            <div class="d-flex align-items-stretch gap-2 flex-wrap">
+                <div class="px-3 py-2" style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; min-width: 155px;">
+                    <div style="font-size: 0.68rem; font-weight: 700; color: #1D4ED8; text-transform: uppercase; letter-spacing: 0.03em;">Total Biaya</div>
+                    <div class="fw-bold" style="font-size: 0.94rem; color: #1E3A8A;">{{ $fmtIdr($totalBiayaCr) }}</div>
+                    <div style="font-size: 0.69rem; color: #3B82F6; font-weight: 600;">{{ $totalTerminCount }} Termin Penagihan</div>
                 </div>
-                <div class="px-3 py-2" style="background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 10px;">
-                    <div style="font-size: 0.68rem; font-weight: 700; color: #059669; text-transform: uppercase;">Sudah Dibayar</div>
-                    <div class="fw-bold" style="font-size: 0.92rem; color: #047857;">{{ $fmtIdr($totalPaid) }}</div>
+                <div class="px-3 py-2" style="background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 10px; min-width: 155px;">
+                    <div style="font-size: 0.68rem; font-weight: 700; color: #059669; text-transform: uppercase; letter-spacing: 0.03em;">Sudah Dibayar</div>
+                    <div class="fw-bold" style="font-size: 0.94rem; color: #047857;">{{ $fmtIdr($computedSudahDibayar) }}</div>
+                    <div style="font-size: 0.69rem; color: #10B981; font-weight: 600;">{{ $paidTerminCount }}/{{ $totalTerminCount }} Termin Lunas</div>
                 </div>
-                <div class="px-3 py-2" style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 10px;">
-                    <div style="font-size: 0.68rem; font-weight: 700; color: #D97706; text-transform: uppercase;">Sisa Tagihan</div>
-                    <div class="fw-bold" style="font-size: 0.92rem; color: #B45309;">{{ $fmtIdr($sisaTagihan) }}</div>
+                <div class="px-3 py-2" style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 10px; min-width: 155px;">
+                    <div style="font-size: 0.68rem; font-weight: 700; color: #D97706; text-transform: uppercase; letter-spacing: 0.03em;">Sisa Tagihan</div>
+                    <div class="fw-bold" style="font-size: 0.94rem; color: #B45309;">{{ $fmtIdr($sisaTagihan) }}</div>
+                    <div style="font-size: 0.69rem; color: #D97706; font-weight: 600;">{{ $sisaTagihan > 0 ? 'Menunggu Pelunasan' : 'Tagihan Lunas' }}</div>
+                </div>
+                <div class="px-3 py-2" style="background: {{ $unpaidTerminCount > 0 ? '#FEF2F2' : '#ECFDF5' }}; border: 1px solid {{ $unpaidTerminCount > 0 ? '#FECACA' : '#A7F3D0' }}; border-radius: 10px; min-width: 175px; max-width: 245px;">
+                    <div style="font-size: 0.68rem; font-weight: 700; color: {{ $unpaidTerminCount > 0 ? '#DC2626' : '#059669' }}; text-transform: uppercase; letter-spacing: 0.03em;">Termin Belum Terbayar</div>
+                    <div class="fw-bold" style="font-size: 0.94rem; color: {{ $unpaidTerminCount > 0 ? '#991B1B' : '#047857' }};">
+                        {{ $totalTerminCount === 0 ? '0 Termin' : ($unpaidTerminCount > 0 ? $unpaidTerminCount . ' Termin' : 'Semua Lunas') }}
+                    </div>
+                    <div style="font-size: 0.69rem; color: {{ $unpaidTerminCount > 0 ? '#B91C1C' : '#059669' }}; font-weight: 600; line-height: 1.3;">
+                        {{ $unpaidTerminSummaryText }}
+                    </div>
                 </div>
             </div>
         </div>
+
+        @if(isset($errors) && $errors->any() && ($hasCrGrError || $hasTerminDocError))
+            <div class="alert alert-danger border-0 shadow-sm mb-4" style="background: #FEF2F2; color: #991B1B; border-left: 4px solid #DC2626 !important; border-radius: 10px;">
+                <div class="fw-bold small mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>Gagal menyimpan data. Periksa input berikut:</div>
+                <ul class="mb-0 ps-3 small">
+                    @foreach($errors->all() as $err)
+                        <li>{{ $err }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
 
         @if($orderedInvoices->isEmpty())
             <div class="text-center py-5 px-3" style="background: #F8FAFC; border: 1.5px dashed #CBD5E1; border-radius: 14px;">
@@ -870,191 +908,392 @@
                 </button>
             </div>
         @else
-            <div class="d-flex flex-column gap-4">
-                @foreach($orderedInvoices as $idx => $inv)
-                    @php
-                        $isPaid = $inv->payment_status === 'paid';
-                        $isCancelled = $inv->payment_status === 'cancelled';
-                        $statusBadgeBg = $isPaid ? '#DCFCE7' : ($isCancelled ? '#FEE2E2' : '#FEF3C7');
-                        $statusBadgeColor = $isPaid ? '#15803D' : ($isCancelled ? '#B91C1C' : '#B45309');
-                        $statusBadgeLabel = $isPaid ? 'Lunas (Paid)' : ($isCancelled ? 'Dibatalkan' : 'Menunggu Pembayaran');
-                        $termLabel = 'Termin ' . ($idx + 1);
-                    @endphp
-                    <div style="background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 14px; overflow: hidden;">
-                        {{-- Card Header Strip --}}
-                        <div class="px-4 py-3 d-flex align-items-center justify-content-between flex-wrap gap-2"
-                             style="background: #F8FAFC; border-bottom: 1px solid #E2E8F0;">
-                            <div class="d-flex align-items-center gap-2 flex-wrap">
-                                <span class="badge fw-bold" style="background: #0284C7; color: #FFFFFF; font-size: 0.78rem; padding: 0.4rem 0.7rem; border-radius: 7px;">
-                                    {{ $termLabel }}
-                                </span>
-                                @if((float)$inv->percentage > 0)
-                                    <span class="badge fw-bold" style="background: #DBEAFE; color: #1D4ED8; font-size: 0.76rem; padding: 0.38rem 0.6rem; border-radius: 6px;">
-                                        {{ rtrim(rtrim(number_format((float)$inv->percentage, 2, ',', '.'), '0'), ',') }}%
-                                    </span>
-                                @endif
-                                <span class="font-monospace fw-bold" style="color: #334155; font-size: 0.84rem;">
-                                    {{ $inv->invoice_number }}
-                                </span>
-                                @if($inv->job_description)
-                                    <span class="text-muted small" style="font-size: 0.8rem;">&bull; {{ $inv->job_description }}</span>
-                                @endif
-                            </div>
-                            <div class="d-flex align-items-center gap-3">
-                                <span class="fw-bold" style="color: #0F172A; font-size: 0.98rem;">{{ $fmtIdr($inv->nominal) }}</span>
-                                <span class="badge fw-bold" style="background: {{ $statusBadgeBg }}; color: {{ $statusBadgeColor }}; font-size: 0.74rem; padding: 0.4rem 0.7rem; border-radius: 999px;">
-                                    {{ $statusBadgeLabel }}
-                                </span>
+            {{-- ================= 1. TABEL DATA GR ================= --}}
+            <div class="mb-4">
+                <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="section-num-badge">1</span>
+                        <span class="section-title-label">DATA GR (GOODS RECEIPT)</span>
+                    </div>
+                    @if($hasAvailableTerminForNewGr)
+                        <button type="button"
+                                class="btn text-white fw-bold px-3 py-1.5 shadow-sm d-inline-flex align-items-center gap-1"
+                                style="background: #0284C7; border-radius: 8px; font-size: 0.82rem; border: none;"
+                                onclick="openAddGrModal()">
+                            <i class="bi bi-plus-lg"></i>
+                            <span>Tambah GR</span>
+                        </button>
+                    @else
+                        <span class="badge fw-bold d-inline-flex align-items-center gap-1"
+                              style="background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; padding: 0.48rem 0.85rem; border-radius: 8px; font-size: 0.78rem;">
+                            <i class="bi bi-check-circle-fill"></i>
+                            <span>Semua Termin Sudah Memiliki GR</span>
+                        </span>
+                    @endif
+                </div>
+
+                <div class="table-responsive" style="border: 1px solid #E2E8F0; border-radius: 12px; background: #FFFFFF;">
+                    <table class="table mb-0 align-middle termin-table">
+                        <thead>
+                            <tr>
+                                <th class="text-center" style="width: 55px;">NO</th>
+                                <th style="width: 190px;">NOMOR GR</th>
+                                <th>CAKUPAN TERMIN</th>
+                                <th style="width: 210px;">FILE GR</th>
+                                <th class="text-center" style="width: 185px;">AKSI</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($savedCrGrs as $grIdx => $grRow)
+                                @php
+                                    $linkedIds = $grRow->relationLoaded('invoices')
+                                        ? $grRow->invoices->pluck('id')->map(fn ($id) => (int) $id)->all()
+                                        : $grRow->invoices()->pluck('invoices.id')->map(fn ($id) => (int) $id)->all();
+                                    $hasPaidTermin = !empty(array_intersect($linkedIds, $paidTerminIds ?? []));
+                                    $grViewUrl = !empty($grRow->gr_file)
+                                        ? route('change-requests.grs.view', ['changeRequest' => $changeRequest->id, 'gr' => $grRow->id])
+                                        : '';
+                                    $grPayload = [
+                                        'id' => (int) $grRow->id,
+                                        'gr_number' => $grRow->gr_number ?? '',
+                                        'gr_file_name' => !empty($grRow->gr_file) ? basename($grRow->gr_file) : '',
+                                        'gr_view_url' => $grViewUrl,
+                                        'invoice_ids' => $linkedIds,
+                                        'has_paid_termin' => $hasPaidTermin,
+                                    ];
+                                @endphp
+                                <tr>
+                                    <td class="text-center fw-bold text-muted" style="font-size: 0.82rem;">{{ $grIdx + 1 }}</td>
+                                    <td>
+                                        @if(!empty($grRow->gr_number))
+                                            <span class="font-monospace fw-bold" style="color: #0F172A; font-size: 0.84rem;">{{ $grRow->gr_number }}</span>
+                                        @else
+                                            <span class="text-muted small fst-italic">Belum ada nomor</span>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if(empty($linkedIds))
+                                            <span class="text-muted small">-</span>
+                                        @else
+                                            <div class="d-flex flex-wrap gap-1">
+                                                @foreach($linkedIds as $tid)
+                                                    @if(isset($termMetaById[$tid]))
+                                                        <span class="badge fw-semibold" style="background: #E0F2FE; color: #0369A1; font-size: 0.72rem; padding: 0.3rem 0.55rem; border-radius: 6px;">
+                                                            {{ $termMetaById[$tid]['label'] }}
+                                                        </span>
+                                                    @endif
+                                                @endforeach
+                                            </div>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if($grViewUrl)
+                                            <a href="{{ $grViewUrl }}" target="_blank" rel="noopener"
+                                               class="d-inline-flex align-items-center gap-1 fw-semibold text-decoration-none text-truncate"
+                                               style="max-width: 190px; font-size: 0.78rem; color: #0284C7;">
+                                                <i class="bi bi-file-earmark-check-fill flex-shrink-0"></i>
+                                                <span class="text-truncate">{{ basename($grRow->gr_file) }}</span>
+                                            </a>
+                                        @else
+                                            <span class="badge" style="background: #F1F5F9; color: #64748B; font-size: 0.7rem;">Belum diunggah</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="d-inline-flex align-items-center justify-content-center gap-2">
+                                            @if($hasPaidTermin)
+                                                <button type="button"
+                                                        class="btn btn-sm fw-semibold d-inline-flex align-items-center gap-1"
+                                                        disabled
+                                                        title="Data GR tidak dapat dihapus karena mencakup termin yang sudah dibayar"
+                                                        style="background: #E2E8F0; color: #64748B; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.65rem; border: none; cursor: not-allowed;">
+                                                    <i class="bi bi-lock-fill" style="font-size: 0.78rem;"></i>
+                                                    <span>Terkunci</span>
+                                                </button>
+                                            @else
+                                                <form method="POST"
+                                                      action="{{ route('change-requests.grs.destroy', ['changeRequest' => $changeRequest->id, 'gr' => $grRow->id]) }}"
+                                                      class="d-inline"
+                                                      data-confirm-title="Hapus Data GR"
+                                                      data-confirm="Apakah Anda yakin ingin menghapus Data GR ini secara permanen?"
+                                                      data-confirm-variant="danger"
+                                                      data-confirm-btn="Ya, Hapus">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit"
+                                                            class="btn btn-sm text-white fw-semibold d-inline-flex align-items-center gap-1"
+                                                            style="background: #DC2626; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.65rem; border: none; box-shadow: 0 1px 2px rgba(220,38,38,0.25); transition: opacity 0.15s ease;"
+                                                            onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
+                                                        <i class="bi bi-trash" style="font-size: 0.78rem;"></i>
+                                                        <span>Hapus</span>
+                                                    </button>
+                                                </form>
+                                            @endif
+                                            <button type="button"
+                                                    class="btn btn-sm text-white fw-semibold d-inline-flex align-items-center gap-1"
+                                                    style="background: #FFC107; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.65rem; border: none; box-shadow: 0 1px 2px rgba(255,193,7,0.25); transition: opacity 0.15s ease;"
+                                                    onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';"
+                                                    onclick='openEditGrModal(@json($grPayload))'>
+                                                <i class="bi bi-pencil-square" style="font-size: 0.78rem;"></i>
+                                                <span>Edit</span>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="5" class="text-center py-4 text-muted small">
+                                        Belum ada Data GR. Klik <strong>+ Tambah GR</strong> untuk mencatat nomor/file GR dan memilih termin cakupannya.
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            {{-- ================= 2. TABEL PEMBAYARAN TERMIN (MUNCUL BERTAHAP) ================= --}}
+            <div>
+                <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="section-num-badge">2</span>
+                        <span class="section-title-label">PENAGIHAN &amp; PEMBAYARAN TERMIN</span>
+                    </div>
+                </div>
+
+                @php
+                    $allPreviousPaid = true;
+                    $lockedTerminNotices = [];
+                    $waitingGrNotices = [];
+                    $visibleTerminCount = 0;
+                @endphp
+
+                <div class="table-responsive" style="border: 1px solid #E2E8F0; border-radius: 12px; background: #FFFFFF;">
+                    <table class="table mb-0 align-middle termin-table">
+                        <thead>
+                            <tr>
+                                <th>TERMIN</th>
+                                <th>GR TERKAIT</th>
+                                <th class="text-center" style="width: 120px;">INVOICE</th>
+                                <th class="text-center" style="width: 130px;">BUKTI BAYAR</th>
+                                <th class="text-end" style="width: 145px;">NOMINAL (IDR)</th>
+                                <th class="text-center" style="width: 165px;">STATUS</th>
+                                <th class="text-center" style="width: 165px;">AKSI</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($orderedInvoices as $idx => $inv)
+                                @php
+                                    $termLabel = 'Termin ' . ($idx + 1);
+                                    $hasSavedProof = $inv->hasPaymentProof();
+                                    $isUnlocked = ($idx === 0) || $allPreviousPaid;
+                                    $allPreviousPaid = $allPreviousPaid && $hasSavedProof;
+                                    $pctText = (float) $inv->percentage > 0
+                                        ? rtrim(rtrim(number_format((float) $inv->percentage, 2, ',', '.'), '0'), ',') . '%'
+                                        : null;
+
+                                    $hasUploadedGr = $inv->hasUploadedGr();
+                                    $hasAnyUploadedDoc = !empty($inv->ba_file) || $hasSavedProof;
+
+                                    if (!$isUnlocked) {
+                                        $lockedTerminNotices[] = [
+                                            'label' => $termLabel,
+                                            'percentage' => $pctText,
+                                            'nominal' => $fmtIdr($inv->nominal),
+                                            'prev_label' => 'Termin ' . $idx,
+                                        ];
+                                        continue;
+                                    }
+
+                                    // Termin hanya tampil di Bagian 2 apabila GR untuk termin ini sudah diunggah
+                                    if (!$hasUploadedGr && !$hasAnyUploadedDoc) {
+                                        $waitingGrNotices[] = [
+                                            'label' => $termLabel,
+                                            'percentage' => $pctText,
+                                            'nominal' => $fmtIdr($inv->nominal),
+                                        ];
+                                        continue;
+                                    }
+
+                                    $visibleTerminCount++;
+                                    $linkedGrs = $inv->resolvedGrItems();
+                                    $invViewUrl = !empty($inv->ba_file)
+                                        ? route('invoices.documents.view', ['invoice' => $inv->id, 'type' => 'invoice'])
+                                        : '';
+                                    $proofViewUrl = $hasSavedProof
+                                        ? route('invoices.documents.view', ['invoice' => $inv->id, 'type' => 'payment_proof'])
+                                        : '';
+
+                                    $terminModalData = [
+                                        'id' => (int) $inv->id,
+                                        'term_label' => $termLabel,
+                                        'percentage' => $pctText ?: '',
+                                        'nominal' => $fmtIdr($inv->nominal),
+                                        'invoice_number' => $inv->invoice_number ?? '',
+                                        'journal_number' => $inv->journal_number ?? '',
+                                        'is_paid' => $hasSavedProof,
+                                        'has_uploaded_gr' => $hasUploadedGr,
+                                        'invoice_file_name' => !empty($inv->ba_file) ? basename($inv->ba_file) : '',
+                                        'invoice_view_url' => $invViewUrl,
+                                        'proof_file_name' => $hasSavedProof ? basename($inv->journal_file) : '',
+                                        'proof_view_url' => $proofViewUrl,
+                                    ];
+                                @endphp
+                                <tr>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="fw-bold" style="color: #0F172A; font-size: 0.88rem;">{{ $termLabel }}</span>
+                                            @if($pctText)
+                                                <span class="badge fw-bold" style="background: #DBEAFE; color: #1D4ED8; font-size: 0.7rem;">{{ $pctText }}</span>
+                                            @endif
+                                        </div>
+                                        <div class="text-muted small" style="font-size: 0.74rem;">
+                                            <span class="font-monospace">{{ $inv->invoice_number }}</span>
+                                            @if($inv->job_description) &bull; {{ $inv->job_description }}@endif
+                                        </div>
+                                    </td>
+                                    <td>
+                                        @if($linkedGrs->isEmpty())
+                                            <span class="badge" style="background: #FEF3C7; color: #B45309; font-size: 0.7rem;">Belum Upload GR</span>
+                                        @else
+                                            <div class="d-flex flex-wrap gap-1">
+                                                @foreach($linkedGrs as $lGr)
+                                                    @php
+                                                        $grHasFile = !empty($lGr->gr_file);
+                                                        $grDisplayName = !empty($lGr->gr_number)
+                                                            ? $lGr->gr_number
+                                                            : ($grHasFile ? basename($lGr->gr_file) : 'GR #' . ($loop->iteration));
+                                                    @endphp
+                                                    <span class="badge d-inline-flex align-items-center gap-1 fw-semibold"
+                                                          style="background: {{ $grHasFile ? '#E0F2FE' : '#FEF3C7' }}; color: {{ $grHasFile ? '#0369A1' : '#B45309' }}; font-size: 0.72rem; padding: 0.3rem 0.55rem; border-radius: 6px;">
+                                                        <i class="bi {{ $grHasFile ? 'bi-file-earmark-check-fill' : 'bi-exclamation-circle' }}"></i>
+                                                        <span>{{ $grDisplayName }}{{ $grHasFile ? '' : ' (Belum ada file)' }}</span>
+                                                    </span>
+                                                @endforeach
+                                            </div>
+                                        @endif
+                                    </td>
+                                    <td class="text-center">
+                                        @if($invViewUrl)
+                                            <a href="{{ $invViewUrl }}" target="_blank" rel="noopener"
+                                               class="badge text-decoration-none fw-bold"
+                                               style="background: #E0F2FE; color: #0284C7; font-size: 0.72rem; padding: 0.35rem 0.6rem; border-radius: 6px;">
+                                                <i class="bi bi-eye me-1"></i>Lihat
+                                            </a>
+                                        @else
+                                            <span class="badge" style="background: #F1F5F9; color: #64748B; font-size: 0.7rem;">Belum ada</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-center">
+                                        @if($proofViewUrl)
+                                            <a href="{{ $proofViewUrl }}" target="_blank" rel="noopener"
+                                               class="badge text-decoration-none fw-bold"
+                                               style="background: #DCFCE7; color: #15803D; font-size: 0.72rem; padding: 0.35rem 0.6rem; border-radius: 6px;">
+                                                <i class="bi bi-eye me-1"></i>Lihat
+                                            </a>
+                                            @if(!empty($inv->journal_number))
+                                                <div class="text-muted font-monospace mt-1" style="font-size: 0.68rem;">{{ $inv->journal_number }}</div>
+                                            @endif
+                                        @else
+                                            <span class="badge" style="background: #FEF3C7; color: #B45309; font-size: 0.7rem;">Belum ada</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-end fw-bold" style="color: #0F172A; font-size: 0.88rem;">
+                                        {{ $fmtIdr($inv->nominal) }}
+                                    </td>
+                                    <td class="text-center">
+                                        @if($hasSavedProof)
+                                            <span class="badge fw-bold d-inline-flex align-items-center gap-1"
+                                                  style="background: #DCFCE7; color: #15803D; font-size: 0.72rem; padding: 0.38rem 0.65rem; border-radius: 999px;">
+                                                <i class="bi bi-check-circle-fill"></i>Lunas / Dibayar
+                                            </span>
+                                        @else
+                                            <span class="badge fw-bold d-inline-flex align-items-center gap-1"
+                                                  style="background: #FEF3C7; color: #B45309; font-size: 0.72rem; padding: 0.38rem 0.65rem; border-radius: 999px;">
+                                                <i class="bi bi-hourglass-split"></i>Menunggu Pembayaran
+                                            </span>
+                                        @endif
+                                    </td>
+                                    <td class="text-center">
+                                        @if(!$hasUploadedGr && !$hasAnyUploadedDoc)
+                                            <button type="button"
+                                                    class="btn btn-sm fw-semibold d-inline-flex align-items-center gap-1"
+                                                    style="background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.65rem;"
+                                                    title="Unggah File GR di Bagian 1 terlebih dahulu"
+                                                    onclick="window.showAppToast ? window.showAppToast('File GR untuk {{ $termLabel }} belum diunggah. Silakan tambah atau edit Data GR pada Bagian 1 di atas dan unggah File GR terlebih dahulu sebelum mengunggah Invoice.', 'warning') : alert('File GR untuk {{ $termLabel }} belum diunggah.');">
+                                                <i class="bi bi-lock-fill" style="font-size: 0.78rem;"></i>
+                                                <span>Upload GR Dulu</span>
+                                            </button>
+                                        @elseif($hasAnyUploadedDoc)
+                                            <button type="button"
+                                                    class="btn btn-sm text-white fw-semibold d-inline-flex align-items-center gap-1"
+                                                    style="background: #FFC107; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.65rem; border: none; box-shadow: 0 1px 2px rgba(255,193,7,0.25); transition: opacity 0.15s ease;"
+                                                    onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';"
+                                                    onclick='openTerminDocModal(@json($terminModalData))'>
+                                                <i class="bi bi-pencil-square" style="font-size: 0.78rem;"></i>
+                                                <span>Edit</span>
+                                            </button>
+                                        @else
+                                            <button type="button"
+                                                    class="btn btn-sm text-white fw-semibold d-inline-flex align-items-center gap-1"
+                                                    style="background: #0284C7; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.65rem; border: none; box-shadow: 0 1px 2px rgba(2,132,199,0.25); transition: opacity 0.15s ease;"
+                                                    onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';"
+                                                    onclick='openTerminDocModal(@json($terminModalData))'>
+                                                <i class="bi bi-upload" style="font-size: 0.78rem;"></i>
+                                                <span>Upload</span>
+                                            </button>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+
+                            @if($visibleTerminCount === 0)
+                                <tr>
+                                    <td colspan="7" class="text-center py-4 px-3">
+                                        <div class="d-inline-flex flex-column align-items-center gap-1" style="max-width: 520px;">
+                                            <div class="fw-bold" style="color: #0F172A; font-size: 0.88rem;">
+                                                <i class="bi bi-file-earmark-arrow-up me-1 text-primary"></i>
+                                                @if(!empty($waitingGrNotices))
+                                                    {{ $waitingGrNotices[0]['label'] }} Belum Dapat Ditampilkan
+                                                @else
+                                                    Belum Ada Termin Siap Ditagih
+                                                @endif
+                                            </div>
+                                            <div class="text-muted small" style="font-size: 0.78rem;">
+                                                @if(!empty($waitingGrNotices))
+                                                    Termin penagihan hanya muncul setelah File GR diunggah. Silakan tambah Data GR dan unggah File GR untuk <strong>{{ $waitingGrNotices[0]['label'] }}</strong> ({{ $waitingGrNotices[0]['nominal'] }}) pada <strong>Bagian 1</strong> di atas.
+                                                @else
+                                                    Lengkapi dokumen GR dan pembayaran termin sebelumnya terlebih dahulu.
+                                                @endif
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endif
+                        </tbody>
+                    </table>
+
+                    @if(!empty($waitingGrNotices) && $visibleTerminCount > 0)
+                        @php $nextWaitingGr = $waitingGrNotices[0]; @endphp
+                        <div class="px-4 py-2.5 d-flex align-items-center justify-content-between flex-wrap gap-2"
+                             style="background: #F0F9FF; border-top: 1px solid #BAE6FD;">
+                            <div class="small" style="color: #0369A1; font-size: 0.78rem;">
+                                <i class="bi bi-info-circle-fill me-1" style="color: #0284C7;"></i>
+                                <strong>{{ $nextWaitingGr['label'] }}</strong> ({{ $nextWaitingGr['nominal'] }}) menunggu upload <strong>File GR</strong> pada Bagian 1 di atas agar muncul di daftar penagihan ini.
                             </div>
                         </div>
+                    @endif
 
-                        {{-- Upload Form --}}
-                        <form method="POST" action="{{ route('invoices.documents.upload', $inv) }}" enctype="multipart/form-data" class="p-4">
-                            @csrf
-                            <div class="row g-3 mb-3">
-                                {{-- 1. Upload Bukti Pembayaran Termin --}}
-                                <div class="col-lg-4 col-12">
-                                    <div class="p-3 h-100 d-flex flex-column justify-content-between" style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px;">
-                                        <div>
-                                            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                                                <label class="field-label-sm fw-bold mb-0" style="color: #0F172A;">
-                                                    <i class="bi bi-cash-coin me-1 text-success"></i>Bukti Pembayaran Termin
-                                                </label>
-                                                @if($inv->journal_file)
-                                                    <span class="badge" style="background: #DCFCE7; color: #15803D; font-size: 0.66rem;">Terunggah</span>
-                                                @endif
-                                            </div>
-                                            <div class="d-flex align-items-center gap-2 px-2" style="border: 1.5px solid #CBD5E1; border-radius: 8px; background: #FFFFFF; height: 44px;">
-                                                <button type="button" class="btn text-white btn-sm fw-bold flex-shrink-0"
-                                                        style="background: #0B2545; border-radius: 6px; font-size: 0.76rem; border: none;"
-                                                        onclick="document.getElementById('proofFile_{{ $inv->id }}').click();">
-                                                    <i class="bi bi-upload me-1"></i>Pilih File
-                                                </button>
-                                                <input type="file" id="proofFile_{{ $inv->id }}" name="payment_proof_file"
-                                                       accept=".pdf,.jpg,.jpeg,.png" style="display: none;"
-                                                       onchange="onPaymentDocSelected(this, 'proofLabel_{{ $inv->id }}')">
-                                                <span id="proofLabel_{{ $inv->id }}" class="text-muted small text-truncate" style="font-size: 0.78rem;">
-                                                    {{ $inv->journal_file ? basename($inv->journal_file) : 'Belum ada file dipilih' }}
-                                                </span>
-                                            </div>
-                                        </div>
-                                        <div class="d-flex align-items-center justify-content-between mt-2">
-                                            <span class="text-muted" style="font-size: 0.71rem;">PDF / JPG / PNG (Maks. 5 MB)</span>
-                                            @if($inv->journal_file)
-                                                <a href="{{ route('invoices.documents.view', ['invoice' => $inv->id, 'type' => 'payment_proof']) }}"
-                                                   target="_blank" rel="noopener" class="fw-bold text-decoration-none" style="font-size: 0.75rem; color: #0284C7;">
-                                                    <i class="bi bi-eye me-1"></i>Lihat File
-                                                </a>
-                                            @endif
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {{-- 2. Upload Invoice --}}
-                                <div class="col-lg-4 col-12">
-                                    <div class="p-3 h-100 d-flex flex-column justify-content-between" style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px;">
-                                        <div>
-                                            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                                                <label class="field-label-sm fw-bold mb-0" style="color: #0F172A;">
-                                                    <i class="bi bi-file-earmark-text me-1 text-primary"></i>Upload Invoice
-                                                </label>
-                                                @if($inv->ba_file)
-                                                    <span class="badge" style="background: #DCFCE7; color: #15803D; font-size: 0.66rem;">Terunggah</span>
-                                                @endif
-                                            </div>
-                                            <div class="d-flex align-items-center gap-2 px-2" style="border: 1.5px solid #CBD5E1; border-radius: 8px; background: #FFFFFF; height: 44px;">
-                                                <button type="button" class="btn text-white btn-sm fw-bold flex-shrink-0"
-                                                        style="background: #0B2545; border-radius: 6px; font-size: 0.76rem; border: none;"
-                                                        onclick="document.getElementById('invFile_{{ $inv->id }}').click();">
-                                                    <i class="bi bi-upload me-1"></i>Pilih File
-                                                </button>
-                                                <input type="file" id="invFile_{{ $inv->id }}" name="invoice_file"
-                                                       accept=".pdf,.jpg,.jpeg,.png" style="display: none;"
-                                                       onchange="onPaymentDocSelected(this, 'invLabel_{{ $inv->id }}')">
-                                                <span id="invLabel_{{ $inv->id }}" class="text-muted small text-truncate" style="font-size: 0.78rem;">
-                                                    {{ $inv->ba_file ? basename($inv->ba_file) : 'Belum ada file dipilih' }}
-                                                </span>
-                                            </div>
-                                        </div>
-                                        <div class="d-flex align-items-center justify-content-between mt-2">
-                                            <span class="text-muted" style="font-size: 0.71rem;">PDF / JPG / PNG (Maks. 5 MB)</span>
-                                            @if($inv->ba_file)
-                                                <a href="{{ route('invoices.documents.view', ['invoice' => $inv->id, 'type' => 'invoice']) }}"
-                                                   target="_blank" rel="noopener" class="fw-bold text-decoration-none" style="font-size: 0.75rem; color: #0284C7;">
-                                                    <i class="bi bi-eye me-1"></i>Lihat File
-                                                </a>
-                                            @endif
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {{-- 3. Upload Data GR --}}
-                                <div class="col-lg-4 col-12">
-                                    <div class="p-3 h-100 d-flex flex-column justify-content-between" style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px;">
-                                        <div>
-                                            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                                                <label class="field-label-sm fw-bold mb-0" style="color: #0F172A;">
-                                                    <i class="bi bi-clipboard2-check me-1 text-warning"></i>Upload Data GR
-                                                </label>
-                                                @if($inv->gr_file)
-                                                    <span class="badge" style="background: #DCFCE7; color: #15803D; font-size: 0.66rem;">Terunggah</span>
-                                                @endif
-                                            </div>
-                                            <div class="d-flex align-items-center gap-2 px-2" style="border: 1.5px solid #CBD5E1; border-radius: 8px; background: #FFFFFF; height: 44px;">
-                                                <button type="button" class="btn text-white btn-sm fw-bold flex-shrink-0"
-                                                        style="background: #0B2545; border-radius: 6px; font-size: 0.76rem; border: none;"
-                                                        onclick="document.getElementById('grFile_{{ $inv->id }}').click();">
-                                                    <i class="bi bi-upload me-1"></i>Pilih File
-                                                </button>
-                                                <input type="file" id="grFile_{{ $inv->id }}" name="gr_file"
-                                                       accept=".pdf,.jpg,.jpeg,.png" style="display: none;"
-                                                       onchange="onPaymentDocSelected(this, 'grLabel_{{ $inv->id }}')">
-                                                <span id="grLabel_{{ $inv->id }}" class="text-muted small text-truncate" style="font-size: 0.78rem;">
-                                                    {{ $inv->gr_file ? basename($inv->gr_file) : 'Belum ada file dipilih' }}
-                                                </span>
-                                            </div>
-                                        </div>
-                                        <div class="d-flex align-items-center justify-content-between mt-2">
-                                            <span class="text-muted" style="font-size: 0.71rem;">PDF / JPG / PNG (Maks. 5 MB)</span>
-                                            @if($inv->gr_file)
-                                                <a href="{{ route('invoices.documents.view', ['invoice' => $inv->id, 'type' => 'gr']) }}"
-                                                   target="_blank" rel="noopener" class="fw-bold text-decoration-none" style="font-size: 0.75rem; color: #0284C7;">
-                                                    <i class="bi bi-eye me-1"></i>Lihat File
-                                                </a>
-                                            @endif
-                                        </div>
-                                    </div>
-                                </div>
+                    @if(!empty($lockedTerminNotices))
+                        @php $nextLocked = $lockedTerminNotices[0]; @endphp
+                        <div class="px-4 py-2.5 d-flex align-items-center justify-content-between flex-wrap gap-2"
+                             style="background: #FFFBEB; border-top: 1px solid #FDE68A;">
+                            <div class="small" style="color: #92400E; font-size: 0.78rem;">
+                                <i class="bi bi-lock-fill me-1" style="color: #D97706;"></i>
+                                <strong>{{ $nextLocked['label'] }}</strong> ({{ $nextLocked['nominal'] }}) akan muncul otomatis setelah Bukti Pembayaran <strong>{{ $nextLocked['prev_label'] }}</strong> disimpan dan File GR-nya diunggah.
                             </div>
-
-                            {{-- Footer Bar: Nomor GR, Status Pembayaran & Simpan --}}
-                            <div class="d-flex align-items-end justify-content-between flex-wrap gap-3 pt-2 border-top">
-                                <div class="d-flex align-items-end gap-3 flex-wrap">
-                                    <div style="min-width: 200px;">
-                                        <label class="field-label-sm mb-1">Nomor GR <span class="text-muted fw-normal">(Opsional)</span></label>
-                                        <input type="text" name="gr_number" class="form-control form-control-white"
-                                               style="height: 38px !important;"
-                                               value="{{ $inv->gr_number }}"
-                                               placeholder="Contoh: GR-2026-001">
-                                    </div>
-                                    <div style="min-width: 190px;">
-                                        <label class="field-label-sm mb-1">Status Pembayaran</label>
-                                        <select name="payment_status" class="form-select form-select-custom bg-white" style="height: 38px !important;">
-                                            <option value="pending" @selected($inv->payment_status === 'pending')>Pending</option>
-                                            <option value="paid" @selected($inv->payment_status === 'paid')>Lunas (Paid)</option>
-                                            <option value="cancelled" @selected($inv->payment_status === 'cancelled')>Dibatalkan</option>
-                                        </select>
-                                    </div>
-                                </div>
-                                <button type="submit" class="btn text-white fw-bold px-4 py-2 d-inline-flex align-items-center gap-2"
-                                        style="background: #0284C7; border-radius: 8px; font-size: 0.84rem; border: none; height: 38px;">
-                                    <i class="bi bi-cloud-arrow-up"></i>
-                                    <span>Simpan Dokumen {{ $termLabel }}</span>
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                @endforeach
+                        </div>
+                    @endif
+                </div>
             </div>
         @endif
     </div>
@@ -1138,6 +1377,194 @@
     </div>
 </div>
 
+{{-- Modal Tambah / Edit Data GR --}}
+<div class="modal fade" id="grDocumentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+            <form id="grModalForm" method="POST" action="{{ route('change-requests.grs.upsert', $changeRequest) }}" enctype="multipart/form-data"
+                  data-confirm-title="Konfirmasi Simpan Data GR"
+                  data-confirm="Data GR beserta cakupan termin yang dipilih akan disimpan ke database. Lanjutkan?"
+                  data-confirm-variant="primary"
+                  data-confirm-btn="Ya, Simpan Data GR"
+                  onsubmit="return validateGrModalForm(this)">
+                @csrf
+                <input type="hidden" name="active_payment_form" value="cr_gr_modal">
+                <input type="hidden" name="gr_id" id="grModalId" value="">
+                <div class="modal-header border-0 pb-0 px-4 pt-4">
+                    <h5 class="modal-title fw-bold text-dark" id="grModalTitle"><i class="bi bi-plus-circle text-primary me-2"></i>Tambah Data GR</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body px-4 py-3">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-dark mb-1">Nomor GR <span class="text-muted fw-normal">(Opsional)</span></label>
+                        <input type="text" name="gr_number" id="grModalNumber" class="form-control" maxlength="100" placeholder="Contoh: GR-2026-001">
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-bold text-dark mb-0">File GR <span class="text-muted fw-normal">(PDF/JPG/PNG, maks. 5 MB)</span></label>
+                            <a id="grModalViewLink" href="#" target="_blank" rel="noopener" class="small fw-bold text-decoration-none" style="display: none; color: #0284C7;">
+                                <i class="bi bi-eye me-1"></i>Lihat File Saat Ini
+                            </a>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 px-2" style="border: 1.5px solid #CBD5E1; border-radius: 8px; background: #FFFFFF; height: 42px;">
+                            <button type="button" class="btn text-white btn-sm fw-bold flex-shrink-0" style="background: #0B2545; border-radius: 6px; font-size: 0.76rem; border: none;" onclick="document.getElementById('grModalFileInput').click();">
+                                <i class="bi bi-upload me-1"></i>Pilih File
+                            </button>
+                            <input type="file" id="grModalFileInput" name="gr_file" accept=".pdf,.jpg,.jpeg,.png" style="display: none;" onchange="onModalPaymentFileChange(this, 'grModalFileLabel', 'Belum ada file dipilih')">
+                            <span id="grModalFileLabel" class="text-muted small text-truncate" style="font-size: 0.8rem;">Belum ada file dipilih</span>
+                        </div>
+                    </div>
+
+                    <div class="mb-1">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-bold text-dark mb-0">Pilih Termin yang Dicakup <span class="text-danger">*</span></label>
+                            <div class="d-flex align-items-center gap-2">
+                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-bold" style="font-size: 0.74rem;" onclick="toggleGrModalTermins(true)">Pilih Semua</button>
+                                <span class="text-muted" style="font-size: 0.7rem;">|</span>
+                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-muted" style="font-size: 0.74rem;" onclick="toggleGrModalTermins(false)">Reset</button>
+                            </div>
+                        </div>
+                        <div id="grModalTerminCheckboxes" class="p-2 d-flex flex-column gap-1.5" style="background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 8px; max-height: 180px; overflow-y: auto;">
+                            @foreach($terminJsOptions ?? [] as $opt)
+                                @php
+                                    $claimedBy = $claimedTerminToGrMap[$opt['id']] ?? '';
+                                    $isPaidOpt = in_array((int) $opt['id'], $paidTerminIds ?? [], true);
+                                @endphp
+                                <label class="form-check d-flex align-items-center justify-content-between gap-2 m-0 px-2 py-1.5 rounded gr-modal-termin-item"
+                                       data-invoice-id="{{ $opt['id'] }}"
+                                       data-claimed-by="{{ $claimedBy }}"
+                                       data-is-paid="{{ $isPaidOpt ? '1' : '0' }}"
+                                       style="cursor: pointer;">
+                                    <span class="d-flex align-items-center gap-2">
+                                        <input class="form-check-input m-0 gr-modal-termin-cb" type="checkbox" name="invoice_ids[]" value="{{ $opt['id'] }}">
+                                        <span class="small fw-semibold text-dark">
+                                            {{ $opt['label'] }}
+                                            <span class="text-muted fw-normal">@if($opt['percentage'])({{ $opt['percentage'] }} &bull; {{ $opt['nominal'] }})@else({{ $opt['nominal'] }})@endif</span>
+                                        </span>
+                                    </span>
+                                    @if($isPaidOpt)
+                                        <span class="badge gr-paid-lock-badge" style="display: none; background: #DCFCE7; color: #15803D; font-size: 0.66rem;">Lunas (Terkunci)</span>
+                                    @endif
+                                </label>
+                            @endforeach
+                            <div id="grModalNoTerminAvailable" class="text-muted small py-2 text-center" style="display: none;">
+                                Semua termin sudah memiliki Data GR.
+                            </div>
+                        </div>
+                        <div id="grModalTerminHiddenPaid"></div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4 pt-0">
+                    <button type="button" class="btn btn-outline-secondary btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-sm px-4 fw-bold text-white shadow-sm" style="background: #0284C7; border: none; border-radius: 8px;">Simpan Data GR</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{{-- Modal Upload Invoice & Bukti Pembayaran Termin --}}
+<div class="modal fade" id="terminDocModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+            <form id="terminDocModalForm" method="POST" action="" enctype="multipart/form-data"
+                  data-confirm-title="Konfirmasi Simpan Dokumen Termin"
+                  data-confirm="Dokumen Invoice dan Bukti Pembayaran Termin akan disimpan ke database dan memperbarui status pembayaran secara otomatis. Lanjutkan?"
+                  data-confirm-variant="success"
+                  data-confirm-btn="Ya, Simpan Dokumen"
+                  onsubmit="return validateTerminDocModalForm(this)">
+                @csrf
+                <input type="hidden" name="active_invoice_id" id="terminDocModalInvoiceId" value="">
+                <input type="hidden" name="active_payment_form" id="terminDocModalFormKey" value="">
+                <input type="hidden" name="remove_invoice_file" id="terminDocModalRemoveInv" value="0">
+                <input type="hidden" name="remove_payment_proof_file" id="terminDocModalRemoveProof" value="0">
+                <div class="modal-header border-0 pb-0 px-4 pt-4">
+                    <h5 class="modal-title fw-bold text-dark" id="terminDocModalTitle"><i class="bi bi-cloud-arrow-up text-primary me-2"></i>Dokumen Termin</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body px-4 py-3">
+                    <div class="p-3 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2" style="background: #F0F9FF; border: 1px solid #BAE6FD; border-radius: 10px;">
+                        <div>
+                            <div class="fw-bold text-dark" style="font-size: 0.9rem;" id="terminDocModalInfoTitle">Termin 1</div>
+                            <div class="text-muted small" style="font-size: 0.76rem;" id="terminDocModalInfoSub">-</div>
+                        </div>
+                        <span id="terminDocModalStatusBadge" class="badge fw-bold" style="font-size: 0.72rem; padding: 0.35rem 0.65rem; border-radius: 999px;">-</span>
+                    </div>
+
+                    <div id="terminDocModalGrWarning" class="alert alert-warning py-2 px-3 small mb-3" style="display: none; background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; border-radius: 8px;">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                        File GR untuk termin ini belum tersedia. Unggah File GR di <strong>Bagian 1 (Data GR)</strong> terlebih dahulu untuk dapat mengunggah file Invoice atau Bukti Pembayaran.
+                    </div>
+
+                    {{-- Bagian Invoice --}}
+                    <div class="p-3 mb-3" style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px;">
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold text-dark mb-1">Nomor Invoice</label>
+                            <input type="text" name="invoice_number" id="terminDocModalInvNumber" class="form-control form-control-sm" maxlength="100" placeholder="Contoh: INV-2026-0001">
+                        </div>
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">
+                                <label class="form-label small fw-bold text-dark mb-0">File Invoice <span class="text-danger">*</span> <span class="text-muted fw-normal">(Wajib &bull; PDF/JPG/PNG, maks. 5 MB)</span></label>
+                                <div class="d-flex align-items-center gap-2">
+                                    <a id="terminDocModalInvView" href="#" target="_blank" rel="noopener" class="small fw-bold text-decoration-none" style="display: none; color: #0284C7;">
+                                        <i class="bi bi-eye me-1"></i>Lihat
+                                    </a>
+                                    <button type="button" id="terminDocModalInvRemoveBtn" class="btn btn-link btn-sm p-0 text-danger text-decoration-none fw-bold" style="display: none; font-size: 0.75rem;" onclick="markRemoveTerminFile('invoice')">
+                                        <i class="bi bi-trash3 me-1"></i>Hapus
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 px-2" style="border: 1.5px solid #CBD5E1; border-radius: 8px; background: #FFFFFF; height: 42px;">
+                                <button type="button" id="terminDocModalInvPickBtn" class="btn text-white btn-sm fw-bold flex-shrink-0" style="background: #0B2545; border-radius: 6px; font-size: 0.75rem; border: none;" onclick="document.getElementById('terminDocModalInvFile').click();">
+                                    <i class="bi bi-upload me-1"></i>Pilih File
+                                </button>
+                                <input type="file" id="terminDocModalInvFile" name="invoice_file" accept=".pdf,.jpg,.jpeg,.png" style="display: none;" onchange="onTerminModalFileSelected(this, 'invoice')">
+                                <span id="terminDocModalInvLabel" class="text-muted small text-truncate" style="font-size: 0.8rem;">Belum ada file invoice dipilih</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Bagian Bukti Pembayaran Termin --}}
+                    <div class="p-3 mb-2" style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px;">
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold text-dark mb-1">Nomor Referensi / Bukti Bayar <span class="text-muted fw-normal">(Opsional)</span></label>
+                            <input type="text" name="journal_number" id="terminDocModalJournalNumber" class="form-control form-control-sm" maxlength="100" placeholder="Contoh: TRF-2026-001">
+                        </div>
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">
+                                <label class="form-label small fw-bold text-dark mb-0">File Bukti Pembayaran <span class="text-danger">*</span> <span class="text-muted fw-normal">(Wajib &bull; PDF/JPG/PNG, maks. 5 MB)</span></label>
+                                <div class="d-flex align-items-center gap-2">
+                                    <a id="terminDocModalProofView" href="#" target="_blank" rel="noopener" class="small fw-bold text-decoration-none" style="display: none; color: #059669;">
+                                        <i class="bi bi-eye me-1"></i>Lihat
+                                    </a>
+                                    <button type="button" id="terminDocModalProofRemoveBtn" class="btn btn-link btn-sm p-0 text-danger text-decoration-none fw-bold" style="display: none; font-size: 0.75rem;" onclick="markRemoveTerminFile('proof')">
+                                        <i class="bi bi-trash3 me-1"></i>Hapus
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 px-2" style="border: 1.5px solid #CBD5E1; border-radius: 8px; background: #FFFFFF; height: 42px;">
+                                <button type="button" id="terminDocModalProofPickBtn" class="btn text-white btn-sm fw-bold flex-shrink-0" style="background: #0B2545; border-radius: 6px; font-size: 0.75rem; border: none;" onclick="document.getElementById('terminDocModalProofFile').click();">
+                                    <i class="bi bi-upload me-1"></i>Pilih File
+                                </button>
+                                <input type="file" id="terminDocModalProofFile" name="payment_proof_file" accept=".pdf,.jpg,.jpeg,.png" style="display: none;" onchange="onTerminModalFileSelected(this, 'proof')">
+                                <span id="terminDocModalProofLabel" class="text-muted small text-truncate" style="font-size: 0.8rem;">Belum ada bukti bayar dipilih</span>
+                            </div>
+                            <div class="form-text text-muted small mt-1" style="font-size: 0.73rem;">
+                                Bukti bayar wajib diunggah. Status otomatis <strong>Lunas / Dibayar</strong> &amp; membuka termin berikutnya.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4 pt-0">
+                    <button type="button" class="btn btn-outline-secondary btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" id="terminDocModalSubmitBtn" class="btn btn-sm px-4 fw-bold text-white shadow-sm" style="background: #0284C7; border: none; border-radius: 8px;">Simpan Dokumen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <script>
     let terminList = [
         @if(isset($changeRequest->invoices) && $changeRequest->invoices->count() > 0)
@@ -1193,8 +1620,24 @@
                 </td>
                 <td class="text-end fw-bold" style="color: #0F172A; font-size: 0.88rem;">${formatRupiah(item.nominal)}</td>
                 <td class="text-center">
-                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 me-1" style="font-size: 0.75rem;" onclick="editTermin(${idx})">Edit</button>
-                    <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size: 0.75rem;" onclick="deleteTermin(${idx})">Hapus</button>
+                    <div class="d-inline-flex align-items-center justify-content-center gap-2">
+                        <button type="button"
+                                class="btn btn-sm text-white fw-semibold d-inline-flex align-items-center gap-1"
+                                style="background: #DC2626; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.65rem; border: none; box-shadow: 0 1px 2px rgba(220,38,38,0.25); transition: opacity 0.15s ease;"
+                                onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';"
+                                onclick="deleteTermin(${idx})">
+                            <i class="bi bi-trash" style="font-size: 0.78rem;"></i>
+                            <span>Hapus</span>
+                        </button>
+                        <button type="button"
+                                class="btn btn-sm text-white fw-semibold d-inline-flex align-items-center gap-1"
+                                style="background: #FFC107; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.65rem; border: none; box-shadow: 0 1px 2px rgba(255,193,7,0.25); transition: opacity 0.15s ease;"
+                                onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';"
+                                onclick="editTermin(${idx})">
+                            <i class="bi bi-pencil-square" style="font-size: 0.78rem;"></i>
+                            <span>Edit</span>
+                        </button>
+                    </div>
                 </td>
             `;
             tbody.appendChild(tr);
@@ -1233,7 +1676,7 @@
     function openAddTerminModal() {
         const totalHarga = getTotalHargaNumber();
         if (totalHarga <= 0) {
-            alert('Silakan masukkan Total Harga terlebih dahulu sebelum menambahkan Termin of Payment.');
+            if (typeof window.showAppToast === 'function') window.showAppToast('Silakan masukkan Total Harga terlebih dahulu sebelum menambahkan Termin of Payment.', 'warning');
             const field = document.getElementById('totalHargaField');
             if (field) {
                 field.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1245,7 +1688,7 @@
         const currentAllocated = terminList.reduce((sum, item) => sum + Number(item.nominal || 0), 0);
         const sisaAlokasi = Math.max(0, totalHarga - currentAllocated);
         if (sisaAlokasi <= 0) {
-            alert('Total alokasi termin sudah mencapai 100% dari Total Harga Penawaran (' + formatRupiah(totalHarga) + '). Anda tidak dapat menambah termin baru kecuali mengubah atau menghapus termin yang sudah ada.');
+            if (typeof window.showAppToast === 'function') window.showAppToast('Total alokasi termin sudah mencapai 100% dari Total Harga Penawaran (' + formatRupiah(totalHarga) + ').', 'warning');
             return;
         }
 
@@ -1436,17 +1879,17 @@
         const maxAllowed = getMaxAllowedNominalForModal();
 
         if (!deliverable) {
-            alert('Mohon lengkapi Milestone Deliverable.');
+            if (typeof window.showAppToast === 'function') window.showAppToast('Mohon lengkapi Milestone Deliverable.', 'warning');
             return;
         }
 
         if (nominal <= 0) {
-            alert('Mohon masukkan nominal atau persentase termin yang valid (lebih dari 0).');
+            if (typeof window.showAppToast === 'function') window.showAppToast('Mohon masukkan nominal atau persentase termin yang valid (lebih dari 0).', 'warning');
             return;
         }
 
         if (nominal > maxAllowed) {
-            alert('Nominal termin (' + formatRupiah(nominal) + ') melebihi sisa alokasi yang tersedia (' + formatRupiah(maxAllowed) + ').');
+            if (typeof window.showAppToast === 'function') window.showAppToast('Nominal termin (' + formatRupiah(nominal) + ') melebihi sisa alokasi yang tersedia (' + formatRupiah(maxAllowed) + ').', 'warning');
             return;
         }
 
@@ -1586,7 +2029,16 @@
 
         if (currentDeliveryMode === 'whatsapp') {
             const digits = val.replace(/\D/g, '');
-            if (val.length > 0 && digits.length < 8) {
+            if (val.length === 0) {
+                if (errEl) {
+                    errEl.innerText = 'Nomor HP tujuan wajib diisi (minimal 8 digit angka).';
+                    errEl.style.display = 'block';
+                }
+                input.classList.add('is-invalid');
+                input.setCustomValidity('Nomor HP tujuan wajib diisi.');
+                return false;
+            }
+            if (digits.length < 8) {
                 if (errEl) {
                     errEl.innerText = 'Nomor HP minimal 8 digit angka (hanya angka).';
                     errEl.style.display = 'block';
@@ -1601,9 +2053,19 @@
             return true;
         }
 
-        // Mode Email / Client Portal: wajib format email yang valid jika diisi
+        // Mode Email / Client Portal: wajib diisi dengan format email yang valid
+        if (val.length === 0) {
+            if (errEl) {
+                errEl.innerText = 'Alamat email tujuan wajib diisi.';
+                errEl.style.display = 'block';
+            }
+            input.classList.add('is-invalid');
+            input.setCustomValidity('Alamat email tujuan wajib diisi.');
+            return false;
+        }
+
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (val.length > 0 && !emailRegex.test(val)) {
+        if (!emailRegex.test(val)) {
             if (errEl) {
                 errEl.innerText = 'Format alamat email tidak valid (contoh: nama@perusahaan.com).';
                 errEl.style.display = 'block';
@@ -1619,9 +2081,9 @@
         return true;
     }
 
-    let savedEmailTujuan = '';
-    let savedPhoneTujuan = '';
-    let currentDeliveryMode = 'email';
+    let savedEmailTujuan = "{{ old('metode_pengiriman', 'email') === 'whatsapp' ? '' : old('tujuan_pengiriman', '') }}";
+    let savedPhoneTujuan = "{{ old('metode_pengiriman', 'email') === 'whatsapp' ? old('tujuan_pengiriman', '') : '' }}";
+    let currentDeliveryMode = "{{ old('metode_pengiriman', 'email') }}";
 
     function onDeliveryMethodChange(method) {
         const label = document.getElementById('tujuanPengirimanLabel');
@@ -1637,7 +2099,7 @@
 
         if (method === 'whatsapp') {
             const phPhone = formatPhoneDigits(input.getAttribute('data-default-phone') || '') || '0812-3456-7890';
-            label.innerText = 'Nomor HP Tujuan';
+            label.innerHTML = 'Nomor HP Tujuan<span class="text-danger">*</span>';
             input.type = 'tel';
             input.inputMode = 'numeric';
             input.maxLength = 19;
@@ -1646,7 +2108,7 @@
             input.value = formatPhoneDigits(savedPhoneTujuan);
         } else {
             const phEmail = input.getAttribute('data-default-email') || 'contoh@perusahaan.com';
-            label.innerText = 'Alamat Email Tujuan';
+            label.innerHTML = 'Alamat Email Tujuan<span class="text-danger">*</span>';
             input.type = 'email';
             input.inputMode = 'email';
             input.maxLength = 255;
@@ -1667,12 +2129,30 @@
         }
     }
 
-    function onPaymentDocSelected(input, labelId) {
+    const PAYMENT_ALLOWED_EXT = ['pdf', 'jpg', 'jpeg', 'png'];
+    const PAYMENT_MAX_BYTES = 5 * 1024 * 1024;
+    const GR_NUMBER_PATTERN = /^[A-Za-z0-9\/\.\-_ ]+$/;
+    const INVOICE_UPLOAD_URL_TEMPLATE = "{{ route('invoices.documents.upload', ['invoice' => '__INVOICE_ID__']) }}";
+
+    function validatePaymentFile(file) {
+        if (!file) return { valid: true };
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        if (!PAYMENT_ALLOWED_EXT.includes(ext)) {
+            return { valid: false, message: 'Format file "' + file.name + '" tidak didukung. Gunakan PDF, JPG, atau PNG.' };
+        }
+        if (file.size > PAYMENT_MAX_BYTES) {
+            return { valid: false, message: 'Ukuran file "' + file.name + '" melebihi batas maksimal 5 MB.' };
+        }
+        return { valid: true };
+    }
+
+    function onModalPaymentFileChange(input, labelId, fallbackText) {
         const label = document.getElementById(labelId);
         if (!input || !input.files || !input.files[0]) return;
         const file = input.files[0];
-        if (file.size > 5 * 1024 * 1024) {
-            alert('Ukuran file maksimal 5 MB.');
+        const check = validatePaymentFile(file);
+        if (!check.valid) {
+            if (typeof window.showAppToast === 'function') window.showAppToast(check.message, 'error');
             input.value = '';
             return;
         }
@@ -1683,18 +2163,366 @@
         }
     }
 
+    function toggleGrModalTermins(checked) {
+        document.querySelectorAll('.gr-modal-termin-item').forEach(item => {
+            if (item.style.display === 'none') return;
+            const cb = item.querySelector('.gr-modal-termin-cb');
+            if (cb && !cb.disabled) {
+                cb.checked = !!checked;
+            }
+        });
+    }
+
+    function filterGrModalTerminChoices(editGrId, selectedIds) {
+        const items = Array.from(document.querySelectorAll('.gr-modal-termin-item'));
+        const selectedSet = new Set((selectedIds || []).map(Number));
+        const hiddenContainer = document.getElementById('grModalTerminHiddenPaid');
+        if (hiddenContainer) hiddenContainer.innerHTML = '';
+
+        let visibleCount = 0;
+        items.forEach(item => {
+            const invId = Number(item.dataset.invoiceId);
+            const claimedBy = item.dataset.claimedBy ? Number(item.dataset.claimedBy) : null;
+            const isPaid = item.dataset.isPaid === '1';
+            const cb = item.querySelector('.gr-modal-termin-cb');
+            const lockBadge = item.querySelector('.gr-paid-lock-badge');
+
+            // Sembunyikan termin yang sudah diklaim oleh GR lain
+            const isAvailable = !claimedBy || (editGrId && claimedBy === Number(editGrId));
+            if (isAvailable) {
+                item.style.setProperty('display', 'flex', 'important');
+                visibleCount++;
+                const isChecked = selectedSet.has(invId);
+                if (cb) {
+                    cb.checked = isChecked;
+                    const lockPaid = !!(editGrId && isChecked && isPaid);
+                    cb.disabled = lockPaid;
+                    if (lockBadge) lockBadge.style.display = lockPaid ? 'inline-block' : 'none';
+                    if (lockPaid && hiddenContainer) {
+                        const hidden = document.createElement('input');
+                        hidden.type = 'hidden';
+                        hidden.name = 'invoice_ids[]';
+                        hidden.value = String(invId);
+                        hiddenContainer.appendChild(hidden);
+                    }
+                }
+            } else {
+                item.style.setProperty('display', 'none', 'important');
+                if (cb) {
+                    cb.checked = false;
+                    cb.disabled = false;
+                }
+                if (lockBadge) lockBadge.style.display = 'none';
+            }
+        });
+
+        const emptyNote = document.getElementById('grModalNoTerminAvailable');
+        if (emptyNote) {
+            emptyNote.style.display = visibleCount === 0 ? 'block' : 'none';
+        }
+    }
+
+    function openAddGrModal() {
+        document.getElementById('grModalTitle').innerHTML = '<i class="bi bi-plus-circle text-primary me-2"></i>Tambah Data GR';
+        document.getElementById('grModalId').value = '';
+        document.getElementById('grModalNumber').value = '';
+        document.getElementById('grModalFileInput').value = '';
+        const lbl = document.getElementById('grModalFileLabel');
+        lbl.innerText = 'Belum ada file dipilih';
+        lbl.style.color = '#64748B';
+        lbl.classList.add('text-muted');
+        document.getElementById('grModalViewLink').style.display = 'none';
+        filterGrModalTerminChoices(null, []);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('grDocumentModal')).show();
+    }
+
+    function openEditGrModal(grData) {
+        document.getElementById('grModalTitle').innerHTML = '<i class="bi bi-pencil-square text-primary me-2"></i>Edit Data GR';
+        document.getElementById('grModalId').value = grData.id || '';
+        document.getElementById('grModalNumber').value = grData.gr_number || '';
+        document.getElementById('grModalFileInput').value = '';
+
+        const lbl = document.getElementById('grModalFileLabel');
+        if (grData.gr_file_name) {
+            lbl.innerText = grData.gr_file_name;
+            lbl.style.color = '#0F172A';
+            lbl.classList.remove('text-muted');
+        } else {
+            lbl.innerText = 'Belum ada file dipilih';
+            lbl.style.color = '#64748B';
+            lbl.classList.add('text-muted');
+        }
+
+        const viewLink = document.getElementById('grModalViewLink');
+        if (grData.gr_view_url) {
+            viewLink.href = grData.gr_view_url;
+            viewLink.style.display = 'inline-block';
+        } else {
+            viewLink.style.display = 'none';
+        }
+
+        filterGrModalTerminChoices(grData.id, grData.invoice_ids || []);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('grDocumentModal')).show();
+    }
+
+    function validateGrModalForm(form) {
+        const grNumEl = document.getElementById('grModalNumber');
+        const grFileEl = document.getElementById('grModalFileInput');
+        const grIdVal = document.getElementById('grModalId').value;
+        const viewLinkVisible = document.getElementById('grModalViewLink').style.display !== 'none';
+
+        const grNum = grNumEl ? (grNumEl.value || '').trim() : '';
+        if (grNum.length > 100) {
+            if (typeof window.showAppToast === 'function') window.showAppToast('Nomor GR maksimal 100 karakter.', 'warning');
+            if (grNumEl) grNumEl.focus();
+            return false;
+        }
+        if (grNum !== '' && !GR_NUMBER_PATTERN.test(grNum)) {
+            if (typeof window.showAppToast === 'function') window.showAppToast('Nomor GR hanya boleh berisi huruf, angka, spasi, (/), (.), (-), atau (_).', 'warning');
+            if (grNumEl) grNumEl.focus();
+            return false;
+        }
+
+        const hasNewFile = !!(grFileEl && grFileEl.files && grFileEl.files[0]);
+        if (hasNewFile) {
+            const check = validatePaymentFile(grFileEl.files[0]);
+            if (!check.valid) {
+                if (typeof window.showAppToast === 'function') window.showAppToast(check.message, 'error');
+                return false;
+            }
+        }
+
+        if (grNum === '' && !hasNewFile && !(grIdVal && viewLinkVisible)) {
+            if (typeof window.showAppToast === 'function') window.showAppToast('Isi minimal Nomor GR atau pilih File GR.', 'warning');
+            return false;
+        }
+
+        const checkedCount = Array.from(form.querySelectorAll('.gr-modal-termin-item'))
+            .filter(item => item.style.display !== 'none')
+            .filter(item => item.querySelector('.gr-modal-termin-cb')?.checked)
+            .length;
+        const visibleItems = Array.from(form.querySelectorAll('.gr-modal-termin-item'))
+            .filter(item => item.style.display !== 'none').length;
+
+        if (visibleItems > 0 && checkedCount === 0) {
+            if (typeof window.showAppToast === 'function') window.showAppToast('Pilih minimal 1 termin yang dicakup oleh GR ini.', 'warning');
+            return false;
+        }
+        return true;
+    }
+
+    let terminModalOrigMeta = { invoiceNumber: '', journalNumber: '', hasSavedProof: false };
+
+    function onTerminModalFileSelected(input, kind) {
+        const isInv = kind === 'invoice';
+        const labelId = isInv ? 'terminDocModalInvLabel' : 'terminDocModalProofLabel';
+        const removeHidden = document.getElementById(isInv ? 'terminDocModalRemoveInv' : 'terminDocModalRemoveProof');
+        if (!input || !input.files || !input.files[0]) return;
+
+        const check = validatePaymentFile(input.files[0]);
+        if (!check.valid) {
+            if (typeof window.showAppToast === 'function') window.showAppToast(check.message, 'error');
+            input.value = '';
+            return;
+        }
+        if (removeHidden) removeHidden.value = '0';
+        const label = document.getElementById(labelId);
+        if (label) {
+            label.innerText = input.files[0].name;
+            label.style.color = '#0F172A';
+            label.classList.remove('text-muted', 'text-danger');
+        }
+    }
+
+    function markRemoveTerminFile(kind) {
+        const isInv = kind === 'invoice';
+        const fileEl = document.getElementById(isInv ? 'terminDocModalInvFile' : 'terminDocModalProofFile');
+        const labelEl = document.getElementById(isInv ? 'terminDocModalInvLabel' : 'terminDocModalProofLabel');
+        const removeHidden = document.getElementById(isInv ? 'terminDocModalRemoveInv' : 'terminDocModalRemoveProof');
+        const removeBtn = document.getElementById(isInv ? 'terminDocModalInvRemoveBtn' : 'terminDocModalProofRemoveBtn');
+
+        if (fileEl) fileEl.value = '';
+        if (removeHidden) removeHidden.value = '1';
+        if (labelEl) {
+            labelEl.innerText = 'File akan dihapus saat disimpan';
+            labelEl.style.color = '#DC2626';
+            labelEl.classList.remove('text-muted');
+        }
+        if (removeBtn) removeBtn.style.display = 'none';
+    }
+
+    function openTerminDocModal(data) {
+        const form = document.getElementById('terminDocModalForm');
+        form.action = INVOICE_UPLOAD_URL_TEMPLATE.replace('__INVOICE_ID__', data.id);
+        document.getElementById('terminDocModalInvoiceId').value = data.id;
+        document.getElementById('terminDocModalFormKey').value = 'invoice_' + data.id;
+        document.getElementById('terminDocModalRemoveInv').value = '0';
+        document.getElementById('terminDocModalRemoveProof').value = '0';
+
+        const isEditMode = !!(data.invoice_file_name || data.proof_file_name);
+        document.getElementById('terminDocModalTitle').innerHTML = isEditMode
+            ? '<i class="bi bi-pencil-square text-primary me-2"></i>Edit Dokumen ' + data.term_label
+            : '<i class="bi bi-cloud-arrow-up text-primary me-2"></i>Upload Dokumen ' + data.term_label;
+        document.getElementById('terminDocModalInfoTitle').innerText = data.term_label + (data.percentage ? ' (' + data.percentage + ')' : '');
+        document.getElementById('terminDocModalInfoSub').innerText = (data.invoice_number || '') + ' • ' + (data.nominal || '');
+        document.getElementById('terminDocModalSubmitBtn').innerText = 'Simpan Dokumen ' + data.term_label;
+
+        terminModalOrigMeta = {
+            invoiceNumber: (data.invoice_number || '').trim(),
+            journalNumber: (data.journal_number || '').trim(),
+            hasSavedInv: !!data.invoice_file_name,
+            hasSavedProof: !!data.proof_file_name
+        };
+        document.getElementById('terminDocModalInvNumber').value = data.invoice_number || '';
+        document.getElementById('terminDocModalJournalNumber').value = data.journal_number || '';
+
+        const badge = document.getElementById('terminDocModalStatusBadge');
+        if (data.is_paid) {
+            badge.style.background = '#DCFCE7';
+            badge.style.color = '#15803D';
+            badge.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Lunas / Dibayar';
+        } else {
+            badge.style.background = '#FEF3C7';
+            badge.style.color = '#B45309';
+            badge.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>Menunggu Pembayaran';
+        }
+
+        const invInput = document.getElementById('terminDocModalInvFile');
+        const invLabel = document.getElementById('terminDocModalInvLabel');
+        const invView = document.getElementById('terminDocModalInvView');
+        const invRemove = document.getElementById('terminDocModalInvRemoveBtn');
+        const invPickBtn = document.getElementById('terminDocModalInvPickBtn');
+        const proofInput = document.getElementById('terminDocModalProofFile');
+        const proofLabel = document.getElementById('terminDocModalProofLabel');
+        const proofView = document.getElementById('terminDocModalProofView');
+        const proofRemove = document.getElementById('terminDocModalProofRemoveBtn');
+        const proofPickBtn = document.getElementById('terminDocModalProofPickBtn');
+        const grWarnEl = document.getElementById('terminDocModalGrWarning');
+        const hasUploadedGr = !!data.has_uploaded_gr;
+
+        if (grWarnEl) {
+            grWarnEl.style.display = hasUploadedGr ? 'none' : 'block';
+        }
+        if (invPickBtn) invPickBtn.disabled = !hasUploadedGr;
+        if (proofPickBtn) proofPickBtn.disabled = !hasUploadedGr;
+
+        invInput.value = '';
+        if (data.invoice_file_name) {
+            invLabel.innerText = data.invoice_file_name;
+            invLabel.style.color = '#0F172A';
+            invLabel.classList.remove('text-muted');
+            invView.href = data.invoice_view_url;
+            invView.style.display = 'inline-block';
+            invRemove.style.display = 'inline-block';
+            invPickBtn.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Ganti File';
+        } else {
+            invLabel.innerText = 'Belum ada file invoice dipilih';
+            invLabel.style.color = '#64748B';
+            invLabel.classList.add('text-muted');
+            invView.style.display = 'none';
+            invRemove.style.display = 'none';
+            invPickBtn.innerHTML = '<i class="bi bi-upload me-1"></i>Pilih File';
+        }
+
+        proofInput.value = '';
+        if (data.proof_file_name) {
+            proofLabel.innerText = data.proof_file_name;
+            proofLabel.style.color = '#0F172A';
+            proofLabel.classList.remove('text-muted');
+            proofView.href = data.proof_view_url;
+            proofView.style.display = 'inline-block';
+            if (proofRemove) proofRemove.style.display = 'inline-block';
+            proofPickBtn.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Ganti File';
+        } else {
+            proofLabel.innerText = 'Belum ada bukti bayar dipilih';
+            proofLabel.style.color = '#64748B';
+            proofLabel.classList.add('text-muted');
+            proofView.style.display = 'none';
+            if (proofRemove) proofRemove.style.display = 'none';
+            proofPickBtn.innerHTML = '<i class="bi bi-upload me-1"></i>Pilih File';
+        }
+
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('terminDocModal')).show();
+    }
+
+    function validateTerminDocModalForm(form) {
+        const invNumEl = document.getElementById('terminDocModalInvNumber');
+        const journalNumEl = document.getElementById('terminDocModalJournalNumber');
+        const invNum = invNumEl ? invNumEl.value.trim() : '';
+        const journalNum = journalNumEl ? journalNumEl.value.trim() : '';
+
+        if (invNum !== '' && !GR_NUMBER_PATTERN.test(invNum)) {
+            if (typeof window.showAppToast === 'function') window.showAppToast('Nomor Invoice hanya boleh berisi huruf, angka, spasi, (/), (.), (-), atau (_).', 'warning');
+            if (invNumEl) invNumEl.focus();
+            return false;
+        }
+        if (journalNum !== '' && !GR_NUMBER_PATTERN.test(journalNum)) {
+            if (typeof window.showAppToast === 'function') window.showAppToast('Nomor Referensi / Bukti Bayar hanya boleh berisi huruf, angka, spasi, (/), (.), (-), atau (_).', 'warning');
+            if (journalNumEl) journalNumEl.focus();
+            return false;
+        }
+
+        const invFile = document.getElementById('terminDocModalInvFile');
+        const proofFile = document.getElementById('terminDocModalProofFile');
+        const hasInv = !!(invFile && invFile.files && invFile.files[0]);
+        const hasProof = !!(proofFile && proofFile.files && proofFile.files[0]);
+        const remInv = document.getElementById('terminDocModalRemoveInv').value === '1';
+        const remProof = document.getElementById('terminDocModalRemoveProof').value === '1';
+        const metaChanged = (invNum !== '' && invNum !== terminModalOrigMeta.invoiceNumber)
+            || (journalNum !== terminModalOrigMeta.journalNumber);
+
+        const finalHasInv = hasInv || (terminModalOrigMeta.hasSavedInv && !remInv);
+        const finalHasProof = hasProof || (terminModalOrigMeta.hasSavedProof && !remProof);
+
+        // Invoice & Bukti bayar keduanya mandatori (file lama yang dihapus harus diganti file baru)
+        if (!finalHasInv) {
+            if (typeof window.showAppToast === 'function') window.showAppToast('File Invoice bersifat mandatori dan wajib diunggah! Silakan pilih file Invoice.', 'warning');
+            return false;
+        }
+        if (!finalHasProof) {
+            if (typeof window.showAppToast === 'function') window.showAppToast('File Bukti Pembayaran Termin bersifat mandatori dan wajib diunggah! Silakan pilih file Bukti Pembayaran.', 'warning');
+            return false;
+        }
+
+        if (!hasInv && !hasProof && !remInv && !remProof && !metaChanged) {
+            if (typeof window.showAppToast === 'function') window.showAppToast('Tidak ada perubahan atau file baru yang dipilih untuk disimpan.', 'warning');
+            return false;
+        }
+        if (hasInv) {
+            const c1 = validatePaymentFile(invFile.files[0]);
+            if (!c1.valid) {
+                if (typeof window.showAppToast === 'function') window.showAppToast(c1.message, 'error');
+                return false;
+            }
+        }
+        if (hasProof) {
+            const c2 = validatePaymentFile(proofFile.files[0]);
+            if (!c2.valid) {
+                if (typeof window.showAppToast === 'function') window.showAppToast(c2.message, 'error');
+                return false;
+            }
+        }
+        return true;
+    }
+
     function simpanDanSubmitQuotation() {
         syncQuotationDates();
 
         const tujuanInput = document.getElementById('tujuanPengirimanInput');
         if (!validateTujuanPengirimanInput()) {
+            const isEmptyTujuan = !tujuanInput || tujuanInput.value.trim().length === 0;
             if (tujuanInput) {
                 tujuanInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 tujuanInput.focus();
             }
-            alert(currentDeliveryMode === 'whatsapp'
-                ? 'Nomor HP tujuan tidak valid. Pastikan hanya berisi angka minimal 8 digit.'
-                : 'Alamat email tujuan tidak valid. Harap masukkan format email yang benar.');
+            const msg = isEmptyTujuan
+                ? (currentDeliveryMode === 'whatsapp'
+                    ? 'Nomor HP tujuan wajib diisi sebelum menyimpan Quotation.'
+                    : 'Alamat email tujuan wajib diisi sebelum menyimpan Quotation.')
+                : (currentDeliveryMode === 'whatsapp'
+                    ? 'Nomor HP tujuan tidak valid. Pastikan hanya berisi angka minimal 8 digit.'
+                    : 'Alamat email tujuan tidak valid. Harap masukkan format email yang benar.');
+            if (typeof window.showAppToast === 'function') window.showAppToast(msg, 'warning');
             return;
         }
 
@@ -1706,7 +2534,7 @@
 
         const totalNum = getTotalHargaNumber();
         if (totalNum <= 0) {
-            alert('Mohon masukkan Total Harga Penawaran terlebih dahulu.');
+            if (typeof window.showAppToast === 'function') window.showAppToast('Mohon masukkan Total Harga Penawaran terlebih dahulu.', 'warning');
             if (totalHargaInput) {
                 totalHargaInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 totalHargaInput.focus();
@@ -1716,15 +2544,8 @@
 
         const totalTermin = terminList.reduce((sum, item) => sum + Number(item.nominal || 0), 0);
         if (terminList.length > 0 && totalTermin > totalNum) {
-            alert('Total nominal termin pembayaran (' + formatRupiah(totalTermin) + ') melebihi Total Harga Penawaran (' + formatRupiah(totalNum) + '). Mohon sesuaikan kembali nominal termin.');
+            if (typeof window.showAppToast === 'function') window.showAppToast('Total nominal termin pembayaran (' + formatRupiah(totalTermin) + ') melebihi Total Harga Penawaran (' + formatRupiah(totalNum) + ').', 'warning');
             return;
-        }
-
-        if (terminList.length > 0 && totalTermin < totalNum) {
-            const sisa = totalNum - totalTermin;
-            if (!confirm('Total termin pembayaran belum mencapai 100% dari Total Harga Penawaran (masih ada sisa alokasi ' + formatRupiah(sisa) + '). Apakah Anda yakin ingin melanjutkan penyimpanan?')) {
-                return;
-            }
         }
 
         if (totalHargaInput && formHarga) {
@@ -1738,20 +2559,48 @@
             formTermins.value = JSON.stringify(terminList);
         }
 
+        let confirmMessage = 'Quotation beserta skema termin pembayaran akan disimpan ke database. Lanjutkan?';
+        let confirmVariant = 'success';
+        if (terminList.length > 0 && totalTermin < totalNum) {
+            const sisa = totalNum - totalTermin;
+            confirmMessage = 'Total termin pembayaran belum mencapai 100% dari Total Harga Penawaran (sisa alokasi ' + formatRupiah(sisa) + '). Tetap simpan Quotation ke database?';
+            confirmVariant = 'warning';
+        }
+
         if (form) {
-            form.submit();
+            if (typeof window.confirmAndSubmitForm === 'function') {
+                window.confirmAndSubmitForm(form, {
+                    title: 'Konfirmasi Simpan Quotation',
+                    message: confirmMessage,
+                    variant: confirmVariant,
+                    confirmText: 'Ya, Simpan Quotation',
+                    cancelText: 'Batal'
+                });
+            } else {
+                form.submit();
+            }
+        }
+    }
+
+    function notifyQuotationLocked() {
+        const msg = 'Quotation sudah disimpan dan tab dikunci.';
+        if (typeof window.showAppToast === 'function') {
+            window.showAppToast(msg, 'warning');
         }
     }
 
     function notifyPaymentLocked() {
         const msg = 'Halaman Data Pembayaran & GR belum bisa dibuka. Halaman ini baru terbuka ketika CR sudah selesai atau setelah mencapai tahap Go-Live.';
-        alert(msg);
         if (typeof window.showAppToast === 'function') {
-            window.showAppToast(msg, false);
+            window.showAppToast(msg, 'warning');
         }
     }
 
     function switchCrTab(tab) {
+        if (tab === 'quotation' && {{ $isQuotationLocked ? 'true' : 'false' }}) {
+            notifyQuotationLocked();
+            tab = 'detail';
+        }
         if (tab === 'payment' && !{{ $isReadyInvoicing ? 'true' : 'false' }}) {
             notifyPaymentLocked();
             return;
@@ -1763,7 +2612,7 @@
             payment: { title: 'Data Pembayaran & GR', btnId: 'tabBtnPayment', contentId: 'tabContentPayment' }
         };
 
-        const activeKey = tabConfigs[tab] ? tab : 'quotation';
+        const activeKey = tabConfigs[tab] ? tab : ({{ $isQuotationLocked ? 'true' : 'false' }} ? 'detail' : 'quotation');
         document.getElementById('pageHeaderTitle').innerText = tabConfigs[activeKey].title;
 
         Object.keys(tabConfigs).forEach(k => {
@@ -1781,12 +2630,20 @@
     }
 
     document.addEventListener('DOMContentLoaded', function () {
-        let initialTab = 'quotation';
+        const isQuotationLocked = {{ $isQuotationLocked ? 'true' : 'false' }};
+        const isReadyInvoicing = {{ $isReadyInvoicing ? 'true' : 'false' }};
+        const hasPaymentValidationError = {{ (isset($errors) && $errors->any() && (old('active_invoice_id') || old('active_payment_form'))) ? 'true' : 'false' }};
+
+        let initialTab = isQuotationLocked ? 'detail' : 'quotation';
         const url = new URL(window.location.href);
         const q = url.searchParams.get('tab');
-        if (['detail', 'quotation', 'payment'].includes(q)) {
-            if (q === 'payment' && !{{ $isReadyInvoicing ? 'true' : 'false' }}) {
-                initialTab = 'quotation';
+        if (hasPaymentValidationError && isReadyInvoicing) {
+            initialTab = 'payment';
+        } else if (['detail', 'quotation', 'payment'].includes(q)) {
+            if (q === 'payment' && !isReadyInvoicing) {
+                initialTab = isQuotationLocked ? 'detail' : 'quotation';
+            } else if (q === 'quotation' && isQuotationLocked) {
+                initialTab = 'detail';
             } else {
                 initialTab = q;
             }

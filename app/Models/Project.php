@@ -19,9 +19,23 @@ class Project extends Model
         'kode_proyek',
         'nama_proyek',
         'deskripsi',
+        'status',
+        'is_active',
+    ];
+
+    protected $casts = [
+        'is_active' => 'boolean',
     ];
 
     public bool $skipPmAutoSync = false;
+
+    public function isAcceptingCr(): bool
+    {
+        $activeFlag = $this->is_active ?? true;
+        $statusVal = strtolower((string) ($this->status ?? 'active'));
+
+        return (bool) $activeFlag && $statusVal === 'active';
+    }
 
     protected static function booted(): void
     {

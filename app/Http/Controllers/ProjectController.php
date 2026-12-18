@@ -95,6 +95,8 @@ class ProjectController extends Controller
                 'kode_proyek' => $kodeProyek,
                 'nama_proyek' => $validated['nama_proyek'],
                 'deskripsi' => $validated['deskripsi'] ?? null,
+                'status' => $validated['status'] ?? 'active',
+                'is_active' => ($validated['status'] ?? 'active') === 'active',
             ]);
 
             $proj->syncPms($pmIds);
@@ -130,12 +132,15 @@ class ProjectController extends Controller
         $pmIds = $this->extractPmIds($validated);
 
         DB::transaction(function () use ($project, $validated, $pmIds) {
+            $nextStatus = $validated['status'] ?? ($project->status ?? 'active');
             $project->update([
                 'client_id' => $validated['client_id'],
                 'pm_id' => $pmIds[0],
                 'kode_proyek' => strtoupper(trim($validated['kode_proyek'] ?? $project->kode_proyek)),
                 'nama_proyek' => $validated['nama_proyek'],
                 'deskripsi' => $validated['deskripsi'] ?? null,
+                'status' => $nextStatus,
+                'is_active' => $nextStatus === 'active',
             ]);
 
             $project->syncPms($pmIds);
@@ -165,6 +170,7 @@ class ProjectController extends Controller
             ],
             'nama_proyek' => 'required|string|max:150',
             'deskripsi' => 'nullable|string|max:250',
+            'status' => 'nullable|in:active,completed,inactive',
         ], [
             'client_id.required' => 'Perusahaan klien pemilik proyek wajib dipilih.',
             'client_id.exists' => 'Perusahaan klien yang dipilih tidak valid.',

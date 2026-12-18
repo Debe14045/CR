@@ -271,7 +271,10 @@
                                         <i class="bi bi-pencil"></i>
                                     </a>
                                     <form action="{{ route('admin.projects.destroy', $project) }}" method="POST" class="m-0"
-                                          onsubmit="return confirm('Apakah Anda yakin ingin menghapus proyek {{ $project->nama_proyek }}?')">
+                                          data-confirm-title="Hapus Proyek"
+                                          data-confirm="Apakah Anda yakin ingin menghapus proyek {{ $project->nama_proyek }}?"
+                                          data-confirm-variant="danger"
+                                          data-confirm-btn="Ya, Hapus">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-outline-danger px-2 py-1" title="Hapus Proyek" style="border-radius: 8px;">

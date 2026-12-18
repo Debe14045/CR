@@ -63,8 +63,8 @@
     @endphp
 
     {{-- ── 1. Page Header (Dengan Info Client Ringkas di Sebelah Judul) ── --}}
-    <div class="d-flex flex-column flex-xl-row align-items-xl-center justify-content-between gap-4 mb-4 pb-2">
-        <div>
+    <div class="d-flex flex-column flex-xl-row align-items-xl-center justify-content-between gap-3 mb-4 pb-2">
+        <div class="flex-shrink-0">
             <h1 class="fw-bold mb-1" style="color: #0F172A; font-size: 1.68rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2;">
                 {{ !empty($isEdit) ? 'Edit Draft Change Request' : 'Ajukan Change Request Baru' }}
             </h1>
@@ -74,17 +74,17 @@
         </div>
 
         @if(Auth::user()?->isClient())
-            {{-- Info Client Modern, Elegan & Lega di Sebelah Judul --}}
-            <div class="client-info-header-card d-inline-flex align-items-center flex-shrink-0">
+            {{-- Info Client Modern, Elegan & Responsif (Tidak Memotong Nama Perusahaan Panjang) --}}
+            <div class="client-info-header-card d-inline-flex align-items-center">
                 
                 {{-- 1. Nama Perusahaan --}}
-                <div class="d-flex align-items-center client-meta-item">
+                <div class="d-flex align-items-center client-meta-item client-meta-company">
                     <div class="client-meta-icon client-icon-company">
                         <i class="bi bi-buildings-fill"></i>
                     </div>
                     <div class="client-meta-content">
                         <span class="client-meta-label">Nama Perusahaan</span>
-                        <span class="client-meta-val text-truncate" style="max-width: 220px;" title="{{ $defaultComp ?: '-' }}">
+                        <span class="client-meta-val client-meta-val-wrap" title="{{ $defaultComp ?: '-' }}">
                             {{ $defaultComp ?: '-' }}
                         </span>
                     </div>
@@ -121,7 +121,7 @@
                             Nama PIC
                             <span class="client-status-dot"></span>
                         </span>
-                        <span class="client-meta-val text-truncate" style="max-width: 180px;" title="{{ Auth::user()?->name ?? '-' }}">
+                        <span class="client-meta-val client-meta-val-wrap" style="max-width: 200px;" title="{{ Auth::user()?->name ?? '-' }}">
                             {{ Auth::user()?->name ?? '-' }}
                         </span>
                     </div>
@@ -332,8 +332,8 @@
                                 <button type="button" class="btn w-100 d-flex align-items-center justify-content-between text-start"
                                         id="companyDropdownBtn"
                                         onclick="toggleCustomDropdown('companyDropdownMenu', event)"
-                                        style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B; transition: all 0.15s ease;">
-                                    <span id="selectedCompanyName">{{ $defaultComp ?: 'Pilih Nama Perusahaan' }}</span>
+                                        style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; min-height: 42px; padding: 8px 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B; transition: all 0.15s ease;">
+                                    <span id="selectedCompanyName" style="white-space: normal; word-break: break-word; line-height: 1.25;">{{ $defaultComp ?: 'Pilih Nama Perusahaan' }}</span>
                                     <svg id="companyDropdownChevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="ms-2 flex-shrink-0" style="transition: transform 0.2s ease;">
                                         <polyline points="6 9 12 15 18 9"></polyline>
                                     </svg>
@@ -354,13 +354,13 @@
                                         }
                                     @endphp
                                     @forelse ($companies as $comp)
-                                        <div class="dropdown-item py-2 px-3 cursor-pointer d-flex align-items-center justify-content-between"
+                                        <div class="dropdown-item py-2 px-3 cursor-pointer d-flex align-items-center justify-content-between gap-2"
                                              onclick="selectCompany('{{ addslashes($comp['name']) }}', '{{ $comp['initial'] }}', '{{ $comp['id'] }}')"
-                                             style="font-size: 0.84rem; color: #1E293B; cursor: pointer; transition: background 0.15s ease;"
+                                             style="font-size: 0.84rem; color: #1E293B; cursor: pointer; transition: background 0.15s ease; white-space: normal;"
                                              onmouseover="this.style.background='#F0F9FF'; this.style.color='#0098EA';"
                                              onmouseout="this.style.background='transparent'; this.style.color='#1E293B';">
-                                            <span style="font-weight: 600;">{{ $comp['name'] }}</span>
-                                            <span style="background: #E0F2FE; color: #0284C7; font-size: 0.70rem; font-weight: 700; padding: 2px 8px; border-radius: 4px;">{{ $comp['initial'] }}</span>
+                                            <span style="font-weight: 600; word-break: break-word; line-height: 1.25;">{{ $comp['name'] }}</span>
+                                            <span class="flex-shrink-0" style="background: #E0F2FE; color: #0284C7; font-size: 0.70rem; font-weight: 700; padding: 2px 8px; border-radius: 4px;">{{ $comp['initial'] }}</span>
                                         </div>
                                     @empty
                                         <div class="px-3 py-2 text-muted small fst-italic">
@@ -912,6 +912,10 @@
             {{-- Button 2: Simpan Draft (Yellow/Amber Pill with Checkmark) --}}
             <button type="submit" name="action" value="draft" formnovalidate
                     onclick="prepareDraftSubmit()"
+                    data-confirm-title="Konfirmasi Simpan Draft CR"
+                    data-confirm="Pengajuan Change Request akan disimpan sebagai Draft ke database. Lanjutkan?"
+                    data-confirm-variant="warning"
+                    data-confirm-btn="Ya, Simpan Draft"
                     class="btn text-white fw-semibold d-inline-flex align-items-center justify-content-center gap-2"
                     style="background: #FFC107; border-radius: 8px; font-size: 0.875rem; font-weight: 600; border: none; height: 42px; min-height: 42px; max-height: 42px; line-height: 1; padding: 0 22px; width: auto; white-space: nowrap; transition: transform 0.15s ease, opacity 0.15s ease; box-sizing: border-box;"
                     onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
@@ -922,6 +926,10 @@
             {{-- Button 3: Submit CR (Emerald Green Pill with Checkmark) --}}
             <button type="submit" name="action" value="submit"
                     onclick="syncEditor()"
+                    data-confirm-title="Konfirmasi Pengajuan CR"
+                    data-confirm="Pengajuan Change Request akan disimpan ke database dan diteruskan ke PM untuk diverifikasi. Lanjutkan?"
+                    data-confirm-variant="success"
+                    data-confirm-btn="Ya, Submit CR"
                     class="btn text-white fw-semibold d-inline-flex align-items-center justify-content-center gap-2"
                     style="background: #10B981; border-radius: 8px; font-size: 0.875rem; font-weight: 600; border: none; height: 42px; min-height: 42px; max-height: 42px; line-height: 1; padding: 0 22px; width: auto; white-space: nowrap; transition: transform 0.15s ease, opacity 0.15s ease; box-sizing: border-box;"
                     onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
@@ -1070,7 +1078,11 @@
     background: #FFFFFF;
     border: 1px solid #E2E8F0;
     border-radius: 16px;
-    padding: 12px 28px;
+    padding: 12px 24px;
+    max-width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    row-gap: 12px;
     box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.02);
     transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
     background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
@@ -1083,7 +1095,12 @@
 }
 
 .client-meta-item {
-    gap: 14px;
+    gap: 12px;
+    min-width: 0;
+}
+
+.client-meta-company {
+    max-width: 340px;
 }
 
 .client-meta-icon {
@@ -1122,6 +1139,7 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
+    min-width: 0;
 }
 
 .client-meta-label {
@@ -1136,16 +1154,22 @@
 
 .client-meta-val {
     color: #0F172A;
-    font-size: 0.92rem;
+    font-size: 0.9rem;
     font-weight: 800;
-    line-height: 1.25;
+    line-height: 1.3;
+}
+
+.client-meta-val-wrap {
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: anywhere;
 }
 
 .client-meta-divider {
     width: 1px;
     height: 34px;
     background: linear-gradient(180deg, rgba(226, 232, 240, 0) 0%, #CBD5E1 50%, rgba(226, 232, 240, 0) 100%);
-    margin: 0 24px;
+    margin: 0 20px;
     flex-shrink: 0;
 }
 
@@ -1177,25 +1201,28 @@
 @media (max-width: 991.98px) {
     .client-info-header-card {
         width: 100%;
-        justify-content: space-between;
+        justify-content: flex-start;
         padding: 12px 18px;
-        overflow-x: auto;
+        gap: 12px 18px;
+    }
+    .client-meta-company {
+        max-width: 100%;
     }
     .client-meta-divider {
-        margin: 0 14px;
+        margin: 0 6px;
     }
     .client-meta-val {
-        max-width: 140px !important;
         font-size: 0.86rem;
     }
 }
 
 @media (max-width: 767.98px) {
     .client-info-header-card {
-        padding: 10px 14px;
+        padding: 12px 14px;
+        gap: 12px 16px;
     }
     .client-meta-divider {
-        margin: 0 10px;
+        display: none;
     }
     .client-meta-item {
         gap: 10px;
@@ -1676,9 +1703,18 @@ input:focus, select:focus, textarea:focus, .form-control:focus {
         execCmd('insertHTML', html);
     }
 
-    function editorAction(act) {
+    async function editorAction(act) {
         if (act === 'new') {
-            if (confirm('Bersihkan konten editor ini?')) {
+            const ok = typeof window.showAppConfirm === 'function'
+                ? await window.showAppConfirm({
+                    title: 'Bersihkan Editor',
+                    message: 'Bersihkan seluruh konten deskripsi pada editor ini?',
+                    variant: 'warning',
+                    confirmText: 'Ya, Bersihkan',
+                    cancelText: 'Batal'
+                })
+                : confirm('Bersihkan konten editor ini?');
+            if (ok) {
                 document.getElementById('editorBody').innerHTML = '';
                 syncEditor();
             }
@@ -1689,7 +1725,9 @@ input:focus, select:focus, textarea:focus, .form-control:focus {
         const text = document.getElementById('editorBody').innerText || '';
         const words = text.trim() ? text.trim().split(/\s+/).length : 0;
         const chars = text.length;
-        alert('Statistik Teks:\n- Jumlah Kata: ' + words + '\n- Jumlah Karakter: ' + chars);
+        if (typeof window.showAppToast === 'function') {
+            window.showAppToast('Statistik Teks: ' + words + ' kata, ' + chars + ' karakter.', 'success');
+        }
     }
 
     function openSourceModal() {
@@ -1733,11 +1771,11 @@ input:focus, select:focus, textarea:focus, .form-control:focus {
         const fileName = (file.name || '').toLowerCase();
         const isPdf = file.type === 'application/pdf' || fileName.endsWith('.pdf');
         if (!isPdf) {
-            alert('Format dokumen tidak didukung!\nSistem hanya menerima file berekstensi PDF (.pdf).\nDokumen selain PDF (seperti Word, Excel, ZIP) tidak diperbolehkan.');
+            if (typeof window.showAppToast === 'function') window.showAppToast('Format dokumen tidak didukung! Hanya menerima file PDF (.pdf).', 'error');
             return false;
         }
         if (file.size > 5 * 1024 * 1024) {
-            alert('Ukuran file melebihi batas maksimal 5 MB!');
+            if (typeof window.showAppToast === 'function') window.showAppToast('Ukuran file melebihi batas maksimal 5 MB!', 'error');
             return false;
         }
         return true;
@@ -1860,7 +1898,7 @@ input:focus, select:focus, textarea:focus, .form-control:focus {
         const projId = document.getElementById('project_id_input')?.value;
         const projName = document.getElementById('nama_project_input')?.value;
         if (!projId && !projName) {
-            alert('Silakan pilih Nama Project yang tersedia untuk perusahaan ini sebelum mengirim pengajuan.');
+            if (typeof window.showAppToast === 'function') window.showAppToast('Silakan pilih Nama Project terlebih dahulu sebelum mengirim pengajuan.', 'warning');
             const btn = document.getElementById('projectDropdownBtn');
             if (btn) btn.focus();
             return false;
@@ -1870,14 +1908,14 @@ input:focus, select:focus, textarea:focus, .form-control:focus {
         const picBtn = document.getElementById('picDropdownBtn');
         const hasVisiblePics = document.querySelectorAll('.pic-item:not([style*="display: none"])').length > 0;
         if (picBtn && hasVisiblePics && !picName) {
-            alert('Silakan pilih Nama PIC yang mewakili perusahaan klien sebelum mengirim pengajuan.');
+            if (typeof window.showAppToast === 'function') window.showAppToast('Silakan pilih Nama PIC yang mewakili perusahaan klien sebelum mengirim pengajuan.', 'warning');
             picBtn.focus();
             return false;
         }
 
         const crName = document.getElementById('cr_name');
         if (crName && crName.value.length > 155) {
-            alert('Judul / Nama CR melebihi batas maksimal 155 karakter!\nHarap ringkas judul CR Anda sebelum mengirimkan.');
+            if (typeof window.showAppToast === 'function') window.showAppToast('Judul / Nama CR melebihi batas maksimal 155 karakter!', 'warning');
             crName.focus();
             return false;
         }
@@ -1887,14 +1925,14 @@ input:focus, select:focus, textarea:focus, .form-control:focus {
         const chars = text.length;
 
         if (chars > 25000) {
-            alert('Detail CR melebihi batas maksimal 25.000 karakter (saat ini terdeteksi: ' + chars.toLocaleString('id-ID') + ' karakter)!\nHarap kurangi atau ringkas penjelasan Anda sebelum mengirimkan.');
+            if (typeof window.showAppToast === 'function') window.showAppToast('Detail CR melebihi batas maksimal 25.000 karakter (' + chars.toLocaleString('id-ID') + ' karakter).', 'warning');
             if (editor) editor.focus();
             return false;
         }
 
         const crNotes = document.getElementById('cr_notes');
         if (crNotes && crNotes.value.length > 25000) {
-            alert('Catatan pengajuan (CR Notes) melebihi batas maksimal 25.000 karakter!\nHarap kurangi catatan Anda sebelum mengirimkan.');
+            if (typeof window.showAppToast === 'function') window.showAppToast('Catatan pengajuan (CR Notes) melebihi batas maksimal 25.000 karakter!', 'warning');
             crNotes.focus();
             return false;
         }
@@ -2309,7 +2347,7 @@ input:focus, select:focus, textarea:focus, .form-control:focus {
         targetDate.setHours(0, 0, 0, 0);
 
         if (targetDate < minDate) {
-            alert('Tanggal tidak boleh lebih awal dari batas minimal yang diizinkan!');
+            if (typeof window.showAppToast === 'function') window.showAppToast('Tanggal tidak boleh lebih awal dari batas minimal yang diizinkan!', 'warning');
             return;
         }
 

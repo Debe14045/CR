@@ -166,23 +166,6 @@
                                     </div>
                                 </div>
                             </a>
-
-                            <a href="{{ route('pmh.change-requests', ['status' => 'analisa']) }}" class="text-decoration-none">
-                                <div class="p-3" style="background: #FEFCE8; border: 1px solid #FEF08A; border-radius: 14px; transition: transform 0.15s ease;"
-                                     onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
-                                    <div class="d-flex align-items-start gap-2">
-                                        <i class="bi bi-exclamation-triangle-fill mt-1" style="color: #D97706; font-size: 1.05rem; flex-shrink: 0;"></i>
-                                        <div style="line-height: 1.35;">
-                                            <div class="fw-bold" style="color: #854D0E; font-size: 0.82rem;">
-                                                {{ $notifPmhCount }} CR Baru Menunggu Verifikasi Kebutuhan
-                                            </div>
-                                            <div style="color: #B45309; font-size: 0.74rem; font-weight: 500; margin-top: 3px;">
-                                                Tahapan : 1. Analisis Kebutuhan
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </a>
                         @endif
 
                         @if ($notifGoliveCount > 0)

@@ -184,4 +184,26 @@ class User extends Authenticatable
     {
         return $this->role === 'pmh' && (bool) $this->can_act_as_pm;
     }
+
+    /**
+     * Periksa apakah user memiliki role tertentu (mendukung alias pm_head & switch-role PMH -> PM).
+     */
+    public function isRole(string $role): bool
+    {
+        $target = strtolower(trim($role));
+        if ($target === 'pm_head') {
+            $target = self::ROLE_PMH;
+        }
+
+        $userRole = strtolower((string) ($this->role ?? ''));
+        if ($target === $userRole) {
+            return true;
+        }
+
+        if ($target === self::ROLE_PM && $this->canSwitchToPm() && session('active_role') === 'pm') {
+            return true;
+        }
+
+        return false;
+    }
 }

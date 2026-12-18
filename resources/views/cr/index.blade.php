@@ -529,7 +529,7 @@
                 </div>
 
                 {{-- Action Buttons: Batal (outline pill) and Hapus (red pill #FA0404) --}}
-                <form id="deleteDraftForm" method="POST" action="" class="m-0">
+                <form id="deleteDraftForm" method="POST" action="" class="m-0" data-no-confirm="true">
                     @csrf
                     @method('DELETE')
                     <div class="d-flex justify-content-end align-items-center gap-2 mt-4 pt-1">
@@ -604,6 +604,7 @@
             $pageSubtitle = 'Pantau seluruh permintaan perubahan berstatus ' . $pageTitle;
         } else {
             $pageTitle = match($viewMode) {
+                'persetujuan' => 'Butuh Persetujuan',
                 'development' => 'DEVELOPMENT',
                 'uat'         => 'UAT',
                 'golive'      => 'GO LIVE',
@@ -613,6 +614,10 @@
             $pageSubtitle = 'Pantau seluruh permintaan perubahan Anda';
         }
         $currentStatusLabel = $statusTitleMap[$statusParam] ?? 'Semua Status';
+        $currentRouteName = (string) (request()->route()?->getName() ?? '');
+        $currentActiveRole = strtolower((string) (request('view_as') ?: request('role') ?: session('active_role', auth()->user()?->role ?? '')));
+        $isPresalesList = str_starts_with($currentRouteName, 'presales.') || $currentActiveRole === 'presales';
+        $isPmhList = !$isPresalesList && (str_starts_with($currentRouteName, 'pmh.') || in_array($currentActiveRole, ['pmh', 'pm_head'], true));
     @endphp
 
     {{-- Page Header matching Figma --}}
@@ -624,7 +629,7 @@
     {{-- Search and Status Filter Bar matching Figma (media_1791968487029.png) --}}
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mt-3 mb-3">
         {{-- Search input on left --}}
-        <form method="GET" action="{{ route('change-requests.index') }}" class="m-0" style="width: 380px; max-width: 100%;">
+        <form method="GET" action="{{ url()->current() }}" class="m-0" style="width: 380px; max-width: 100%;">
             <input type="hidden" name="view" value="{{ $viewMode }}">
             @if(request('status'))
                 <input type="hidden" name="status" value="{{ request('status') }}">
@@ -655,9 +660,16 @@
             </button>
             <ul class="dropdown-menu dropdown-menu-end shadow-sm border py-1" style="border-radius: 8px; font-size: 0.85rem; min-width: 150px;">
                 <li><a class="dropdown-item py-2 {{ empty($statusParam) ? 'active fw-bold' : '' }}" href="{{ request()->fullUrlWithQuery(['status' => null, 'page' => 1]) }}">Semua Status</a></li>
-                <li><a class="dropdown-item py-2 {{ $statusParam === 'diajukan' ? 'active fw-bold' : '' }}" href="{{ request()->fullUrlWithQuery(['status' => 'diajukan', 'page' => 1]) }}">Diajukan</a></li>
-                <li><a class="dropdown-item py-2 {{ in_array($statusParam, ['analisa', 'analysis', 'dianalisis', 'awaiting_pm']) ? 'active fw-bold' : '' }}" href="{{ request()->fullUrlWithQuery(['status' => 'analisa', 'page' => 1]) }}">Review PM</a></li>
-                <li><a class="dropdown-item py-2 {{ in_array($statusParam, ['awaiting_pmh']) ? 'active fw-bold' : '' }}" href="{{ request()->fullUrlWithQuery(['status' => 'awaiting_pmh', 'page' => 1]) }}">Approval PM Head</a></li>
+                @if(!$isPresalesList && !$isPmhList)
+                    <li><a class="dropdown-item py-2 {{ $statusParam === 'diajukan' ? 'active fw-bold' : '' }}" href="{{ request()->fullUrlWithQuery(['status' => 'diajukan', 'page' => 1]) }}">Diajukan</a></li>
+                    <li><a class="dropdown-item py-2 {{ in_array($statusParam, ['analisa', 'analysis', 'dianalisis', 'awaiting_pm']) ? 'active fw-bold' : '' }}" href="{{ request()->fullUrlWithQuery(['status' => 'analisa', 'page' => 1]) }}">Review PM</a></li>
+                @endif
+                @if(!$isPresalesList)
+                    <li><a class="dropdown-item py-2 {{ in_array($statusParam, ['awaiting_pmh']) ? 'active fw-bold' : '' }}" href="{{ request()->fullUrlWithQuery(['status' => 'awaiting_pmh', 'page' => 1]) }}">Approval PM Head</a></li>
+                @endif
+                @if($isPresalesList)
+                    <li><a class="dropdown-item py-2 {{ in_array($statusParam, ['validated', 'disetujui']) ? 'active fw-bold' : '' }}" href="{{ request()->fullUrlWithQuery(['status' => 'validated', 'page' => 1]) }}">Menunggu Quotation</a></li>
+                @endif
                 <li><a class="dropdown-item py-2 {{ in_array($statusParam, ['quotation']) ? 'active fw-bold' : '' }}" href="{{ request()->fullUrlWithQuery(['status' => 'quotation', 'page' => 1]) }}">Quotation</a></li>
                 <li><a class="dropdown-item py-2 {{ in_array($statusParam, ['development', 'develop', 'dikerjakan']) ? 'active fw-bold' : '' }}" href="{{ request()->fullUrlWithQuery(['status' => 'development', 'page' => 1]) }}">Develop</a></li>
                 <li><a class="dropdown-item py-2 {{ in_array($statusParam, ['uat', 'sit']) ? 'active fw-bold' : '' }}" href="{{ request()->fullUrlWithQuery(['status' => 'uat', 'page' => 1]) }}">UAT</a></li>

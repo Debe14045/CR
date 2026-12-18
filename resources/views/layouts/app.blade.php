@@ -1771,6 +1771,31 @@
 
         </nav>
 
+        {{-- ── Dekorasi Background Bawah Sidebar (Hanya Visual) ── --}}
+        <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 220px; pointer-events: none; z-index: 0; overflow: hidden;">
+            <svg viewBox="0 0 240 220" preserveAspectRatio="none" style="width: 100%; height: 100%; display: block;">
+                <defs>
+                    <radialGradient id="sbGlowLeft" cx="15%" cy="85%" r="65%">
+                        <stop offset="0%" stop-color="#0080FF" stop-opacity="0.34" />
+                        <stop offset="100%" stop-color="#02376A" stop-opacity="0" />
+                    </radialGradient>
+                    <linearGradient id="sbWaveBack" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#0063D7" stop-opacity="0.28" />
+                        <stop offset="100%" stop-color="#01244A" stop-opacity="0.55" />
+                    </linearGradient>
+                    <linearGradient id="sbWaveFront" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#0098EA" stop-opacity="0.22" />
+                        <stop offset="100%" stop-color="#0063D7" stop-opacity="0.08" />
+                    </linearGradient>
+                </defs>
+                <rect width="240" height="220" fill="url(#sbGlowLeft)" />
+                <path d="M0 115 C 55 82, 115 155, 175 112 C 205 90, 225 96, 240 108 L240 220 L0 220 Z" fill="url(#sbWaveBack)" />
+                <path d="M0 155 C 65 192, 130 120, 240 148 L240 220 L0 220 Z" fill="url(#sbWaveFront)" />
+                <path d="M0 128 C 68 96, 132 168, 240 122" fill="none" stroke="rgba(56, 189, 248, 0.22)" stroke-width="1.2" />
+                <path d="M0 168 C 72 198, 145 135, 240 165" fill="none" stroke="rgba(96, 165, 250, 0.16)" stroke-width="1" />
+            </svg>
+        </div>
+
     </aside>
 
     {{-- Sidebar overlay (mobile) --}}
@@ -2079,14 +2104,46 @@
 </div>{{-- /.app-shell --}}
 
 {{-- Global Toast --}}
-<div class="toast-container-fixed">
-    <div id="appToast" class="toast align-items-center text-bg-dark border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
+<div class="toast-container-fixed" style="z-index: 1095;">
+    <div id="appToast" class="toast align-items-center border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true"
+         style="background: #0F172A; color: #FFFFFF; border-radius: 12px; min-width: 280px;">
         <div class="d-flex">
-            <div class="toast-body d-flex align-items-center gap-2">
-                <i class="bi bi-check-circle-fill text-success" id="toastIcon"></i>
-                <span id="toastMessage">Tersalin ke clipboard!</span>
+            <div class="toast-body d-flex align-items-center gap-2 py-2.5 px-3">
+                <i class="bi bi-check-circle-fill text-success fs-5" id="toastIcon"></i>
+                <span id="toastMessage" style="font-size: 0.84rem; font-weight: 600;">Berhasil!</span>
             </div>
             <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+    </div>
+</div>
+
+{{-- Global Confirmation Modal untuk Semua Aksi Database --}}
+<div class="modal fade" id="appConfirmModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" style="z-index: 1085;">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 420px;">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 18px; overflow: hidden;">
+            <div class="modal-body p-4 text-center">
+                <div id="appConfirmIconWrap"
+                     class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+                     style="width: 60px; height: 60px; background: #EFF6FF; color: #0284C7;">
+                    <i id="appConfirmIcon" class="bi bi-question-circle-fill" style="font-size: 1.85rem;"></i>
+                </div>
+                <h5 id="appConfirmTitle" class="fw-bold mb-2" style="color: #0F172A; font-size: 1.08rem;">Konfirmasi Perubahan Data</h5>
+                <p id="appConfirmMessage" class="text-muted mb-4" style="font-size: 0.85rem; line-height: 1.55;">
+                    Apakah Anda yakin ingin melanjutkan aksi ini dan menyimpannya ke database?
+                </p>
+                <div class="d-flex justify-content-center gap-2">
+                    <button type="button" id="appConfirmCancelBtn"
+                            class="btn btn-light fw-bold px-4 py-2"
+                            style="border-radius: 10px; border: 1px solid #CBD5E1; color: #475569; font-size: 0.84rem;">
+                        Batal
+                    </button>
+                    <button type="button" id="appConfirmProceedBtn"
+                            class="btn text-white fw-bold px-4 py-2 shadow-sm"
+                            style="border-radius: 10px; background: #0284C7; border: none; font-size: 0.84rem;">
+                        Ya, Lanjutkan
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -2874,6 +2931,187 @@
     if (document.activeElement) {
         clearPlaceholderOnFocus(document.activeElement);
     }
+
+    // Global Toast Notification Helper
+    window.showAppToast = function (message, isSuccessOrType = true) {
+        const toastEl = document.getElementById('appToast');
+        const msgEl = document.getElementById('toastMessage');
+        const iconEl = document.getElementById('toastIcon');
+        if (!toastEl || !msgEl || !iconEl) return;
+
+        let type = isSuccessOrType;
+        if (typeof isSuccessOrType === 'boolean') {
+            type = isSuccessOrType ? 'success' : 'error';
+        }
+
+        msgEl.textContent = message || 'Notifikasi sistem';
+        iconEl.className = 'bi fs-5 ' + (
+            type === 'error' || type === 'danger'
+                ? 'bi-exclamation-triangle-fill text-danger'
+                : (type === 'warning' ? 'bi-exclamation-circle-fill text-warning' : 'bi-check-circle-fill text-success')
+        );
+
+        const toast = bootstrap.Toast.getOrCreateInstance(toastEl, { delay: 3800 });
+        toast.show();
+    };
+
+    // Global Confirmation Dialog untuk semua aksi yang berdampak ke database
+    window.showAppConfirm = function (options = {}) {
+        return new Promise((resolve) => {
+            const modalEl = document.getElementById('appConfirmModal');
+            if (!modalEl) {
+                resolve(true);
+                return;
+            }
+
+            const titleEl = document.getElementById('appConfirmTitle');
+            const msgEl = document.getElementById('appConfirmMessage');
+            const iconWrap = document.getElementById('appConfirmIconWrap');
+            const iconEl = document.getElementById('appConfirmIcon');
+            const cancelBtn = document.getElementById('appConfirmCancelBtn');
+            const proceedBtn = document.getElementById('appConfirmProceedBtn');
+
+            const variant = options.variant || 'primary';
+            const palettes = {
+                danger:  { bg: '#FEF2F2', color: '#DC2626', btnBg: '#DC2626', icon: 'bi-trash3-fill' },
+                warning: { bg: '#FFFBEB', color: '#D97706', btnBg: '#D97706', icon: 'bi-exclamation-triangle-fill' },
+                success: { bg: '#ECFDF5', color: '#059669', btnBg: '#10B981', icon: 'bi-check-circle-fill' },
+                primary: { bg: '#EFF6FF', color: '#0284C7', btnBg: '#0284C7', icon: 'bi-database-check' },
+            };
+            const pal = palettes[variant] || palettes.primary;
+
+            titleEl.textContent = options.title || 'Konfirmasi Simpan Data';
+            msgEl.textContent = options.message || 'Apakah Anda yakin ingin menyimpan perubahan ini ke database?';
+            cancelBtn.textContent = options.cancelText || 'Batal';
+            proceedBtn.textContent = options.confirmText || 'Ya, Lanjutkan';
+
+            iconWrap.style.background = pal.bg;
+            iconWrap.style.color = pal.color;
+            iconEl.className = 'bi ' + (options.icon || pal.icon);
+            proceedBtn.style.background = pal.btnBg;
+
+            const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            let settled = false;
+
+            const cleanup = (result) => {
+                if (settled) return;
+                settled = true;
+                proceedBtn.removeEventListener('click', onConfirm);
+                cancelBtn.removeEventListener('click', onCancel);
+                modalEl.removeEventListener('hidden.bs.modal', onHidden);
+                resolve(result);
+            };
+
+            const restoreParentModalScroll = () => {
+                setTimeout(() => {
+                    if (document.querySelector('.modal.show')) {
+                        document.body.classList.add('modal-open');
+                        document.body.style.overflow = 'hidden';
+                    }
+                }, 50);
+            };
+
+            const onConfirm = () => {
+                cleanup(true);
+                modal.hide();
+                restoreParentModalScroll();
+            };
+            const onCancel = () => {
+                cleanup(false);
+                modal.hide();
+                restoreParentModalScroll();
+            };
+            const onHidden = () => {
+                cleanup(false);
+                restoreParentModalScroll();
+            };
+
+            proceedBtn.addEventListener('click', onConfirm);
+            cancelBtn.addEventListener('click', onCancel);
+            modalEl.addEventListener('hidden.bs.modal', onHidden);
+
+            modal.show();
+            setTimeout(() => {
+                const backdrops = document.querySelectorAll('.modal-backdrop');
+                if (backdrops.length > 1) {
+                    backdrops[backdrops.length - 1].style.zIndex = '1080';
+                }
+                proceedBtn.focus();
+            }, 60);
+        });
+    };
+
+    window.confirmAndSubmitForm = async function (form, options = {}, submitter = null) {
+        if (!form) return;
+        const ok = await window.showAppConfirm(options);
+        if (!ok) return;
+
+        form.dataset.confirmed = '1';
+        if (submitter && typeof form.requestSubmit === 'function' && form.contains(submitter)) {
+            form.requestSubmit(submitter);
+        } else {
+            if (submitter && submitter.name) {
+                const hidden = document.createElement('input');
+                hidden.type = 'hidden';
+                hidden.name = submitter.name;
+                hidden.value = submitter.value || '';
+                form.appendChild(hidden);
+            }
+            HTMLFormElement.prototype.submit.call(form);
+        }
+    };
+
+    // Global Form Submit Interceptor untuk aksi database (POST/PUT/PATCH/DELETE)
+    document.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (!form || form.tagName !== 'FORM') return;
+        if (e.defaultPrevented) return;
+        if (form.dataset.confirmed === '1' || form.dataset.noConfirm === 'true') return;
+
+        const methodAttr = (form.getAttribute('method') || 'GET').toUpperCase();
+        const methodField = form.querySelector('input[name="_method"]');
+        const effectiveMethod = (methodField ? methodField.value : methodAttr).toUpperCase();
+        if (effectiveMethod === 'GET') return;
+
+        const actionUrl = (form.getAttribute('action') || '').toLowerCase();
+        const skipPaths = ['/login', '/logout', '/register', '/verify-otp', '/password', '/switch-role', '/read'];
+        if (skipPaths.some(p => actionUrl.includes(p))) return;
+
+        const submitter = e.submitter || null;
+        if (submitter && submitter.dataset && submitter.dataset.noConfirm === 'true') return;
+
+        e.preventDefault();
+
+        const isDelete = effectiveMethod === 'DELETE'
+            || (submitter && (submitter.dataset.confirmVariant === 'danger' || (submitter.value || '').toLowerCase() === 'reject'))
+            || form.dataset.confirmVariant === 'danger';
+
+        const customMsg = (submitter && submitter.dataset && submitter.dataset.confirm)
+            || form.dataset.confirm
+            || (isDelete
+                ? 'Data ini akan dihapus atau ditolak secara permanen di database. Lanjutkan?'
+                : 'Perubahan data akan disimpan ke database. Apakah Anda yakin ingin melanjutkan?');
+
+        const customTitle = (submitter && submitter.dataset && submitter.dataset.confirmTitle)
+            || form.dataset.confirmTitle
+            || (isDelete ? 'Konfirmasi Penghapusan / Penolakan' : 'Konfirmasi Simpan Data');
+
+        const customVariant = (submitter && submitter.dataset && submitter.dataset.confirmVariant)
+            || form.dataset.confirmVariant
+            || (isDelete ? 'danger' : 'primary');
+
+        const confirmText = (submitter && submitter.dataset && submitter.dataset.confirmBtn)
+            || form.dataset.confirmBtn
+            || (isDelete ? 'Ya, Lanjutkan' : 'Ya, Simpan');
+
+        window.confirmAndSubmitForm(form, {
+            title: customTitle,
+            message: customMsg,
+            variant: customVariant,
+            confirmText: confirmText,
+            cancelText: 'Batal'
+        }, submitter);
+    });
 </script>
 
 @stack('scripts')

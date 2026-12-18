@@ -32,7 +32,11 @@
 
         <div class="d-flex align-items-center gap-2">
             @if($unreadCount > 0)
-                <form action="{{ route('notifications.markAllRead') }}" method="POST" class="m-0">
+                <form action="{{ route('notifications.markAllRead') }}" method="POST" class="m-0"
+                      data-confirm-title="Konfirmasi Tandai Dibaca"
+                      data-confirm="Tandai seluruh notifikasi yang belum dibaca sebagai sudah dibaca?"
+                      data-confirm-variant="primary"
+                      data-confirm-btn="Ya, Tandai Dibaca">
                     @csrf
                     <button type="submit" class="btn btn-sm btn-outline-primary d-flex align-items-center gap-1.5 px-3 py-1.5"
                             style="border-radius: 8px; font-weight: 600; font-size: 0.8rem;">
@@ -43,7 +47,10 @@
             @endif
 
             <form action="{{ route('notifications.clearRead') }}" method="POST" class="m-0"
-                  onsubmit="return confirm('Bersihkan riwayat notifikasi yang telah dibaca?');">
+                  data-confirm-title="Bersihkan Notifikasi"
+                  data-confirm="Bersihkan seluruh riwayat notifikasi yang telah dibaca?"
+                  data-confirm-variant="danger"
+                  data-confirm-btn="Ya, Bersihkan">
                 @csrf
                 <button type="submit" class="btn btn-sm btn-light text-muted border d-flex align-items-center gap-1.5 px-2.5 py-1.5"
                         style="border-radius: 8px; font-size: 0.8rem; background: #FFFFFF;" title="Bersihkan riwayat notifikasi yang sudah dibaca">
@@ -219,7 +226,10 @@
 
                                     {{-- Delete Icon --}}
                                     <form action="{{ route('notifications.destroy', $notif->id) }}" method="POST" class="m-0"
-                                          onsubmit="return confirm('Hapus notifikasi ini?');">
+                                          data-confirm-title="Hapus Notifikasi"
+                                          data-confirm="Apakah Anda yakin ingin menghapus notifikasi ini?"
+                                          data-confirm-variant="danger"
+                                          data-confirm-btn="Ya, Hapus">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm p-0 text-muted border-0 bg-transparent opacity-50 hover-opacity-100"

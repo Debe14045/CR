@@ -187,7 +187,10 @@
                                         </button>
                                     @else
                                         <form action="{{ route('admin.projects.destroy', $project) }}" method="POST" class="m-0"
-                                              onsubmit="return confirm('Apakah Anda yakin ingin menghapus proyek {{ $project->nama_proyek }}?')">
+                                              data-confirm-title="Hapus Proyek"
+                                              data-confirm="Apakah Anda yakin ingin menghapus proyek {{ $project->nama_proyek }}?"
+                                              data-confirm-variant="danger"
+                                              data-confirm-btn="Ya, Hapus">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-sm btn-outline-danger p-0 d-inline-flex align-items-center justify-content-center"

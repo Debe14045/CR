@@ -10,7 +10,11 @@
             <i class="bi bi-person-slash me-1"></i>Tanpa Akun
         </span>
     @elseif($interactive)
-        <form action="{{ route('admin.pegawai.toggle-status', $pegawai) }}" method="POST" class="d-inline">
+        <form action="{{ route('admin.pegawai.toggle-status', $pegawai) }}" method="POST" class="d-inline"
+              data-confirm-title="Konfirmasi Ubah Status Pegawai"
+              data-confirm="Apakah Anda yakin ingin mengubah status aktif akun {{ $pegawai->nama_lengkap ?? $pegawai->nama }}?"
+              data-confirm-variant="warning"
+              data-confirm-btn="Ya, Ubah Status">
             @csrf
             <button type="submit" class="btn btn-sm border-0 p-0" title="Klik untuk ubah status">
                 @if($pegawai->is_active)

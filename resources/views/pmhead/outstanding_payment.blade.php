@@ -224,7 +224,8 @@
                         <th class="text-center" style="min-width: 130px;">TANGGAL GO-LIVE</th>
                         <th class="text-center" style="min-width: 130px;">TARGET INVOICE</th>
                         <th class="text-center" style="min-width: 130px;">TANGGAL INVOICE</th>
-                        <th class="text-center" style="min-width: 130px;">STATUS</th>
+                        <th class="text-center" style="min-width: 120px;">STATUS</th>
+                        <th class="text-center" style="min-width: 185px;">BANTUAN PENAGIHAN</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -284,10 +285,30 @@
                                     </span>
                                 @endif
                             </td>
+                            <td class="text-center">
+                                @if(!empty($p['assisted_by_name']))
+                                    <div class="small fw-semibold text-primary mb-1">
+                                        <i class="bi bi-person-check-fill me-1"></i>{{ $p['assisted_by_name'] }}
+                                    </div>
+                                    <div class="text-muted small text-truncate mx-auto" style="max-width: 170px; font-size: 0.72rem;" title="{{ $p['collection_notes'] }}">
+                                        {{ $p['collection_notes'] }}
+                                    </div>
+                                @endif
+                                @if(!empty($p['id']) && strtoupper($p['status']) === 'BELUM BAYAR')
+                                    <button type="button"
+                                            class="btn btn-sm fw-bold text-white mt-1"
+                                            style="background: #0284C7; border-radius: 6px; font-size: 0.72rem; padding: 0.3rem 0.65rem; border: none;"
+                                            onclick='openAssistModal(@json($p))'>
+                                        <i class="bi bi-headset me-1"></i>{{ !empty($p['assisted_by_name']) ? 'Perbarui' : 'Catat Bantuan' }}
+                                    </button>
+                                @elseif(empty($p['assisted_by_name']))
+                                    <span class="text-muted small">-</span>
+                                @endif
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="text-center py-5 text-muted">
+                            <td colspan="9" class="text-center py-5 text-muted">
                                 Tidak ada data tagihan ditemukan.
                             </td>
                         </tr>
@@ -338,4 +359,49 @@
     </div>
 
 </div>
+
+{{-- Modal Bantuan Penagihan PM Head --}}
+<div class="modal fade" id="assistPaymentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+            <form id="assistPaymentForm" method="POST" action=""
+                  data-confirm-title="Konfirmasi Bantuan Penagihan"
+                  data-confirm="Catatan tindak lanjut penagihan akan disimpan ke database dan diteruskan ke Presales. Lanjutkan?"
+                  data-confirm-variant="primary"
+                  data-confirm-btn="Ya, Simpan Catatan">
+                @csrf
+                <div class="modal-header border-0 pb-0 px-4 pt-4">
+                    <h5 class="modal-title fw-bold text-dark"><i class="bi bi-headset text-primary me-2"></i>Catat Bantuan Penagihan</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body px-4 py-3">
+                    <div class="p-3 mb-3" style="background: #F0F9FF; border: 1px solid #BAE6FD; border-radius: 10px;">
+                        <div class="fw-bold text-dark small" id="assistModalCrTitle">-</div>
+                        <div class="text-muted small" id="assistModalInvInfo">-</div>
+                    </div>
+                    <div>
+                        <label class="form-label small fw-bold text-dark mb-1">Catatan Follow-Up / Bantuan Penagihan <span class="text-danger">*</span></label>
+                        <textarea name="collection_notes" id="assistModalNotes" rows="4" class="form-control" required maxlength="1000"
+                                  placeholder="Contoh: Sudah menghubungi PIC keuangan PT terkait konfirmasi jadwal pelunasan..." style="border-radius: 8px; font-size: 0.84rem;"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4 pt-0">
+                    <button type="button" class="btn btn-outline-secondary btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-sm px-4 fw-bold text-white shadow-sm" style="background: #0284C7; border: none; border-radius: 8px;">Simpan Catatan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    function openAssistModal(row) {
+        const form = document.getElementById('assistPaymentForm');
+        form.action = '{{ url("/pmh/outstanding-payment") }}/' + row.id + '/assist';
+        document.getElementById('assistModalCrTitle').textContent = (row.pemohon || '') + ' — ' + (row.judul_cr || '');
+        document.getElementById('assistModalInvInfo').textContent = 'No. Invoice: ' + (row.invoice_number || '-') + ' • Jatuh Tempo: ' + (row.target_invoice || '-');
+        document.getElementById('assistModalNotes').value = row.collection_notes || '';
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('assistPaymentModal')).show();
+    }
+</script>
 @endsection

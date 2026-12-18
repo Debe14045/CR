@@ -92,6 +92,22 @@
 
                     @include('admin.projects._pm-fields', ['pm1Value' => $pm1Id ?? $project->pm_id, 'pm2Value' => $pm2Id ?? null])
 
+                    <div class="col-md-4 col-12">
+                        <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
+                            Status Proyek <span style="color: #EF4444;">*</span>
+                        </label>
+                        @php $projStatus = old('status', $project->status ?? 'active'); @endphp
+                        <select name="status" class="form-select @error('status') is-invalid @enderror"
+                                style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
+                            <option value="active" {{ $projStatus === 'active' ? 'selected' : '' }}>Aktif (Dapat Diajukan CR)</option>
+                            <option value="completed" {{ $projStatus === 'completed' ? 'selected' : '' }}>Selesai / Completed</option>
+                            <option value="inactive" {{ $projStatus === 'inactive' ? 'selected' : '' }}>Nonaktif</option>
+                        </select>
+                        @error('status')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
                     <div class="col-12">
                         <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
                             Deskripsi Lingkup Pekerjaan <span class="text-muted fw-normal small">(Opsional)</span>

@@ -5,12 +5,43 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class ChangeRequest extends Model
 {
     use HasFactory;
 
     public const RATE_PER_MINDESK = 1500000; // Standar IDR 1.500.000 per mandays
+
+    /** Status saat CR masih dalam tahap draft atau verifikasi PM (belum diteruskan ke PM Head). */
+    public const PM_VERIFICATION_STATUSES = [
+        'draft',
+        'diajukan',
+        'awaiting_pm',
+        'analisa',
+        'analysis',
+        'dianalisis',
+    ];
+
+    /** Status yang terlihat oleh Presales (hanya setelah disetujui PM Head: Quotation s/d Selesai). */
+    public const PRESALES_VISIBLE_STATUSES = [
+        'validated',
+        'disetujui',
+        'quotation',
+        'development',
+        'develop',
+        'dikerjakan',
+        'sit',
+        'uat',
+        'training',
+        'deploying',
+        'awaiting_golive_validation',
+        'golive',
+        'go-live',
+        'go_live',
+        'invoicing',
+        'selesai',
+    ];
 
     protected $table = 'change_requests';
 
@@ -35,9 +66,12 @@ class ChangeRequest extends Model
         'mindesk_development',
         'mindesk_testing',
         'catatan_analisis',
+        'verified_by',
+        'verified_at',
         'harga_penawaran',
         'biaya_pengerjaan',
         'quotation_file',
+        'terms_sent_at',
         'pmh_approved_at',
         'pmh_approved_by',
         'catatan_approval',
@@ -53,11 +87,15 @@ class ChangeRequest extends Model
         'tanggal_pengajuan' => 'date',
         'target_selesai' => 'date',
         'berita_acara_date' => 'date',
+        'verified_at' => 'datetime',
+        'terms_sent_at' => 'datetime',
         'pmh_approved_at' => 'datetime',
         'solution_paper_required' => 'boolean',
         'harga_penawaran' => 'decimal:2',
         'biaya_pengerjaan' => 'decimal:2',
     ];
+
+    public ?string $statusLogNotes = null;
 
     protected static function booted(): void
     {
@@ -72,6 +110,17 @@ class ChangeRequest extends Model
         static::saved(function (ChangeRequest $cr) {
             if ($cr->wasRecentlyCreated || $cr->wasChanged('project_id')) {
                 $cr->syncPmsFromProject();
+            }
+
+            if (\Illuminate\Support\Facades\Schema::hasTable('change_request_status_logs') && ($cr->wasRecentlyCreated || $cr->wasChanged('status'))) {
+                ChangeRequestStatusLog::create([
+                    'change_request_id' => $cr->id,
+                    'user_id' => auth()->id() ?? $cr->user_id,
+                    'from_status' => $cr->wasRecentlyCreated ? null : ($cr->getOriginal('status') ?: null),
+                    'to_status' => (string) ($cr->status ?? 'draft'),
+                    'notes' => $cr->statusLogNotes,
+                ]);
+                $cr->statusLogNotes = null;
             }
         });
     }
@@ -171,6 +220,11 @@ class ChangeRequest extends Model
         return $this->hasMany(Invoice::class, 'change_request_id');
     }
 
+    public function grs()
+    {
+        return $this->hasMany(ChangeRequestGr::class, 'change_request_id')->orderBy('id');
+    }
+
     public function notifications()
     {
         return $this->hasMany(Notification::class, 'change_request_id');
@@ -181,9 +235,27 @@ class ChangeRequest extends Model
         return $this->belongsTo(User::class, 'pmh_approved_by');
     }
 
+    public function verifier()
+    {
+        return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    public function statusLogs()
+    {
+        return $this->hasMany(ChangeRequestStatusLog::class, 'change_request_id')->orderBy('created_at')->orderBy('id');
+    }
+
     // ── HELPER METHODS ──
     public function statusBadgeConfig(): array
     {
+        if ($this->isFinished()) {
+            return [
+                'text' => 'Selesai',
+                'bg' => '#D1FAE5',
+                'color' => '#059669',
+            ];
+        }
+
         return match (strtolower($this->status ?? '')) {
             'draft' => [
                 'text' => 'Draft',
@@ -307,6 +379,43 @@ class ChangeRequest extends Model
     public function isReadyForInvoicing(): bool
     {
         return in_array(strtolower((string)$this->status), ['golive', 'go-live', 'go_live', 'selesai', 'invoicing']);
+    }
+
+    public function isQuotationLocked(): bool
+    {
+        $statusKey = strtolower((string) $this->status);
+        return in_array($statusKey, ['development', 'dikerjakan', 'develop', 'sit', 'uat', 'training', 'awaiting_golive_validation', 'golive', 'go-live', 'go_live', 'invoicing', 'selesai']);
+    }
+
+    public function isAllInvoicesPaid(): bool
+    {
+        $invoices = $this->relationLoaded('invoices') ? $this->invoices : $this->invoices()->get();
+        return $invoices->isNotEmpty() && $invoices->every(fn ($inv) => $inv->hasPaymentProof());
+    }
+
+    public function isFinished(): bool
+    {
+        $statusKey = strtolower((string) ($this->status ?? ''));
+        if (in_array($statusKey, ['draft', 'ditolak', 'dibatalkan', 'cancelled'], true)) {
+            return false;
+        }
+
+        return $statusKey === 'selesai' || $this->isAllInvoicesPaid();
+    }
+
+    public function scopeVisibleForRole($query, string $role)
+    {
+        $normalizedRole = strtolower(trim($role));
+
+        if (in_array($normalizedRole, ['pmh', 'pm_head'], true)) {
+            return $query->whereNotIn(DB::raw("LOWER(COALESCE(status, ''))"), self::PM_VERIFICATION_STATUSES);
+        }
+
+        if ($normalizedRole === 'presales') {
+            return $query->whereIn(DB::raw("LOWER(COALESCE(status, ''))"), self::PRESALES_VISIBLE_STATUSES);
+        }
+
+        return $query;
     }
 
     public function saranHargaPenawaran(): float

@@ -177,7 +177,10 @@
                                         <span>Edit</span>
                                     </a>
                                     <form action="{{ route('admin.pegawai.destroy', $pegawai) }}" method="POST" class="m-0"
-                                          onsubmit="return confirm('Apakah Anda yakin ingin menghapus data pegawai {{ $pegawai->name }}?')">
+                                          data-confirm-title="Hapus Data Pegawai"
+                                          data-confirm="Apakah Anda yakin ingin menghapus data pegawai {{ $pegawai->name }}?"
+                                          data-confirm-variant="danger"
+                                          data-confirm-btn="Ya, Hapus">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-outline-danger p-0 d-inline-flex align-items-center justify-content-center"
