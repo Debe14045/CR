@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -11,7 +12,12 @@ class Project extends Model
 {
     use HasFactory;
 
+    public const STATUS_ACTIVE = 'aktif';
+    public const STATUS_DONE = 'selesai';
+
     protected $table = 'projects';
+
+    protected $attributes = ['status' => self::STATUS_ACTIVE];
 
     protected $fillable = [
         'client_id',
@@ -19,6 +25,7 @@ class Project extends Model
         'kode_proyek',
         'nama_proyek',
         'deskripsi',
+        'status',
     ];
 
     public bool $skipPmAutoSync = false;
@@ -47,6 +54,27 @@ class Project extends Model
                 $project->syncChangeRequestsPms($currentIds, $project->pm_id ? (int) $project->pm_id : ($currentIds[0] ?? null));
             }
         });
+    }
+
+    /** Kode proyek acak berawalan $prefix yang belum dipakai. */
+    public static function uniqueKode(string $prefix): string
+    {
+        do {
+            $kode = $prefix . rand(100, 999);
+        } while (static::where('kode_proyek', $kode)->exists());
+
+        return $kode;
+    }
+
+    /** Hanya proyek aktif yang menerima CR baru. */
+    public function isActive(): bool
+    {
+        return $this->status === self::STATUS_ACTIVE;
+    }
+
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_ACTIVE);
     }
 
     // ── RELASI ──

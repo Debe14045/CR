@@ -10,6 +10,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Inter', sans-serif; }
+        input::-ms-reveal,
+        input::-ms-clear { display: none; }
     </style>
 </head>
 <body class="relative min-h-screen flex items-center justify-center overflow-hidden bg-slate-950">
@@ -44,6 +46,12 @@
             </div>
         @endif
 
+        @if (session('status'))
+            <div class="mb-4 p-3 bg-emerald-600/80 backdrop-blur-md text-white text-xs rounded-xl shadow-lg">
+                {{ session('status') }}
+            </div>
+        @endif
+
         <!-- Form Login -->
         <form method="POST" action="{{ route('login') }}" class="space-y-4">
             @csrf
@@ -62,8 +70,12 @@
                 <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">
                     <i class="fa-solid fa-lock text-sm"></i>
                 </span>
-                <input type="password" name="password" required placeholder="Password" 
-                    class="w-full pl-11 pr-4 py-3.5 bg-white text-slate-800 placeholder-slate-400 text-sm font-medium rounded-full shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-400 transition">
+                <input type="password" id="passwordInput" name="password" required placeholder="Password" 
+                    class="w-full pl-11 pr-12 py-3.5 bg-white text-slate-800 placeholder-slate-400 text-sm font-medium rounded-full shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-400 transition">
+                <button type="button" id="togglePasswordBtn" aria-label="Tampilkan atau sembunyikan password"
+                    class="absolute inset-y-0 right-0 flex items-center pr-4 text-slate-400 hover:text-slate-600 focus:outline-none transition">
+                    <i id="togglePasswordIcon" class="fa-solid fa-eye text-sm"></i>
+                </button>
             </div>
 
             <!-- Tombol Login -->
@@ -84,6 +96,23 @@
         </div>
 
     </div>
+
+    <script>
+        (function () {
+            const passwordInput = document.getElementById('passwordInput');
+            const toggleBtn = document.getElementById('togglePasswordBtn');
+            const toggleIcon = document.getElementById('togglePasswordIcon');
+
+            if (passwordInput && toggleBtn && toggleIcon) {
+                toggleBtn.addEventListener('click', function () {
+                    const isHidden = passwordInput.getAttribute('type') === 'password';
+                    passwordInput.setAttribute('type', isHidden ? 'text' : 'password');
+                    toggleIcon.classList.toggle('fa-eye', !isHidden);
+                    toggleIcon.classList.toggle('fa-eye-slash', isHidden);
+                });
+            }
+        })();
+    </script>
 
 </body>
 </html>

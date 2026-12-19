@@ -33,7 +33,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Tanpa route bawaan /storage/{path}; berkas hanya disajikan lewat route yang memeriksa policy.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

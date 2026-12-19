@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Client;
 use App\Models\ClientPic;
+use App\Models\Invoice;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -16,21 +17,19 @@ class ClientController extends Controller
     {
         $query = Client::with(['pics.user', 'projects'])->withCount('changeRequests');
 
-        if ($request->filled('search')) {
-            $search = $request->search;
+        if ($search = $this->searchTerm($request)) {
             $query->where(function ($q) use ($search) {
-                $q->where('company', 'like', "%{$search}%")
-                  ->orWhere('nickname', 'like', "%{$search}%")
-                  ->orWhere('address', 'like', "%{$search}%")
+                $q->whereLike('company', "%{$search}%")
+                  ->orWhereLike('nickname', "%{$search}%")
+                  ->orWhereLike('address', "%{$search}%")
                   ->orWhereHas('pics', function ($picQuery) use ($search) {
-                      $picQuery->where('name', 'like', "%{$search}%")
-                               ->orWhere('email', 'like', "%{$search}%");
+                      $picQuery->whereLike('name', "%{$search}%")
+                               ->orWhereLike('email', "%{$search}%");
                   });
             });
         }
 
-        $perPage = (int) $request->input('per_page', 10);
-        $clients = $query->latest()->paginate($perPage)->withQueryString();
+        $clients = $query->latest()->latest('id')->paginate($this->perPage($request))->withQueryString();
 
         return view('admin.clients.index', compact('clients'));
     }
@@ -42,6 +41,20 @@ class ClientController extends Controller
 
     public function store(Request $request)
     {
+        // Normalisasi email PIC (huruf kecil, tanpa spasi) agar langsung bisa dipakai login.
+        if (is_array($request->input('pics'))) {
+            $request->merge(['pics' => collect($request->input('pics'))->map(function ($pic) {
+                if (is_array($pic) && isset($pic['email']) && is_string($pic['email'])) {
+                    $pic['email'] = User::normalizeEmail($pic['email']);
+                }
+                return $pic;
+            })->all()]);
+        }
+
+        if (is_string($request->input('kode_proyek'))) {
+            $request->merge(['kode_proyek' => strtoupper(trim($request->input('kode_proyek')))]);
+        }
+
         $request->validate([
             'company' => 'required|string|max:50',
             'nickname' => 'nullable|string|max:10',
@@ -50,10 +63,14 @@ class ClientController extends Controller
             // Validasi data PIC (Minimal 1 PIC, bisa sampai 3 PIC)
             'pics' => 'required|array|min:1',
             'pics.*.name' => 'required|string|max:50',
-            'pics.*.email' => 'required|email:filter|unique:users,email',
+            'pics.*.email' => ['bail', 'required', 'string', 'email:filter', 'distinct', function (string $attribute, mixed $value, \Closure $fail) {
+                if (User::emailTaken($value)) {
+                    $fail('Email ini sudah terdaftar di sistem. Gunakan email lain.');
+                }
+            }],
             'pics.*.role_type' => 'required|in:marketing,procurement,it',
             'pics.*.phone' => 'required|string|max:25',
-            'pics.*.password' => 'nullable|string|min:6',
+            'pics.*.password' => 'nullable|string|min:8|max:255',
 
             // Data Proyek Awal (Opsional)
             'kode_proyek' => 'nullable|string|max:50|unique:projects,kode_proyek',
@@ -69,12 +86,15 @@ class ClientController extends Controller
             'pics.*.email.required' => 'Email PIC wajib diisi.',
             'pics.*.email.email' => 'Format email PIC tidak valid (wajib menyertakan @ dan domain resmi, contoh: pic@perusahaan.com).',
             'pics.*.email.unique' => 'Email ini sudah terdaftar di sistem. Gunakan email lain.',
+            'pics.*.email.distinct' => 'Email PIC tidak boleh sama dengan PIC lain.',
             'pics.*.phone.required' => 'Nomor WhatsApp / HP wajib diisi.',
+            'pics.*.password.min' => 'Password PIC minimal 8 karakter.',
             'pics.*.phone.max' => 'Nomor WhatsApp / HP maksimal 25 karakter.',
             'nama_proyek.max' => 'Nama proyek maksimal 150 karakter.',
             'deskripsi_proyek.max' => 'Deskripsi lingkup proyek maksimal 250 karakter.',
         ]);
 
+        $generatedPasswords = [];
         DB::beginTransaction();
         try {
             // 1. Buat data perusahaan klien
@@ -90,7 +110,11 @@ class ClientController extends Controller
                     continue;
                 }
 
-                $rawPassword = !empty($picData['password']) ? $picData['password'] : User::DEFAULT_PASSWORD;
+                $rawPassword = $picData['password'] ?? null;
+                if (empty($rawPassword)) {
+                    $rawPassword = User::DEFAULT_PIC_PASSWORD;
+                    $generatedPasswords[] = $picData['email'] . ': ' . $rawPassword;
+                }
 
                 $user = User::create([
                     'name' => $picData['name'],
@@ -136,10 +160,14 @@ class ClientController extends Controller
             DB::commit();
 
             return redirect()->route('admin.clients.index')
-                             ->with('success', 'Klien ' . $client->company . ' berhasil didaftarkan beserta akun PIC dan proyek awal.');
+                             ->with('success', 'Klien ' . $client->company . ' berhasil didaftarkan beserta akun PIC dan proyek awal.'
+                                 . ($generatedPasswords
+                                     ? ' Password awal PIC (default, sebaiknya segera diganti): ' . implode('; ', $generatedPasswords)
+                                     : ''));
         } catch (\Throwable $e) {
             DB::rollBack();
-            return back()->withInput()->with('error', 'Gagal mendaftarkan klien: ' . $e->getMessage());
+            report($e);
+            return back()->withInput()->with('error', 'Gagal mendaftarkan klien. Silakan coba lagi atau hubungi pengelola sistem.');
         }
     }
 
@@ -147,7 +175,7 @@ class ClientController extends Controller
     {
         $client->load([
             'pics.user',
-            'projects.changeRequests',
+            'projects' => fn ($q) => $q->withCount('changeRequests'),
             'changeRequests' => fn ($q) => $q->with('project')->latest(),
         ]);
 
@@ -170,7 +198,7 @@ class ClientController extends Controller
             'pics.*.id' => 'nullable|integer',
             'pics.*.name' => 'required|string|max:50',
             'pics.*.phone' => 'required|string|max:25',
-            'pics.*.password' => 'nullable|string|min:6',
+            'pics.*.password' => 'nullable|string|min:8|max:255',
         ], [
             'company.required' => 'Nama perusahaan wajib diisi.',
             'company.max' => 'Nama perusahaan maksimal 50 karakter.',
@@ -179,6 +207,7 @@ class ClientController extends Controller
             'pics.*.name.required' => 'Nama PIC wajib diisi.',
             'pics.*.name.max' => 'Nama PIC maksimal 50 karakter.',
             'pics.*.phone.required' => 'Nomor WhatsApp / HP wajib diisi.',
+            'pics.*.password.min' => 'Password PIC minimal 8 karakter.',
             'pics.*.phone.max' => 'Nomor WhatsApp / HP maksimal 25 karakter.',
         ]);
 
@@ -218,12 +247,22 @@ class ClientController extends Controller
                              ->with('success', 'Data klien dan akun PIC berhasil diperbarui.');
         } catch (\Throwable $e) {
             DB::rollBack();
-            return back()->withInput()->with('error', 'Gagal memperbarui klien: ' . $e->getMessage());
+            report($e);
+            return back()->withInput()->with('error', 'Gagal memperbarui klien. Silakan coba lagi atau hubungi pengelola sistem.');
         }
     }
 
     public function destroy(Client $client)
     {
+        // Termasuk CR yang dibuat akun PIC, karena akun itu ikut dihapus.
+        $hasInvoices = Invoice::whereHas('changeRequest', fn ($q) => $q
+            ->where('client_id', $client->id)
+            ->orWhereIn('user_id', $client->pics()->whereNotNull('user_id')->select('user_id')))->exists();
+
+        if ($hasInvoices) {
+            return back()->with('error', 'Klien ' . $client->company . ' tidak dapat dihapus karena Change Request-nya sudah memiliki invoice.');
+        }
+
         DB::beginTransaction();
         try {
             // Hapus user PIC terkait
@@ -239,7 +278,8 @@ class ClientController extends Controller
                              ->with('success', 'Data klien beserta akun dan proyek berhasil dihapus.');
         } catch (\Throwable $e) {
             DB::rollBack();
-            return back()->with('error', 'Gagal menghapus klien: ' . $e->getMessage());
+            report($e);
+            return back()->with('error', 'Gagal menghapus klien. Silakan coba lagi atau hubungi pengelola sistem.');
         }
     }
 }

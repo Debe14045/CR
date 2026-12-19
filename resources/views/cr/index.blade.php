@@ -34,8 +34,8 @@
          FIGMA DASHBOARD: ROLE-AWARE (PM & CLIENT MOCKUPS)
     ══════════════════════════════════════════════════════════ --}}
     @php
-        $userRole = $dashboardRole ?? session('active_role', auth()->user()?->role ?? 'client');
-        $isPmDashboard = in_array($userRole, ['pm', 'pmh', 'admin']) || request('role') === 'pm' || request('view_as') === 'pm';
+        $userRole = $dashboardRole ?? (auth()->user()?->activeRole() ?? 'client');
+        $isPmDashboard = in_array($userRole, ['pm', 'pmh', 'admin']);
     @endphp
 
     {{-- Header: DASHBOARD --}}
@@ -46,7 +46,7 @@
         </div>
         <div>
             <a href="{{ route('change-requests.create') }}" class="btn text-white fw-bold d-inline-flex align-items-center gap-2"
-               style="background: #50CD89; border-radius: 9999px; padding: 0.62rem 1.6rem; font-size: 0.88rem; border: none; box-shadow: 0 4px 14px rgba(80,205,137,0.35); transition: transform 0.15s ease;"
+               style="background: #047857; border-radius: 9999px; padding: 0.62rem 1.6rem; font-size: 0.88rem; border: none; box-shadow: 0 4px 14px rgba(80,205,137,0.35); transition: transform 0.15s ease;"
                onmouseover="this.style.transform='translateY(-1px)';" onmouseout="this.style.transform='translateY(0)';">
                 <i class="bi bi-plus-lg" style="font-size: 0.95rem;"></i>
                 <span data-i18n="btn_new_cr">Ajukan CR Baru</span>
@@ -55,7 +55,7 @@
     </div>
 
     @php
-        $isPmh = (auth()->check() && auth()->user()->isPmh()) || $userRole === 'pmh' || request('role') === 'pmh';
+        $isPmh = (auth()->check() && auth()->user()->isPmh()) || $userRole === 'pmh';
         $linkCard1 = $isPmh ? route('pmh.change-requests') : route('change-requests.index', ['view' => 'total']);
         $linkCard2 = $isPmh ? route('pmh.change-requests', ['status' => 'diajukan']) : route('change-requests.index', ['view' => 'total', 'status' => 'awaiting_pm']);
         $linkCard3 = $isPmh ? route('pmh.change-requests', ['status' => 'development']) : route('change-requests.index', ['view' => 'development']);
@@ -80,7 +80,7 @@
                     <div class="fw-bold mb-3" style="font-size: 3.5rem; line-height: 1; letter-spacing: -0.02em;">
                         {{ $figmaTotalCr }}
                     </div>
-                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.76rem; font-weight: 500;">
+                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.8rem; font-weight: 500;">
                         <i class="bi bi-bar-chart-line-fill" style="font-size: 0.85rem;"></i>
                         <span data-i18n="card_active_month">Aktif Bulan Ini</span>
                     </div>
@@ -105,7 +105,7 @@
                         <div class="fw-bold mb-3" style="font-size: 3.5rem; line-height: 1; letter-spacing: -0.02em;">
                             {{ $figmaNeedApprovalCr ?? 0 }}
                         </div>
-                        <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.76rem; font-weight: 500;">
+                        <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.8rem; font-weight: 500;">
                             <i class="bi bi-bar-chart-line-fill" style="font-size: 0.85rem;"></i>
                             <span data-i18n="card_active_month">Aktif Bulan Ini</span>
                         </div>
@@ -129,7 +129,7 @@
                         <div class="fw-bold mb-3" style="font-size: 3.5rem; line-height: 1; letter-spacing: -0.02em;">
                             {{ $figmaDevCr }}
                         </div>
-                        <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.76rem; font-weight: 500;">
+                        <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.8rem; font-weight: 500;">
                             <i class="bi bi-bar-chart-line-fill" style="font-size: 0.85rem;"></i>
                             <span data-i18n="card_active_month">Aktif Bulan Ini</span>
                         </div>
@@ -153,7 +153,7 @@
                         <div class="fw-bold mb-3" style="font-size: 3.5rem; line-height: 1; letter-spacing: -0.02em;">
                             {{ $figmaDevCr }}
                         </div>
-                        <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.76rem; font-weight: 500;">
+                        <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.8rem; font-weight: 500;">
                             <i class="bi bi-bar-chart-line-fill" style="font-size: 0.85rem;"></i>
                             <span data-i18n="card_active_month">Aktif Bulan Ini</span>
                         </div>
@@ -177,7 +177,7 @@
                         <div class="fw-bold mb-3" style="font-size: 3.5rem; line-height: 1; letter-spacing: -0.02em;">
                             {{ $figmaUatCr }}
                         </div>
-                        <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.76rem; font-weight: 500;">
+                        <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.8rem; font-weight: 500;">
                             <i class="bi bi-bar-chart-line-fill" style="font-size: 0.85rem;"></i>
                             <span data-i18n="card_active_month">Aktif Bulan Ini</span>
                         </div>
@@ -202,7 +202,7 @@
                     <div class="fw-bold mb-3" style="font-size: 3.5rem; line-height: 1; letter-spacing: -0.02em;">
                         {{ $figmaGoLiveCr }}
                     </div>
-                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.76rem; font-weight: 500;">
+                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.8rem; font-weight: 500;">
                         <i class="bi bi-bar-chart-line-fill" style="font-size: 0.85rem;"></i>
                         <span data-i18n="card_active_month">Aktif Bulan Ini</span>
                     </div>
@@ -234,7 +234,7 @@
                     </div>
                     <a href="{{ route('notifications.index') }}" class="text-decoration-none fw-semibold" style="color: #0284C7; font-size: 0.82rem;">Lihat Semua</a>
                 </div>
-                <p class="text-muted small mb-0" style="font-size: 0.74rem; line-height: 1.45; color: #64748B;">
+                <p class="text-muted small mb-0" style="font-size: 0.8rem; line-height: 1.45; color: #64748B;">
                     Pemberitahuan persetujuan penting, batas waktu tinjauan dokumen, dan tindak lanjut status tahapan proyek.
                 </p>
                 <div style="height: 1px; background: #E2E8F0; margin: 0.85rem 0 1.25rem;"></div>
@@ -256,7 +256,7 @@
                                             <div class="fw-bold" style="color: #9F1239; font-size: 0.82rem;">
                                                 {{ $notifPendingCount }} Perubahan Ruang Lingkup CR menunggu persetujuan
                                             </div>
-                                            <div style="color: #E11D48; font-size: 0.74rem; font-weight: 500; margin-top: 3px;">
+                                            <div style="color: #E11D48; font-size: 0.8rem; font-weight: 500; margin-top: 3px;">
                                                 Status : Menunggu Persetujuan PM{{ $isPmh ? ' Head' : '' }}
                                             </div>
                                         </div>
@@ -276,7 +276,7 @@
                                             <div class="fw-bold" style="color: #854D0E; font-size: 0.82rem;">
                                                 {{ $notifNeedVerifCount }} CR Baru Menunggu Verifikasi Kebutuhan
                                             </div>
-                                            <div style="color: #B45309; font-size: 0.74rem; font-weight: 500; margin-top: 3px;">
+                                            <div style="color: #B45309; font-size: 0.8rem; font-weight: 500; margin-top: 3px;">
                                                 Tahapan : 1. Analisis Kebutuhan
                                             </div>
                                         </div>
@@ -296,7 +296,7 @@
                                             <div class="fw-bold" style="color: #1E40AF; font-size: 0.82rem;">
                                                 {{ $notifDevCount }} CR sedang dalam tahap Development &amp; Pengujian
                                             </div>
-                                            <div style="color: #2563EB; font-size: 0.74rem; font-weight: 500; margin-top: 3px;">
+                                            <div style="color: #2563EB; font-size: 0.8rem; font-weight: 500; margin-top: 3px;">
                                                 Tahapan : 2. Development &amp; UAT
                                             </div>
                                         </div>
@@ -308,7 +308,7 @@
                         <div class="text-center py-4 text-muted">
                             <i class="bi bi-bell-slash fs-3 d-block mb-2 text-secondary opacity-50"></i>
                             <div class="fw-bold text-dark" style="font-size: 0.88rem;">Tidak ada notifikasi saat ini</div>
-                            <div class="small text-muted mt-1" style="font-size: 0.76rem;">Semua pengajuan Change Request telah diproses dan terupdate.</div>
+                            <div class="small text-muted mt-1" style="font-size: 0.8rem;">Semua pengajuan Change Request telah diproses dan terupdate.</div>
                         </div>
                     @endif
                 </div>
@@ -346,11 +346,11 @@
             <table class="table mb-0 align-middle" style="border-collapse: separate; border-spacing: 0;">
                 <thead style="background-color: #ECF1F9 !important; --bs-table-bg: #ECF1F9 !important; --bs-table-accent-bg: transparent !important; border-bottom: 1px solid #E2E8F0;">
                     <tr style="background-color: #ECF1F9 !important;">
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 60px; border-bottom: 1px solid #E2E8F0; border-top-left-radius: 14px;">NO</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 180px; border-bottom: 1px solid #E2E8F0;">TERAKHIR DISIMPAN</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 220px; border-bottom: 1px solid #E2E8F0;">PEMOHON</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; border-bottom: 1px solid #E2E8F0;">JUDUL CR</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 260px; border-bottom: 1px solid #E2E8F0; border-top-right-radius: 14px;">AKSI</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 60px; border-bottom: 1px solid #E2E8F0; border-top-left-radius: 14px;">NO</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 180px; border-bottom: 1px solid #E2E8F0;">TERAKHIR DISIMPAN</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 220px; border-bottom: 1px solid #E2E8F0;">PEMOHON</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; border-bottom: 1px solid #E2E8F0;">JUDUL CR</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 260px; border-bottom: 1px solid #E2E8F0; border-top-right-radius: 14px;">AKSI</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -361,9 +361,9 @@
                     @forelse ($changeRequests as $index => $cr)
                         @php
                             $avColor = $avatarPalette[$index % count($avatarPalette)];
-                            $pemohonName = $cr->owner_cr ?: ($cr->user?->name ?: '-');
+                            $pemohonName = $cr->user?->name ?: '-';
                             $pemohonInitials = strtoupper(substr($pemohonName, 0, 1));
-                            $projectName = $cr->project?->name ?: ($cr->proyek_terkait ?: ($cr->category ?: '-'));
+                            $projectName = $cr->project?->nama_proyek ?: '-';
                             $savedDate = $cr->updated_at ? $cr->updated_at->format('d M Y') : ($cr->tanggal_pengajuan ? \Carbon\Carbon::parse($cr->tanggal_pengajuan)->format('d M Y') : ($cr->created_at ? $cr->created_at->format('d M Y') : '-'));
                             $rowNumber = ($changeRequests->currentPage() - 1) * $changeRequests->perPage() + ($index + 1);
                         @endphp
@@ -382,7 +382,7 @@
                             <td class="py-3 px-4">
                                 <div class="d-flex align-items-center gap-2">
                                     <div class="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold flex-shrink-0"
-                                         style="width: 26px; height: 26px; background: {{ $avColor }}; font-size: 0.72rem; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
+                                         style="width: 26px; height: 26px; background: {{ $avColor }}; font-size: 0.8rem; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
                                         {{ $pemohonInitials }}
                                     </div>
                                     <span style="font-size: 0.84rem; font-weight: 600; color: #0F172A;">{{ $pemohonName }}</span>
@@ -395,7 +395,7 @@
                                     <div style="font-size: 0.84rem; font-weight: 600; color: #0F172A; line-height: 1.3;">
                                         {{ $cr->nama_cr ?: $cr->judul }}
                                     </div>
-                                    <div style="font-size: 0.72rem; color: #94A3B8; font-weight: 400; margin-top: 2px;">
+                                    <div style="font-size: 0.8rem; color: #64748B; font-weight: 400; margin-top: 2px;">
                                         {{ $projectName }}
                                     </div>
                                 </div>
@@ -410,28 +410,28 @@
                                             data-action="{{ route('change-requests.destroy', $cr) }}"
                                             data-title="{{ $cr->judul ?: ($cr->title ?: 'Fitur SSO Login Karyawan') }}"
                                             onclick="openDeleteDraftModal('{{ route('change-requests.destroy', $cr) }}', '{{ addslashes($cr->judul ?: ($cr->title ?: 'Fitur SSO Login Karyawan')) }}')"
-                                            style="background: #DC2626; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.65rem; border: none; box-shadow: 0 1px 2px rgba(220,38,38,0.25); transition: opacity 0.15s ease;"
+                                            style="background: #DC2626; border-radius: 6px; font-size: 0.8rem; padding: 0.35rem 0.65rem; border: none; box-shadow: 0 1px 2px rgba(220,38,38,0.25); transition: opacity 0.15s ease;"
                                             onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
-                                        <i class="bi bi-trash" style="font-size: 0.78rem;"></i>
+                                        <i class="bi bi-trash" style="font-size: 0.8rem;"></i>
                                         <span>Hapus</span>
                                     </button>
 
                                     {{-- Edit --}}
                                     <a href="{{ route('change-requests.edit', $cr) }}"
-                                       class="btn btn-sm text-white fw-semibold d-inline-flex align-items-center gap-1"
-                                       style="background: #FFC107; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.65rem; border: none; box-shadow: 0 1px 2px rgba(255,193,7,0.25); text-decoration: none; transition: opacity 0.15s ease;"
+                                       class="btn btn-sm  fw-semibold d-inline-flex align-items-center gap-1"
+                                       style="background: #FFC107; color: #1E293B; border-radius: 6px; font-size: 0.8rem; padding: 0.35rem 0.65rem; border: none; box-shadow: 0 1px 2px rgba(255,193,7,0.25); text-decoration: none; transition: opacity 0.15s ease;"
                                        onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
-                                        <i class="bi bi-pencil-square" style="font-size: 0.78rem;"></i>
+                                        <i class="bi bi-pencil-square" style="font-size: 0.8rem;"></i>
                                         <span>Edit</span>
                                     </a>
 
                                     {{-- Review > --}}
                                     <a href="{{ route('change-requests.show', $cr) }}"
                                        class="btn btn-sm text-white fw-semibold d-inline-flex align-items-center gap-1"
-                                       style="background: #155DFC; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.85rem; border: none; box-shadow: 0 1px 2px rgba(21,93,252,0.25); text-decoration: none; transition: opacity 0.15s ease;"
+                                       style="background: #155DFC; border-radius: 6px; font-size: 0.8rem; padding: 0.35rem 0.85rem; border: none; box-shadow: 0 1px 2px rgba(21,93,252,0.25); text-decoration: none; transition: opacity 0.15s ease;"
                                        onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
                                         <span>{{ in_array(strtolower($cr->status ?? ''), ['diajukan', 'awaiting_pm', 'analisa', 'dianalisis']) ? 'Review' : 'Detail' }}</span>
-                                        <i class="bi bi-chevron-right" style="font-size: 0.65rem; font-weight: 700;"></i>
+                                        <i class="bi bi-chevron-right" style="font-size: 0.8rem; font-weight: 700;"></i>
                                     </a>
                                 </div>
                             </td>
@@ -451,55 +451,8 @@
     </div>
 
     {{-- Bottom Pagination matching Figma --}}
-    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mt-3 px-1 mb-4">
-        <div class="fw-bold text-uppercase" style="font-size: 0.72rem; color: #0F172A; letter-spacing: 0.05em;">
-            TOTAL DATA: {{ $changeRequests->total() }}
-        </div>
-        <div class="d-flex align-items-center gap-3">
-            <div class="d-flex align-items-center gap-2">
-                <span class="fw-bold text-uppercase" style="font-size: 0.70rem; color: #0F172A; letter-spacing: 0.04em;">ROWS PER PAGE</span>
-                <div class="dropdown d-inline-block">
-                    <button type="button" class="btn btn-sm bg-white border d-flex align-items-center gap-2 px-2 py-1"
-                            data-bs-toggle="dropdown" aria-expanded="false"
-                            style="border-color: #CBD5E1 !important; border-radius: 4px; font-size: 0.74rem; font-weight: 600; color: #0F172A;">
-                        <span>{{ $changeRequests->perPage() }}</span>
-                        <i class="bi bi-chevron-down" style="font-size: 0.65rem;"></i>
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border py-1" style="font-size: 0.76rem; min-width: 65px; border-radius: 6px;">
-                        <li><a class="dropdown-item px-2 py-1 text-center" href="{{ request()->fullUrlWithQuery(['per_page' => 5, 'page' => 1]) }}">5</a></li>
-                        <li><a class="dropdown-item px-2 py-1 text-center" href="{{ request()->fullUrlWithQuery(['per_page' => 10, 'page' => 1]) }}">10</a></li>
-                        <li><a class="dropdown-item px-2 py-1 text-center" href="{{ request()->fullUrlWithQuery(['per_page' => 20, 'page' => 1]) }}">20</a></li>
-                        <li><a class="dropdown-item px-2 py-1 text-center" href="{{ request()->fullUrlWithQuery(['per_page' => 50, 'page' => 1]) }}">50</a></li>
-                    </ul>
-                </div>
-            </div>
-            <div class="fw-bold text-uppercase" style="font-size: 0.70rem; color: #0F172A; letter-spacing: 0.04em;">
-                PAGE {{ $changeRequests->currentPage() }} OF {{ max(1, $changeRequests->lastPage()) }}
-            </div>
-            <div class="d-flex align-items-center gap-1">
-                {{-- First Page << --}}
-                <a href="{{ $changeRequests->url(1) }}" class="btn btn-sm p-0 d-flex align-items-center justify-content-center {{ $changeRequests->onFirstPage() ? 'disabled opacity-50' : '' }}"
-                   style="width: 24px; height: 24px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; font-size: 0.70rem; color: #334155; text-decoration: none;">
-                    <i class="bi bi-chevron-double-left" style="font-size: 0.65rem;"></i>
-                </a>
-                {{-- Previous Page < --}}
-                <a href="{{ $changeRequests->previousPageUrl() }}" class="btn btn-sm p-0 d-flex align-items-center justify-content-center {{ $changeRequests->onFirstPage() ? 'disabled opacity-50' : '' }}"
-                   style="width: 24px; height: 24px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; font-size: 0.70rem; color: #334155; text-decoration: none;">
-                    <i class="bi bi-chevron-left" style="font-size: 0.65rem;"></i>
-                </a>
-                {{-- Next Page > --}}
-                <a href="{{ $changeRequests->nextPageUrl() }}" class="btn btn-sm p-0 d-flex align-items-center justify-content-center {{ !$changeRequests->hasMorePages() ? 'disabled opacity-50' : '' }}"
-                   style="width: 24px; height: 24px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; font-size: 0.70rem; color: #334155; text-decoration: none;">
-                    <i class="bi bi-chevron-right" style="font-size: 0.65rem;"></i>
-                </a>
-                {{-- Last Page >> --}}
-                <a href="{{ $changeRequests->url($changeRequests->lastPage()) }}" class="btn btn-sm p-0 d-flex align-items-center justify-content-center {{ !$changeRequests->hasMorePages() ? 'disabled opacity-50' : '' }}"
-                   style="width: 24px; height: 24px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; font-size: 0.70rem; color: #334155; text-decoration: none;">
-                    <i class="bi bi-chevron-double-right" style="font-size: 0.65rem;"></i>
-                </a>
-            </div>
-        </div>
-    </div>
+    <x-action-legend :items="['delete', 'edit', 'detail']" />
+    <x-table-pagination :paginator="$changeRequests" />
 
     {{-- Modal Konfirmasi Hapus Draft Sesuai Figma (media_1791967207459.png) --}}
     <div class="modal fade" id="deleteDraftModal" tabindex="-1" aria-labelledby="deleteDraftModalLabel" aria-hidden="true">
@@ -629,6 +582,9 @@
             @if(request('status'))
                 <input type="hidden" name="status" value="{{ request('status') }}">
             @endif
+            @foreach(request()->only(['sort', 'dir']) as $key => $value)
+                <input type="hidden" name="{{ $key }}" value="{{ is_string($value) ? $value : '' }}">
+            @endforeach
             @if(request('per_page'))
                 <input type="hidden" name="per_page" value="{{ request('per_page') }}">
             @endif
@@ -637,7 +593,7 @@
                 <input type="text"
                        name="search"
                        value="{{ request('search') }}"
-                       placeholder="Search task or CR number..."
+                       placeholder="Cari judul atau nomor CR..."
                        class="form-control"
                        style="padding-left: 42px; border-radius: 9999px; border: 1px solid #CBD5E1; font-size: 0.85rem; height: 40px; background: #FFFFFF; box-shadow: none;">
             </div>
@@ -651,7 +607,7 @@
                     aria-expanded="false"
                     style="border: 1px solid #CBD5E1; border-radius: 10px; font-size: 0.85rem; height: 40px; color: #334155; min-width: 135px;">
                 <span>{{ $currentStatusLabel }}</span>
-                <i class="bi bi-chevron-down" style="font-size: 0.75rem;"></i>
+                <i class="bi bi-chevron-down" style="font-size: 0.8rem;"></i>
             </button>
             <ul class="dropdown-menu dropdown-menu-end shadow-sm border py-1" style="border-radius: 8px; font-size: 0.85rem; min-width: 150px;">
                 <li><a class="dropdown-item py-2 {{ empty($statusParam) ? 'active fw-bold' : '' }}" href="{{ request()->fullUrlWithQuery(['status' => null, 'page' => 1]) }}">Semua Status</a></li>
@@ -675,14 +631,14 @@
             <table class="table mb-0 align-middle" style="border-collapse: separate; border-spacing: 0;">
                 <thead style="background-color: #ECF1F9 !important; --bs-table-bg: #ECF1F9 !important; --bs-table-accent-bg: transparent !important; border-bottom: 1px solid #E2E8F0;">
                     <tr style="background-color: #ECF1F9 !important;">
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 55px; border-bottom: 1px solid #E2E8F0; border-top-left-radius: 14px;">NO</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 130px; border-bottom: 1px solid #E2E8F0;">KODE CR</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 220px; border-bottom: 1px solid #E2E8F0;">PEMOHON</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; border-bottom: 1px solid #E2E8F0;">JUDUL CR</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 130px; border-bottom: 1px solid #E2E8F0;">PENGAJUAN</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 120px; border-bottom: 1px solid #E2E8F0;">STATUS</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 110px; border-bottom: 1px solid #E2E8F0;">PRIORITAS</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 110px; border-bottom: 1px solid #E2E8F0; border-top-right-radius: 14px;">AKSI</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 55px; border-bottom: 1px solid #E2E8F0; border-top-left-radius: 14px;">NO</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 130px; border-bottom: 1px solid #E2E8F0;">@include('partials.sort-link', ['column' => 'kode_cr', 'label' => 'KODE CR'])</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 220px; border-bottom: 1px solid #E2E8F0;">@include('partials.sort-link', ['column' => 'klien', 'label' => 'PEMOHON'])</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; border-bottom: 1px solid #E2E8F0;">@include('partials.sort-link', ['column' => 'judul', 'label' => 'JUDUL CR'])</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 130px; border-bottom: 1px solid #E2E8F0;">@include('partials.sort-link', ['column' => 'tanggal_pengajuan', 'label' => 'PENGAJUAN'])</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 120px; border-bottom: 1px solid #E2E8F0;">@include('partials.sort-link', ['column' => 'status', 'label' => 'STATUS'])</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 110px; border-bottom: 1px solid #E2E8F0;">@include('partials.sort-link', ['column' => 'prioritas', 'label' => 'PRIORITAS'])</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 110px; border-bottom: 1px solid #E2E8F0; border-top-right-radius: 14px;">AKSI</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -718,7 +674,7 @@
                             </td>
 
                             {{-- 2. KODE CR --}}
-                            <td class="py-3 px-4" style="font-size: 0.78rem; font-weight: 500; color: #334155; white-space: nowrap;">
+                            <td class="py-3 px-4" style="font-size: 0.8rem; font-weight: 500; color: #334155; white-space: nowrap;">
                                 {{ $cr->kode_cr }}
                             </td>
 
@@ -727,7 +683,7 @@
                                 <div class="fw-bold" style="color: #1E293B; font-size: 0.82rem; white-space: nowrap;">
                                     <span>{{ $companyName }}</span>
                                     @if ($companyBadge)
-                                        <span class="badge bg-light text-primary border ms-1" style="font-size: 0.70rem; border-radius: 6px;">{{ $companyBadge }}</span>
+                                        <span class="badge bg-light text-primary border ms-1" style="font-size: 0.8rem; border-radius: 6px;">{{ $companyBadge }}</span>
                                     @endif
                                 </div>
                             </td>
@@ -738,22 +694,22 @@
                                     <a href="{{ route('change-requests.show', $cr) }}" class="fw-bold text-decoration-none d-block text-truncate" style="font-size: 0.84rem; color: #1E293B; max-width: 280px;">
                                         {{ $cr->judul }}
                                     </a>
-                                    <div style="font-size: 0.72rem; color: #94A3B8; margin-top: 1px;">
-                                        {{ $cr->proyek_terkait ?: ($cr->category ?: 'Authentication') }}
+                                    <div style="font-size: 0.8rem; color: #64748B; margin-top: 1px;">
+                                        {{ $cr->project?->nama_proyek ?: '-' }}
                                     </div>
                                 </div>
                             </td>
 
                             {{-- 5. PENGAJUAN --}}
-                            <td class="py-3 px-4" style="font-size: 0.78rem; color: #334155; white-space: nowrap;">
+                            <td class="py-3 px-4" style="font-size: 0.8rem; color: #334155; white-space: nowrap;">
                                 {{ $dateStr }}
                             </td>
 
                             {{-- 6. STATUS --}}
                             <td class="py-3 px-4" style="white-space: nowrap;">
                                 <span class="d-inline-flex align-items-center gap-1 fw-bold"
-                                      style="background: {{ $statusBg }}; color: {{ $statusColor }}; border-radius: 9999px; font-size: 0.74rem; padding: 0.28rem 0.75rem;">
-                                    <span style="font-size: 0.6rem;">●</span>
+                                      style="background: {{ $statusBg }}; color: {{ $statusColor }}; border-radius: 9999px; font-size: 0.8rem; padding: 0.28rem 0.75rem;">
+                                    <span style="font-size: 0.8rem;">●</span>
                                     <span>{{ $statusText }}</span>
                                 </span>
                             </td>
@@ -761,11 +717,11 @@
                             {{-- 7. PRIORITAS (URGENT #FFE2E2/#DC2626 vs NORMAL #DCFCE7/#16A34A) --}}
                             <td class="py-3 px-4" style="white-space: nowrap;">
                                 @if ($isUrgent)
-                                    <span class="badge fw-bold" style="background: #FFE2E2; color: #DC2626; border-radius: 4px; font-size: 0.68rem; padding: 0.25rem 0.6rem; letter-spacing: 0.02em;">
+                                    <span class="badge fw-bold" style="background: #FFE2E2; color: #DC2626; border-radius: 4px; font-size: 0.8rem; padding: 0.25rem 0.6rem; letter-spacing: 0.02em;">
                                         URGENT
                                     </span>
                                 @else
-                                    <span class="badge fw-bold" style="background: #DCFCE7; color: #16A34A; border-radius: 4px; font-size: 0.68rem; padding: 0.25rem 0.6rem; letter-spacing: 0.02em;">
+                                    <span class="badge fw-bold" style="background: #DCFCE7; color: #16A34A; border-radius: 4px; font-size: 0.8rem; padding: 0.25rem 0.6rem; letter-spacing: 0.02em;">
                                         NORMAL
                                     </span>
                                 @endif
@@ -774,7 +730,7 @@
                             {{-- 8. AKSI (Review / Quotation / Detail >) --}}
                             @php
                                 $crSt = strtolower($cr->status ?? '');
-                                $userRole = session('active_role', auth()->user()?->role ?? '');
+                                $userRole = auth()->user()?->activeRole() ?? '';
                                 if ($userRole === 'presales' && in_array($crSt, ['validated', 'disetujui'])) {
                                     $btnLabel = 'Quotation';
                                 } elseif ($userRole === 'pmh' && in_array($crSt, ['awaiting_pmh', 'review_pmh'])) {
@@ -788,10 +744,10 @@
                             <td class="py-3 px-4 text-center" style="white-space: nowrap;">
                                 <a href="{{ route('change-requests.show', $cr) }}"
                                    class="btn btn-sm text-white fw-bold d-inline-flex align-items-center gap-1"
-                                   style="background: #155DFC; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.95rem; border: none; box-shadow: 0 1px 2px rgba(21,93,252,0.25); text-decoration: none; transition: opacity 0.15s ease;"
+                                   style="background: #155DFC; border-radius: 6px; font-size: 0.8rem; padding: 0.35rem 0.95rem; border: none; box-shadow: 0 1px 2px rgba(21,93,252,0.25); text-decoration: none; transition: opacity 0.15s ease;"
                                    onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
                                     <span>{{ $btnLabel }}</span>
-                                    <i class="bi bi-chevron-right" style="font-size: 0.65rem; font-weight: 700;"></i>
+                                    <i class="bi bi-chevron-right" style="font-size: 0.8rem; font-weight: 700;"></i>
                                 </a>
                             </td>
                         </tr>
@@ -810,55 +766,8 @@
     </div>
 
     {{-- Bottom Pagination matching Figma (media_1791968487029.png) --}}
-    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mt-3 px-1 mb-4">
-        <div class="fw-bold text-uppercase" style="font-size: 0.72rem; color: #0F172A; letter-spacing: 0.05em;">
-            TOTAL DATA: {{ $changeRequests->total() }}
-        </div>
-        <div class="d-flex align-items-center gap-3">
-            <div class="d-flex align-items-center gap-2">
-                <span class="fw-bold text-uppercase" style="font-size: 0.70rem; color: #0F172A; letter-spacing: 0.04em;">ROWS PER PAGE</span>
-                <div class="dropdown d-inline-block">
-                    <button type="button" class="btn btn-sm bg-white border d-flex align-items-center gap-2 px-2 py-1"
-                            data-bs-toggle="dropdown" aria-expanded="false"
-                            style="border-color: #CBD5E1 !important; border-radius: 4px; font-size: 0.74rem; font-weight: 600; color: #0F172A;">
-                        <span>{{ $changeRequests->perPage() }}</span>
-                        <i class="bi bi-chevron-down" style="font-size: 0.65rem;"></i>
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border py-1" style="font-size: 0.76rem; min-width: 65px; border-radius: 6px;">
-                        <li><a class="dropdown-item px-2 py-1 text-center" href="{{ request()->fullUrlWithQuery(['per_page' => 5, 'page' => 1]) }}">5</a></li>
-                        <li><a class="dropdown-item px-2 py-1 text-center" href="{{ request()->fullUrlWithQuery(['per_page' => 10, 'page' => 1]) }}">10</a></li>
-                        <li><a class="dropdown-item px-2 py-1 text-center" href="{{ request()->fullUrlWithQuery(['per_page' => 20, 'page' => 1]) }}">20</a></li>
-                        <li><a class="dropdown-item px-2 py-1 text-center" href="{{ request()->fullUrlWithQuery(['per_page' => 50, 'page' => 1]) }}">50</a></li>
-                    </ul>
-                </div>
-            </div>
-            <div class="fw-bold text-uppercase" style="font-size: 0.70rem; color: #0F172A; letter-spacing: 0.04em;">
-                PAGE {{ $changeRequests->currentPage() }} OF {{ max(1, $changeRequests->lastPage()) }}
-            </div>
-            <div class="d-flex align-items-center gap-1">
-                {{-- First Page << --}}
-                <a href="{{ $changeRequests->url(1) }}" class="btn btn-sm p-0 d-flex align-items-center justify-content-center {{ $changeRequests->onFirstPage() ? 'disabled opacity-50' : '' }}"
-                   style="width: 24px; height: 24px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; font-size: 0.70rem; color: #334155; text-decoration: none;">
-                    <i class="bi bi-chevron-double-left" style="font-size: 0.65rem;"></i>
-                </a>
-                {{-- Previous Page < --}}
-                <a href="{{ $changeRequests->previousPageUrl() }}" class="btn btn-sm p-0 d-flex align-items-center justify-content-center {{ $changeRequests->onFirstPage() ? 'disabled opacity-50' : '' }}"
-                   style="width: 24px; height: 24px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; font-size: 0.70rem; color: #334155; text-decoration: none;">
-                    <i class="bi bi-chevron-left" style="font-size: 0.65rem;"></i>
-                </a>
-                {{-- Next Page > --}}
-                <a href="{{ $changeRequests->nextPageUrl() }}" class="btn btn-sm p-0 d-flex align-items-center justify-content-center {{ !$changeRequests->hasMorePages() ? 'disabled opacity-50' : '' }}"
-                   style="width: 24px; height: 24px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; font-size: 0.70rem; color: #334155; text-decoration: none;">
-                    <i class="bi bi-chevron-right" style="font-size: 0.65rem;"></i>
-                </a>
-                {{-- Last Page >> --}}
-                <a href="{{ $changeRequests->url($changeRequests->lastPage()) }}" class="btn btn-sm p-0 d-flex align-items-center justify-content-center {{ !$changeRequests->hasMorePages() ? 'disabled opacity-50' : '' }}"
-                   style="width: 24px; height: 24px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; font-size: 0.70rem; color: #334155; text-decoration: none;">
-                    <i class="bi bi-chevron-double-right" style="font-size: 0.65rem;"></i>
-                </a>
-            </div>
-        </div>
-    </div>
+    <x-action-legend :items="['review']" />
+    <x-table-pagination :paginator="$changeRequests" />
 @endif
 
 @endif

@@ -23,7 +23,7 @@
                 <span>Tambah Pegawai</span>
             </a>
             <a href="{{ route('admin.clients.create') }}" class="btn text-white fw-bold d-inline-flex align-items-center gap-2"
-               style="background: #50CD89; border-radius: 9999px; padding: 0.62rem 1.6rem; font-size: 0.88rem; border: none; box-shadow: 0 4px 14px rgba(80,205,137,0.35); transition: transform 0.15s ease;"
+               style="background: #047857; border-radius: 9999px; padding: 0.62rem 1.6rem; font-size: 0.88rem; border: none; box-shadow: 0 4px 14px rgba(80,205,137,0.35); transition: transform 0.15s ease;"
                onmouseover="this.style.transform='translateY(-1px)';" onmouseout="this.style.transform='translateY(0)';">
                 <i class="bi bi-plus-lg" style="font-size: 0.95rem;"></i>
                 <span>Tambah Klien</span>
@@ -53,7 +53,7 @@
                     <div class="fw-bold mb-3" style="font-size: 3.5rem; line-height: 1; letter-spacing: -0.02em;">
                         {{ $totalClients }}
                     </div>
-                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.76rem; font-weight: 500;">
+                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.8rem; font-weight: 500;">
                         <i class="bi bi-buildings" style="font-size: 0.85rem;"></i>
                         <span>Klien &amp; Akun PIC</span>
                     </div>
@@ -78,7 +78,7 @@
                     <div class="fw-bold mb-3" style="font-size: 3.5rem; line-height: 1; letter-spacing: -0.02em;">
                         {{ $totalPegawai }}
                     </div>
-                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.76rem; font-weight: 500;">
+                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.8rem; font-weight: 500;">
                         <i class="bi bi-people-fill" style="font-size: 0.85rem;"></i>
                         <span>PM, Presales &amp; Staff</span>
                     </div>
@@ -103,7 +103,7 @@
                     <div class="fw-bold mb-3" style="font-size: 3.5rem; line-height: 1; letter-spacing: -0.02em;">
                         {{ $totalProjects }}
                     </div>
-                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.76rem; font-weight: 500;">
+                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.8rem; font-weight: 500;">
                         <i class="bi bi-folder-fill" style="font-size: 0.85rem;"></i>
                         <span>Sistem &amp; Aplikasi Klien</span>
                     </div>
@@ -128,7 +128,7 @@
                     <div class="fw-bold mb-3" style="font-size: 3.5rem; line-height: 1; letter-spacing: -0.02em;">
                         {{ $totalCrs }}
                     </div>
-                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.76rem; font-weight: 500;">
+                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.8rem; font-weight: 500;">
                         <i class="bi bi-bar-chart-line-fill" style="font-size: 0.85rem;"></i>
                         <span>Seluruh Siklus Proyek</span>
                     </div>
@@ -153,13 +153,13 @@
             <table class="table mb-0 align-middle" style="border-collapse: separate; border-spacing: 0;">
                 <thead style="background-color: #ECF1F9 !important; --bs-table-bg: #ECF1F9 !important; --bs-table-accent-bg: transparent !important; border-bottom: 1px solid #E2E8F0;">
                     <tr style="background-color: #ECF1F9 !important;">
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 60px; border-bottom: 1px solid #E2E8F0; border-top-left-radius: 14px;">NO</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 25%; border-bottom: 1px solid #E2E8F0;">NAMA PERUSAHAAN</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 25%; border-bottom: 1px solid #E2E8F0;">ALAMAT</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 13%; border-bottom: 1px solid #E2E8F0;">AKUN PIC</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 13%; border-bottom: 1px solid #E2E8F0;">PROYEK</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 12%; border-bottom: 1px solid #E2E8F0;">TOTAL CR</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 110px; border-bottom: 1px solid #E2E8F0; border-top-right-radius: 14px;">AKSI</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 60px; border-bottom: 1px solid #E2E8F0; border-top-left-radius: 14px;">NO</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 25%; border-bottom: 1px solid #E2E8F0;">NAMA PERUSAHAAN</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 25%; border-bottom: 1px solid #E2E8F0;">ALAMAT</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 13%; border-bottom: 1px solid #E2E8F0;">AKUN PIC</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 13%; border-bottom: 1px solid #E2E8F0;">PROYEK</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 12%; border-bottom: 1px solid #E2E8F0;">TOTAL CR</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 110px; border-bottom: 1px solid #E2E8F0; border-top-right-radius: 14px;">AKSI</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -174,10 +174,10 @@
                                         {{ $client->company }}
                                     </a>
                                     @if($client->nickname)
-                                        <span class="badge bg-light text-primary border ms-1" style="font-size: 0.70rem; border-radius: 6px;">{{ $client->nickname }}</span>
+                                        <span class="badge bg-light text-primary border ms-1" style="font-size: 0.8rem; border-radius: 6px;">{{ $client->nickname }}</span>
                                     @endif
                                 </div>
-                                <div class="text-muted" style="font-size: 0.72rem; margin-top: 2px;">
+                                <div class="text-muted" style="font-size: 0.8rem; margin-top: 2px;">
                                     Terdaftar {{ $client->created_at ? $client->created_at->format('d M Y') : '-' }}
                                 </div>
                             </td>
@@ -188,16 +188,16 @@
                                         <span>{{ $client->address }}</span>
                                     </div>
                                 @else
-                                    <span class="text-muted fst-italic" style="font-size: 0.78rem;">Alamat belum diisi</span>
+                                    <span class="text-muted fst-italic" style="font-size: 0.8rem;">Alamat belum diisi</span>
                                 @endif
                             </td>
                             @include('admin.clients._summary-cells', ['client' => $client])
                             <td class="py-3 px-4 text-center" style="white-space: nowrap;">
                                 <a href="{{ route('admin.clients.show', $client) }}"
                                    class="btn btn-sm text-white fw-bold d-inline-flex align-items-center gap-1"
-                                   style="background: #155DFC; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.95rem; border: none; box-shadow: 0 1px 2px rgba(21,93,252,0.25); text-decoration: none;">
+                                   style="background: #155DFC; border-radius: 6px; font-size: 0.8rem; padding: 0.35rem 0.95rem; border: none; box-shadow: 0 1px 2px rgba(21,93,252,0.25); text-decoration: none;">
                                     <span>Detail</span>
-                                    <i class="bi bi-chevron-right" style="font-size: 0.65rem; font-weight: 700;"></i>
+                                    <i class="bi bi-chevron-right" style="font-size: 0.8rem; font-weight: 700;"></i>
                                 </a>
                             </td>
                         </tr>
@@ -229,13 +229,13 @@
             <table class="table mb-0 align-middle" style="border-collapse: separate; border-spacing: 0;">
                 <thead style="background-color: #ECF1F9 !important; --bs-table-bg: #ECF1F9 !important; --bs-table-accent-bg: transparent !important; border-bottom: 1px solid #E2E8F0;">
                     <tr style="background-color: #ECF1F9 !important;">
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 60px; border-bottom: 1px solid #E2E8F0; border-top-left-radius: 14px;">NO</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 150px; border-bottom: 1px solid #E2E8F0;">NIP</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 25%; border-bottom: 1px solid #E2E8F0;">PEGAWAI &amp; JABATAN</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 24%; border-bottom: 1px solid #E2E8F0;">KONTAK</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 150px; border-bottom: 1px solid #E2E8F0;">ROLE</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 110px; border-bottom: 1px solid #E2E8F0;">STATUS</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 100px; border-bottom: 1px solid #E2E8F0; border-top-right-radius: 14px;">AKSI</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 60px; border-bottom: 1px solid #E2E8F0; border-top-left-radius: 14px;">NO</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 150px; border-bottom: 1px solid #E2E8F0;">NIP</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 25%; border-bottom: 1px solid #E2E8F0;">PEGAWAI &amp; JABATAN</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 24%; border-bottom: 1px solid #E2E8F0;">KONTAK</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 150px; border-bottom: 1px solid #E2E8F0;">ROLE</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 110px; border-bottom: 1px solid #E2E8F0;">STATUS</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 100px; border-bottom: 1px solid #E2E8F0; border-top-right-radius: 14px;">AKSI</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -248,7 +248,7 @@
                                 {{ $index + 1 }}
                             </td>
                             <td class="py-3 px-4" style="white-space: nowrap;">
-                                <span class="badge bg-light text-dark border font-monospace px-2 py-1" style="font-size: 0.78rem; letter-spacing: 0.03em;">
+                                <span class="badge bg-light text-dark border font-monospace px-2 py-1" style="font-size: 0.8rem; letter-spacing: 0.03em;">
                                     {{ $pegawai->nip }}
                                 </span>
                             </td>
@@ -257,14 +257,14 @@
                                     <div class="fw-bold text-dark" style="font-size: 0.88rem;">
                                         {{ $pegawai->name }}
                                     </div>
-                                    <div class="text-muted small" style="font-size: 0.74rem;">
+                                    <div class="text-muted small" style="font-size: 0.8rem;">
                                         {{ $pegawai->organizationSummary() }}
                                     </div>
                                 </div>
                             </td>
                             @include('admin.pegawai._kontak-cell', ['pegawai' => $pegawai])
                             <td class="py-3 px-4">
-                                <span class="badge px-2 py-1" style="background: {{ $roleMeta['bg'] }}; color: {{ $roleMeta['text'] }}; border: 1px solid {{ $roleMeta['border'] }}; font-size: 0.72rem; font-weight: 700;">
+                                <span class="badge px-2 py-1" style="background: {{ $roleMeta['bg'] }}; color: {{ $roleMeta['text'] }}; border: 1px solid {{ $roleMeta['border'] }}; font-size: 0.8rem; font-weight: 700;">
                                     <i class="bi {{ $roleMeta['icon'] }} me-1"></i>{{ $roleMeta['label'] }}
                                 </span>
                             </td>
@@ -272,8 +272,8 @@
                             <td class="py-3 px-4 text-center" style="white-space: nowrap;">
                                 <a href="{{ route('admin.pegawai.edit', $pegawai) }}"
                                    class="btn btn-sm text-white fw-bold d-inline-flex align-items-center gap-1"
-                                   style="background: #155DFC; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.85rem; border: none; box-shadow: 0 1px 2px rgba(21,93,252,0.25); text-decoration: none;">
-                                    <i class="bi bi-pencil" style="font-size: 0.7rem;"></i>
+                                   style="background: #155DFC; border-radius: 6px; font-size: 0.8rem; padding: 0.35rem 0.85rem; border: none; box-shadow: 0 1px 2px rgba(21,93,252,0.25); text-decoration: none;">
+                                    <i class="bi bi-pencil" style="font-size: 0.8rem;"></i>
                                     <span>Edit</span>
                                 </a>
                             </td>
@@ -306,13 +306,13 @@
             <table class="table mb-0 align-middle" style="border-collapse: separate; border-spacing: 0;">
                 <thead style="background-color: #ECF1F9 !important; --bs-table-bg: #ECF1F9 !important; --bs-table-accent-bg: transparent !important; border-bottom: 1px solid #E2E8F0;">
                     <tr style="background-color: #ECF1F9 !important;">
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 60px; border-bottom: 1px solid #E2E8F0; border-top-left-radius: 14px;">NO</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 140px; border-bottom: 1px solid #E2E8F0;">KODE PROYEK</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 25%; border-bottom: 1px solid #E2E8F0;">NAMA PROYEK &amp; LINGKUP</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 19%; border-bottom: 1px solid #E2E8F0;">KLIEN PEMILIK</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 21%; border-bottom: 1px solid #E2E8F0;">PM PENANGGUNG JAWAB</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 110px; border-bottom: 1px solid #E2E8F0;">JUMLAH CR</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 100px; border-bottom: 1px solid #E2E8F0; border-top-right-radius: 14px;">AKSI</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 60px; border-bottom: 1px solid #E2E8F0; border-top-left-radius: 14px;">NO</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 140px; border-bottom: 1px solid #E2E8F0;">KODE PROYEK</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 25%; border-bottom: 1px solid #E2E8F0;">NAMA PROYEK &amp; LINGKUP</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 19%; border-bottom: 1px solid #E2E8F0;">KLIEN PEMILIK</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 21%; border-bottom: 1px solid #E2E8F0;">PM PENANGGUNG JAWAB</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 110px; border-bottom: 1px solid #E2E8F0;">JUMLAH CR</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 100px; border-bottom: 1px solid #E2E8F0; border-top-right-radius: 14px;">AKSI</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -322,7 +322,7 @@
                                 {{ $index + 1 }}
                             </td>
                             <td class="py-3 px-4" style="white-space: nowrap;">
-                                <span class="badge bg-light text-primary border font-monospace px-2 py-1" style="font-size: 0.78rem; letter-spacing: 0.03em;">
+                                <span class="badge bg-light text-primary border font-monospace px-2 py-1" style="font-size: 0.8rem; letter-spacing: 0.03em;">
                                     {{ $proj->kode_proyek }}
                                 </span>
                             </td>
@@ -331,11 +331,11 @@
                                     {{ $proj->nama_proyek }}
                                 </div>
                                 @if($proj->deskripsi)
-                                    <div class="text-muted small text-truncate" style="max-width: 300px; font-size: 0.74rem; margin-top: 1px;" title="{{ $proj->deskripsi }}">
+                                    <div class="text-muted small text-truncate" style="max-width: 300px; font-size: 0.8rem; margin-top: 1px;" title="{{ $proj->deskripsi }}">
                                         {{ $proj->deskripsi }}
                                     </div>
                                 @else
-                                    <div class="text-muted small fst-italic" style="font-size: 0.73rem;">Tidak ada deskripsi tambahan.</div>
+                                    <div class="text-muted small fst-italic" style="font-size: 0.8rem;">Tidak ada deskripsi tambahan.</div>
                                 @endif
                             </td>
                             <td class="py-3 px-4">
@@ -345,7 +345,7 @@
                                             {{ $proj->client->company }}
                                         </a>
                                         @if($proj->client->nickname)
-                                            <span class="badge bg-light text-primary border ms-1" style="font-size: 0.70rem; border-radius: 6px;">{{ $proj->client->nickname }}</span>
+                                            <span class="badge bg-light text-primary border ms-1" style="font-size: 0.8rem; border-radius: 6px;">{{ $proj->client->nickname }}</span>
                                         @endif
                                     </div>
                                 @else
@@ -356,15 +356,15 @@
                                 @include('admin.projects._pm-badges', ['project' => $proj])
                             </td>
                             <td class="py-3 px-4 text-center" style="white-space: nowrap;">
-                                <span class="badge rounded-pill fw-bold" style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-size: 0.75rem; padding: 0.28rem 0.75rem;">
-                                    {{ $proj->changeRequests->count() }} CR
+                                <span class="badge rounded-pill fw-bold" style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-size: 0.8rem; padding: 0.28rem 0.75rem;">
+                                    {{ $proj->change_requests_count }} CR
                                 </span>
                             </td>
                             <td class="py-3 px-4 text-center" style="white-space: nowrap;">
                                 <a href="{{ route('admin.projects.edit', $proj) }}"
                                    class="btn btn-sm text-white fw-bold d-inline-flex align-items-center gap-1"
-                                   style="background: #155DFC; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.85rem; border: none; box-shadow: 0 1px 2px rgba(21,93,252,0.25); text-decoration: none;">
-                                    <i class="bi bi-pencil" style="font-size: 0.7rem;"></i>
+                                   style="background: #155DFC; border-radius: 6px; font-size: 0.8rem; padding: 0.35rem 0.85rem; border: none; box-shadow: 0 1px 2px rgba(21,93,252,0.25); text-decoration: none;">
+                                    <i class="bi bi-pencil" style="font-size: 0.8rem;"></i>
                                     <span>Edit</span>
                                 </a>
                             </td>

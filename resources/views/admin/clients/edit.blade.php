@@ -42,7 +42,7 @@
                     </div>
                     <span class="fw-bold" style="color: #0F172A; font-size: 0.95rem; letter-spacing: -0.01em;">1. Profil Perusahaan Klien</span>
                 </div>
-                <div class="d-none d-sm-block" style="font-size: 0.78rem; color: #64748B; font-weight: 400;">
+                <div class="d-none d-sm-block" style="font-size: 0.8rem; color: #64748B; font-weight: 400;">
                     Informasi resmi badan usaha atau instansi mitra
                 </div>
             </div>
@@ -63,7 +63,7 @@
                 <div class="card-client-profile-grid">
                     {{-- 1. Nama Perusahaan / Instansi (Dikecilkan proporsinya) --}}
                     <div>
-                        <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
+                        <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.8rem; color: #0F172A;">
                             Nama Perusahaan / Instansi <span style="color: #EF4444;">*</span>
                         </label>
                         <input type="text" name="company" id="company_input" maxlength="50" class="form-control @error('company') is-invalid @enderror"
@@ -77,7 +77,7 @@
 
                     {{-- 2. Nama Singkat (Dikecilkan, Otomatis 4 Karakter, & Disable) --}}
                     <div>
-                        <label class="form-label fw-bold mb-1 text-truncate" style="font-size: 0.78rem; color: #0F172A;">
+                        <label class="form-label fw-bold mb-1 text-truncate" style="font-size: 0.8rem; color: #0F172A;">
                             Singkatan
                         </label>
                         <input type="text" id="nickname_display" disabled
@@ -93,7 +93,7 @@
 
                     {{-- 3. Alamat Kantor Operasional (Mengisi sisa ruang secara proporsional) --}}
                     <div>
-                        <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
+                        <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.8rem; color: #0F172A;">
                             Alamat Kantor Operasional <span class="text-muted fw-normal small">(Opsional)</span>
                         </label>
                         <input type="text" name="address" id="address_input" maxlength="255" class="form-control @error('address') is-invalid @enderror"
@@ -118,7 +118,7 @@
                     </div>
                     <span class="fw-bold" style="color: #0F172A; font-size: 0.95rem; letter-spacing: -0.01em;">2. Akun PIC Klien &amp; Reset Password</span>
                 </div>
-                <div class="d-none d-sm-block" style="font-size: 0.78rem; color: #64748B; font-weight: 400;">
+                <div class="d-none d-sm-block" style="font-size: 0.8rem; color: #64748B; font-weight: 400;">
                     Perbarui nama, kontak telepon, atau reset password login akun PIC
                 </div>
             </div>
@@ -136,27 +136,27 @@
                         <div class="col-lg-4 col-12">
                             <div class="p-4 h-100" style="background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 12px;">
                                 <div class="d-flex align-items-center justify-content-between mb-3 pb-2.5 border-bottom">
-                                    <span class="badge px-2.5 py-1" style="background: {{ $roleMeta['bg'] }}; color: {{ $roleMeta['text'] }}; font-size: 0.72rem; font-weight: 700; border-radius: 6px;">
+                                    <span class="badge px-2.5 py-1" style="background: {{ $roleMeta['bg'] }}; color: {{ $roleMeta['text'] }}; font-size: 0.8rem; font-weight: 700; border-radius: 6px;">
                                         <i class="bi {{ $roleMeta['icon'] }} me-1"></i>{{ $roleMeta['badge'] }}
                                     </span>
-                                    <span class="text-muted small font-monospace" style="font-size: 0.74rem;">ID #{{ $pic->id }}</span>
+                                    <span class="text-muted small font-monospace" style="font-size: 0.8rem;">ID #{{ $pic->id }}</span>
                                 </div>
 
                                 <input type="hidden" name="pics[{{ $idx }}][id]" value="{{ $pic->id }}">
 
                                 <div class="mb-3">
-                                    <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">Email Login (Tetap)</label>
+                                    <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">Email Login (Tetap)</label>
                                     <input type="email" class="form-control" value="{{ $pic->email }}" disabled
                                            style="background: #EDF2F7; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #64748B;">
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">Nama PIC <span style="color: #EF4444;">*</span></label>
+                                    <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">Nama PIC <span style="color: #EF4444;">*</span></label>
                                     <input type="text" name="pics[{{ $idx }}][name]" maxlength="50" class="form-control"
                                            value="{{ old('pics.'.$idx.'.name', $pic->name) }}" required
                                            style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">No. WhatsApp / HP <span style="color: #EF4444;">*</span></label>
+                                    <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">No. WhatsApp / HP <span style="color: #EF4444;">*</span></label>
                                     <input type="text" name="pics[{{ $idx }}][phone]" maxlength="19" class="form-control"
                                            value="{{ old('pics.'.$idx.'.phone', $pic->phone) }}" required
                                            onkeydown="handlePhoneKeydown(event)"
@@ -165,13 +165,13 @@
                                            style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
                                 </div>
                                 <div>
-                                    <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
+                                    <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">
                                         Reset Password
                                     </label>
                                     <input type="password" name="pics[{{ $idx }}][password]" maxlength="255" class="form-control"
                                            placeholder="Kosongkan jika tidak diubah"
                                            style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
-                                    <div class="form-text small mt-1" style="font-size: 0.72rem; color: #64748B;">Isi hanya jika ingin mengganti password login akun PIC ini.</div>
+                                    <div class="form-text small mt-1" style="font-size: 0.8rem; color: #64748B;">Isi hanya jika ingin mengganti password login akun PIC ini.</div>
                                 </div>
                             </div>
                         </div>
@@ -191,7 +191,7 @@
                 Kembali
             </a>
             <button type="submit" class="btn text-white fw-semibold d-inline-flex align-items-center justify-content-center gap-2"
-                    style="background: #10B981; border-radius: 8px; font-size: 0.875rem; font-weight: 600; border: none; height: 42px; min-height: 42px; max-height: 42px; line-height: 1; padding: 0 22px; width: auto; white-space: nowrap; transition: transform 0.15s ease, opacity 0.15s ease; box-sizing: border-box;"
+                    style="background: #047857; border-radius: 8px; font-size: 0.875rem; font-weight: 600; border: none; height: 42px; min-height: 42px; max-height: 42px; line-height: 1; padding: 0 22px; width: auto; white-space: nowrap; transition: transform 0.15s ease, opacity 0.15s ease; box-sizing: border-box;"
                     onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
                 <i class="bi bi-check-lg" style="font-size: 1.05rem;"></i>
                 <span>Simpan Perubahan</span>

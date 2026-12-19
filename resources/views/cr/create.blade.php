@@ -21,7 +21,7 @@
         $currentClient = $client ?? (Auth::user()?->clientPic?->client ?? Auth::user()?->client);
         $defaultComp = old('nama_perusahaan', !empty($changeRequest) ? ($changeRequest->client?->company ?: ($changeRequest->klien ?: '')) : ($currentClient?->company ?? ''));
         $defaultCompId = old('client_id', !empty($changeRequest) ? ($changeRequest->client_id ?: '') : ($currentClient?->id ?? ''));
-        $defaultProj = old('nama_project', !empty($changeRequest) ? ($changeRequest->project?->nama_proyek ?: ($changeRequest->proyek_terkait ?: '')) : '');
+        $defaultProj = old('nama_project', !empty($changeRequest) ? ($changeRequest->project?->nama_proyek ?: '') : '');
         $defaultProjId = old('project_id', !empty($changeRequest) ? ($changeRequest->project_id ?: '') : '');
         $defaultInitial = old('inisial_klien', $currentClient?->nickname ?: '');
         if (!$defaultInitial && !empty($defaultComp)) {
@@ -131,7 +131,7 @@
         @endif
     </div>
 
-    <form method="POST" action="{{ !empty($isEdit) ? route('change-requests.update', $changeRequest) : route('change-requests.store') }}" enctype="multipart/form-data" id="figmaCrForm" onsubmit="return validateFormBeforeSubmit()">
+    <form method="POST" action="{{ !empty($isEdit) ? route('change-requests.update', $changeRequest) : route('change-requests.store') }}" enctype="multipart/form-data" id="figmaCrForm" onsubmit="return validateFormBeforeSubmit(event)">
         @csrf
         @if (!empty($isEdit))
             @method('PUT')
@@ -162,7 +162,7 @@
                     </div>
                     <span class="fw-bold" style="color: #0F172A; font-size: 0.95rem; letter-spacing: -0.01em;">Informasi Change Request</span>
                 </div>
-                <div class="d-none d-sm-block" style="font-size: 0.78rem; color: #64748B; font-weight: 400;">
+                <div class="d-none d-sm-block" style="font-size: 0.8rem; color: #64748B; font-weight: 400;">
                     Lengkapi detail informasi perubahan yang akan diajukan
                 </div>
             </div>
@@ -177,18 +177,18 @@
                         
                         {{-- Col 1: CR Owner* --}}
                         <div>
-                            <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                            <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A; line-height: 1.2;">
                                 CR Owner <span style="color: #EF4444;">*</span>
                             </label>
                             <input type="text" name="cr_owner" id="cr_owner_client" maxlength="50"
-                                   value="{{ old('cr_owner', !empty($changeRequest) ? ($changeRequest->owner_cr ?? '') : '') }}" required
+                                   value="{{ old('cr_owner', !empty($changeRequest) ? ($changeRequest->cr_owner ?? '') : '') }}" required
                                    placeholder="Nama pemohon / CR Owner"
                                    style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; color: #1E293B; width: 100%;">
                         </div>
 
                         {{-- Col 2: Nama Project (Dropdown) --}}
                         <div>
-                            <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                            <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A; line-height: 1.2;">
                                 Nama Project <span style="color: #EF4444;">*</span>
                             </label>
                             <div class="position-relative" id="projectDropdownWrapper" style="position: relative; z-index: 40;">
@@ -258,7 +258,7 @@
 
                         {{-- Col 3: Tanggal --}}
                         <div>
-                            <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                            <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A; line-height: 1.2;">
                                 Tanggal
                             </label>
                             <div class="position-relative cursor-pointer" onclick="openDatePicker('date_input_1', event)">
@@ -283,7 +283,7 @@
                         
                         {{-- Col 1: Nama CR* --}}
                         <div>
-                            <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                            <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A; line-height: 1.2;">
                                 Nama CR <span style="color: #EF4444;">*</span>
                             </label>
                             <input type="text" name="cr_name" id="cr_name" maxlength="155"
@@ -298,8 +298,8 @@
 
                         {{-- Col 2: Request Date* (Ukuran & Tampilan Sama Persis dengan Tanggal) --}}
                         <div>
-                            <label class="form-label fw-bold mb-1 text-nowrap" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
-                                Request Date <span style="color: #EF4444;">*</span>
+                            <label class="form-label fw-bold mb-1 text-nowrap" style="font-size: 0.8rem; color: #0F172A; line-height: 1.2;">
+                                Target Go-Live <span style="color: #EF4444;">*</span>
                             </label>
                             <div class="position-relative cursor-pointer" onclick="openDatePicker('date_input_2', event)">
                                 <input type="text" name="request_date" id="date_input_2"
@@ -325,7 +325,7 @@
                         
                         {{-- Col 1: Nama Perusahaan (Dropdown) --}}
                         <div class="grid-col-1">
-                            <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                            <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A; line-height: 1.2;">
                                 Nama Perusahaan <span style="color: #EF4444;">*</span>
                             </label>
                             <div class="position-relative" id="companyDropdownWrapper" style="position: relative; z-index: 60;">
@@ -355,12 +355,12 @@
                                     @endphp
                                     @forelse ($companies as $comp)
                                         <div class="dropdown-item py-2 px-3 cursor-pointer d-flex align-items-center justify-content-between"
-                                             onclick="selectCompany('{{ addslashes($comp['name']) }}', '{{ $comp['initial'] }}', '{{ $comp['id'] }}')"
+                                             onclick="selectCompany('{{ addslashes($comp['name']) }}', '{{ addslashes($comp['initial']) }}', '{{ $comp['id'] }}')"
                                              style="font-size: 0.84rem; color: #1E293B; cursor: pointer; transition: background 0.15s ease;"
                                              onmouseover="this.style.background='#F0F9FF'; this.style.color='#0098EA';"
                                              onmouseout="this.style.background='transparent'; this.style.color='#1E293B';">
                                             <span style="font-weight: 600;">{{ $comp['name'] }}</span>
-                                            <span style="background: #E0F2FE; color: #0284C7; font-size: 0.70rem; font-weight: 700; padding: 2px 8px; border-radius: 4px;">{{ $comp['initial'] }}</span>
+                                            <span style="background: #E0F2FE; color: #0284C7; font-size: 0.8rem; font-weight: 700; padding: 2px 8px; border-radius: 4px;">{{ $comp['initial'] }}</span>
                                         </div>
                                     @empty
                                         <div class="px-3 py-2 text-muted small fst-italic">
@@ -376,7 +376,7 @@
                             <div class="d-flex align-items-start gap-2 w-100">
                                 {{-- Inisial Klien --}}
                                 <div style="width: 72px; flex-shrink: 0;">
-                                    <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                                    <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A; line-height: 1.2;">
                                         Inisial Klien
                                     </label>
                                     <input type="text" name="inisial_klien" id="inisial_klien" maxlength="50"
@@ -386,7 +386,7 @@
 
                                 {{-- Nama PIC (Dropdown sesuai PT) --}}
                                 <div style="flex: 1 1 auto; min-width: 0;">
-                                    <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                                    <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A; line-height: 1.2;">
                                         Nama PIC <span style="color: #EF4444;">*</span>
                                     </label>
                                     <div class="position-relative" id="picDropdownWrapper" style="position: relative; z-index: 60;">
@@ -419,7 +419,7 @@
                                                      onmouseout="this.style.background='transparent'; this.style.color='#1E293B';">
                                                     <span class="text-truncate" style="font-weight: 500;">{{ $pc['name'] }}</span>
                                                     @if($pc['role_type'])
-                                                        <span style="background: #E0F2FE; color: #0284C7; font-size: 0.68rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; margin-left: 6px; flex-shrink: 0;">{{ $pc['role_type'] }}</span>
+                                                        <span style="background: #E0F2FE; color: #0284C7; font-size: 0.8rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; margin-left: 6px; flex-shrink: 0;">{{ $pc['role_type'] }}</span>
                                                     @endif
                                                 </div>
                                             @endforeach
@@ -432,11 +432,11 @@
 
                         {{-- Col 3: CR Owner* --}}
                         <div class="grid-col-3">
-                            <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                            <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A; line-height: 1.2;">
                                 CR Owner <span style="color: #EF4444;">*</span>
                             </label>
                             <input type="text" name="cr_owner" id="cr_owner" maxlength="50"
-                                   value="{{ old('cr_owner', !empty($changeRequest) ? ($changeRequest->owner_cr ?? '') : '') }}" required
+                                   value="{{ old('cr_owner', !empty($changeRequest) ? ($changeRequest->cr_owner ?? '') : '') }}" required
                                    placeholder="Nama pemohon / CR Owner"
                                    style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; color: #1E293B; width: 100%;">
                         </div>
@@ -448,7 +448,7 @@
                         
                         {{-- Col 1: Nama Project (Dropdown) --}}
                         <div class="grid-col-1">
-                            <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                            <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A; line-height: 1.2;">
                                 Nama Project <span style="color: #EF4444;">*</span>
                             </label>
                             <div class="position-relative" id="projectDropdownWrapper" style="position: relative; z-index: 40;">
@@ -518,7 +518,7 @@
 
                         {{-- Col 2: Tanggal --}}
                         <div class="grid-col-2">
-                            <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                            <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A; line-height: 1.2;">
                                 Tanggal
                             </label>
                             <div class="position-relative cursor-pointer" onclick="openDatePicker('date_input_1', event)">
@@ -538,8 +538,8 @@
 
                         {{-- Col 3: Request Date* --}}
                         <div class="grid-col-3">
-                            <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
-                                Request Date <span style="color: #EF4444;">*</span>
+                            <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A; line-height: 1.2;">
+                                Target Go-Live <span style="color: #EF4444;">*</span>
                             </label>
                             <div class="position-relative cursor-pointer" onclick="openDatePicker('date_input_2', event)">
                                 <input type="text" name="request_date" id="date_input_2"
@@ -561,10 +561,10 @@
                     {{-- Row 3: Nama CR* (Full Width dengan Karakter Counter) --}}
                     <div class="mb-3">
                         <div class="d-flex align-items-center justify-content-between mb-1">
-                            <label class="form-label fw-bold mb-0" style="font-size: 0.78rem; color: #0F172A; line-height: 1.2;">
+                            <label class="form-label fw-bold mb-0" style="font-size: 0.8rem; color: #0F172A; line-height: 1.2;">
                                 Nama CR <span style="color: #EF4444;">*</span>
                             </label>
-                            <span id="crNameCounter" style="font-size: 0.72rem; color: #94A3B8; font-weight: 500;">0 / 155 karakter</span>
+                            <span id="crNameCounter" style="font-size: 0.8rem; color: #64748B; font-weight: 500;">0 / 155 karakter</span>
                         </div>
                         <input type="text" name="cr_name" id="cr_name" maxlength="155"
                                placeholder="Contoh: Integrasi API Pembayaran OVO"
@@ -579,7 +579,7 @@
 
                 {{-- Row 2: Detail CR* (Interactive TinyMCE Style Editor) --}}
                 <div>
-                    <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
+                    <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">
                         Detail CR <span style="color: #EF4444;">*</span>
                     </label>
                     
@@ -587,7 +587,7 @@
                         
                         {{-- ── Menubar with Working Dropdowns ── --}}
                         <div class="d-flex align-items-center gap-1 px-2 py-1 bg-white border-bottom position-relative"
-                             style="font-size: 0.78rem; user-select: none; color: #475569; border-color: #F1F5F9 !important;">
+                             style="font-size: 0.8rem; user-select: none; color: #475569; border-color: #F1F5F9 !important;">
                             
                             {{-- File Menu --}}
                             <div class="dropdown d-inline-block">
@@ -689,9 +689,9 @@
                             <div class="dropdown d-inline-block">
                                 <button type="button" class="btn btn-sm btn-light border-0 px-2 py-0 text-dark d-flex align-items-center gap-1"
                                         id="paragraphDropdownBtn" data-bs-toggle="dropdown" aria-expanded="false"
-                                        style="font-size: 0.78rem; font-weight: 500; height: 26px;">
+                                        style="font-size: 0.8rem; font-weight: 500; height: 26px;">
                                     <span id="currentParagraphLabel">Paragraph</span>
-                                    <i class="bi bi-chevron-down" style="font-size: 0.65rem;"></i>
+                                    <i class="bi bi-chevron-down" style="font-size: 0.8rem;"></i>
                                 </button>
                                 <ul class="dropdown-menu shadow-sm border py-1" style="font-size: 0.8rem; border-radius: 8px; min-width: 140px;">
                                     <li><a class="dropdown-item py-1 px-3" href="javascript:void(0)" onmousedown="event.preventDefault();" onclick="applyFormatBlock('p', 'Paragraph')">Paragraph</a></li>
@@ -753,17 +753,17 @@
                              oninput="handleEditorInput(event)"
                              onkeyup="syncEditor(); updateDetailWordCount();"
                              onpaste="handleEditorPaste(event)"
-                             data-placeholder="Tuliskan rincian kebutuhan perubahan sistem, spesifikasi fitur baru, atau alur kerja yang diinginkan...">{!! old('detail_cr', old('deskripsi_cr', old('deskripsi', !empty($changeRequest) ? $changeRequest->deskripsi : ''))) !!}</div>
+                             data-placeholder="Tuliskan rincian kebutuhan perubahan sistem, spesifikasi fitur baru, atau alur kerja yang diinginkan...">{!! \App\Support\SafeHtml::render(old('detail_cr', old('deskripsi_cr', old('deskripsi', !empty($changeRequest) ? $changeRequest->deskripsi : '')))) !!}</div>
                         <textarea name="detail_cr" id="deskripsi_cr_hidden" class="d-none" maxlength="25000">{{ old('detail_cr', old('deskripsi_cr', old('deskripsi', !empty($changeRequest) ? $changeRequest->deskripsi : ''))) }}</textarea>
                         <textarea name="deskripsi" id="deskripsi_hidden" class="d-none" maxlength="25000">{{ old('deskripsi', old('detail_cr', !empty($changeRequest) ? $changeRequest->deskripsi : '')) }}</textarea>
 
                         {{-- TinyMCE Statusbar at bottom --}}
                         <div class="px-3 py-1.5 border-top d-flex justify-content-between align-items-center text-muted"
-                             style="background: #F8FAFC; font-size: 0.72rem; user-select: none; border-color: #F1F5F9 !important;">
+                             style="background: #F8FAFC; font-size: 0.8rem; user-select: none; border-color: #F1F5F9 !important;">
                             <div class="d-flex align-items-center gap-2">
                                 <span style="color: #64748B; font-weight: 600;">p</span>
                             </div>
-                            <span style="color: #94A3B8; cursor: pointer;" onclick="openHelpModal()" title="Klik untuk bantuan shortcut">Press ⌥0 for help</span>
+                            <span style="color: #64748B; cursor: pointer;" onclick="openHelpModal()" title="Klik untuk bantuan shortcut">Press ⌥0 for help</span>
                             <div class="d-flex align-items-center gap-1" style="color: #64748B;">
                                 <span>Build with</span>
                                 <span class="fw-bold" style="color: #1E293B;">tinyMCE</span>
@@ -793,7 +793,7 @@
                     </div>
                     <span class="fw-bold" style="color: #0F172A; font-size: 0.95rem; letter-spacing: -0.01em;">Dokumen Dan Lainnya</span>
                 </div>
-                <div class="d-none d-sm-block" style="font-size: 0.78rem; color: #64748B; font-weight: 400;">
+                <div class="d-none d-sm-block" style="font-size: 0.8rem; color: #64748B; font-weight: 400;">
                     Lengkapi detail informasi perubahan yang akan diajukan
                 </div>
             </div>
@@ -806,7 +806,7 @@
                     
                     {{-- Left: Dokumen CR Upload (Desain seperti di Verifikasi CR Admin) --}}
                     <div class="col-lg-6 col-12">
-                        <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
+                        <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">
                             Dokumen CR
                         </label>
                         
@@ -822,12 +822,12 @@
                                 <i class="bi bi-cloud-arrow-up-fill"></i> Pilih File
                             </button>
                             
-                            <span id="fileNameDisplay" style="padding: 0 14px; color: #94A3B8; font-size: 0.82rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;">
-                                {{ !empty($changeRequest?->dokumen_fsd) ? basename($changeRequest->dokumen_fsd) : 'Tidak ada file yang dipilih' }}
+                            <span id="fileNameDisplay" style="padding: 0 14px; color: #64748B; font-size: 0.82rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;">
+                                Tidak ada file yang dipilih
                             </span>
                             
                             <button type="button" id="btnRemoveFile" class="btn btn-sm text-danger p-0 me-2 border-0 bg-transparent"
-                                    onclick="removeSelectedFile(event)" title="Hapus file" style="{{ !empty($changeRequest?->dokumen_fsd) ? 'display: inline-block;' : 'display: none;' }} font-size: 1rem; line-height: 1;">
+                                    onclick="removeSelectedFile(event)" title="Hapus file" style="display: none; font-size: 1rem; line-height: 1;">
                                 <i class="bi bi-x-circle-fill"></i>
                             </button>
 
@@ -835,14 +835,26 @@
                                    accept="application/pdf,.pdf"
                                    onchange="handleFileChange(this)">
                         </div>
-                        <div class="text-muted small mt-1" style="font-size: 0.72rem;">
+                        <div class="text-muted small mt-1" style="font-size: 0.8rem;">
                             Hanya file <strong>.pdf</strong> (Maksimal 5 MB, dokumen lain ditolak)
                         </div>
+                        @if(!empty($changeRequest?->dokumen_cr))
+                            <div class="mt-1" style="font-size: 0.82rem;">
+                                <span>Dokumen tersimpan:</span>
+                                <a href="{{ route('change-requests.initial-file', $changeRequest) }}" target="_blank" data-no-i18n>{{ basename($changeRequest->dokumen_cr) }}</a>.
+                                <span>Pilih file baru untuk menggantinya.</span>
+                            </div>
+                        @endif
+                        <label for="dokumen_link" class="form-label fw-bold mt-3 mb-1" style="font-size: 0.8rem; color: #0F172A;">Atau Tautan Google Drive</label>
+                        <input type="url" name="dokumen_link" id="dokumen_link" maxlength="500" class="form-control"
+                               value="{{ old('dokumen_link', $changeRequest->dokumen_link ?? '') }}"
+                               placeholder="https://drive.google.com/..."
+                               style="border: 1.5px solid #CBD5E1; border-radius: 8px; height: 42px; font-size: 0.84rem;">
                     </div>
 
                     {{-- Right: Prioritas CR (Bersebelahan & Sesuai Ukuran 42px) --}}
                     <div class="col-lg-6 col-12">
-                        <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
+                        <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">
                             Prioritas CR <span style="color: #EF4444;">*</span>
                         </label>
 
@@ -876,7 +888,7 @@
                             </div>
 
                         </div>
-                        <div class="form-text small mt-1" style="font-size: 0.72rem; color: #64748B;">
+                        <div class="form-text small mt-1" style="font-size: 0.8rem; color: #64748B;">
                             Tingkat urgensi pengerjaan Change Request.
                         </div>
                     </div>
@@ -885,7 +897,7 @@
 
                 {{-- Row 2: CR Notes --}}
                 <div>
-                    <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
+                    <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">
                         CR Notes <small class="text-muted fw-normal ms-1">(Catatan tambahan atau konteks khusus untuk PM)</small>
                     </label>
                     <textarea name="cr_notes" id="cr_notes" rows="3" class="form-control" maxlength="25000"
@@ -897,6 +909,8 @@
 
             </div>
         </div>
+
+        <p class="mt-3 mb-0 text-end" style="font-size: 0.84rem; color: #475569;">Isian bertanda <span style="color: #DC2626;">*</span> wajib untuk Submit CR. Simpan Draft hanya memerlukan proyek dan nama CR.</p>
 
         {{-- ── 4. Bottom Action Buttons (Outside Cards at Bottom Right) ── --}}
         <div class="d-flex align-items-center justify-content-end gap-3 mt-4 mb-4">
@@ -912,8 +926,8 @@
             {{-- Button 2: Simpan Draft (Yellow/Amber Pill with Checkmark) --}}
             <button type="submit" name="action" value="draft" formnovalidate
                     onclick="prepareDraftSubmit()"
-                    class="btn text-white fw-semibold d-inline-flex align-items-center justify-content-center gap-2"
-                    style="background: #FFC107; border-radius: 8px; font-size: 0.875rem; font-weight: 600; border: none; height: 42px; min-height: 42px; max-height: 42px; line-height: 1; padding: 0 22px; width: auto; white-space: nowrap; transition: transform 0.15s ease, opacity 0.15s ease; box-sizing: border-box;"
+                    class="btn  fw-semibold d-inline-flex align-items-center justify-content-center gap-2"
+                    style="background: #FFC107; color: #1E293B; border-radius: 8px; font-size: 0.875rem; font-weight: 600; border: none; height: 42px; min-height: 42px; max-height: 42px; line-height: 1; padding: 0 22px; width: auto; white-space: nowrap; transition: transform 0.15s ease, opacity 0.15s ease; box-sizing: border-box;"
                     onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
                 <i class="bi bi-check-lg" style="font-size: 1.05rem;"></i>
                 <span>Simpan Draft</span>
@@ -923,7 +937,7 @@
             <button type="submit" name="action" value="submit"
                     onclick="syncEditor()"
                     class="btn text-white fw-semibold d-inline-flex align-items-center justify-content-center gap-2"
-                    style="background: #10B981; border-radius: 8px; font-size: 0.875rem; font-weight: 600; border: none; height: 42px; min-height: 42px; max-height: 42px; line-height: 1; padding: 0 22px; width: auto; white-space: nowrap; transition: transform 0.15s ease, opacity 0.15s ease; box-sizing: border-box;"
+                    style="background: #047857; border-radius: 8px; font-size: 0.875rem; font-weight: 600; border: none; height: 42px; min-height: 42px; max-height: 42px; line-height: 1; padding: 0 22px; width: auto; white-space: nowrap; transition: transform 0.15s ease, opacity 0.15s ease; box-sizing: border-box;"
                     onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
                 <i class="bi bi-check-lg" style="font-size: 1.05rem;"></i>
                 <span>Submit CR</span>
@@ -946,12 +960,12 @@
         <div class="d-flex align-items-center gap-1">
             <button type="button" id="prevYearBtn" class="btn btn-sm p-0 text-muted border d-flex align-items-center justify-content-center"
                     onclick="prevYear(event)" title="Tahun Sebelumnya"
-                    style="width: 24px; height: 24px; border-radius: 6px; border-color: #E2E8F0 !important; background: #FFFFFF; font-size: 0.75rem; font-weight: bold; transition: all 0.15s ease;">
+                    style="width: 24px; height: 24px; border-radius: 6px; border-color: #E2E8F0 !important; background: #FFFFFF; font-size: 0.8rem; font-weight: bold; transition: all 0.15s ease;">
                 &laquo;
             </button>
             <button type="button" id="prevMonthBtn" class="btn btn-sm p-0 text-muted border d-flex align-items-center justify-content-center"
                     onclick="prevMonth(event)" title="Bulan Sebelumnya"
-                    style="width: 24px; height: 24px; border-radius: 6px; border-color: #E2E8F0 !important; background: #FFFFFF; font-size: 0.75rem; font-weight: bold; transition: all 0.15s ease;">
+                    style="width: 24px; height: 24px; border-radius: 6px; border-color: #E2E8F0 !important; background: #FFFFFF; font-size: 0.8rem; font-weight: bold; transition: all 0.15s ease;">
                 &lsaquo;
             </button>
         </div>
@@ -959,40 +973,40 @@
         <div class="d-flex align-items-center gap-1">
             <button type="button" id="nextMonthBtn" class="btn btn-sm p-0 text-muted border d-flex align-items-center justify-content-center"
                     onclick="nextMonth(event)" title="Bulan Berikutnya"
-                    style="width: 24px; height: 24px; border-radius: 6px; border-color: #E2E8F0 !important; background: #FFFFFF; font-size: 0.75rem; font-weight: bold; transition: all 0.15s ease;">
+                    style="width: 24px; height: 24px; border-radius: 6px; border-color: #E2E8F0 !important; background: #FFFFFF; font-size: 0.8rem; font-weight: bold; transition: all 0.15s ease;">
                 &rsaquo;
             </button>
             <button type="button" id="nextYearBtn" class="btn btn-sm p-0 text-muted border d-flex align-items-center justify-content-center"
                     onclick="nextYear(event)" title="Tahun Berikutnya"
-                    style="width: 24px; height: 24px; border-radius: 6px; border-color: #E2E8F0 !important; background: #FFFFFF; font-size: 0.75rem; font-weight: bold; transition: all 0.15s ease;">
+                    style="width: 24px; height: 24px; border-radius: 6px; border-color: #E2E8F0 !important; background: #FFFFFF; font-size: 0.8rem; font-weight: bold; transition: all 0.15s ease;">
                 &raquo;
             </button>
         </div>
     </div>
 
     {{-- Subheader: Min Date Guidance Notice --}}
-    <div id="calendarMinNotice" class="text-center py-0.5 px-2 mb-2 rounded" style="font-size: 0.69rem; background: #F8FAFC; color: #64748B; border: 1px dashed #E2E8F0; display: none;">
+    <div id="calendarMinNotice" class="text-center py-0.5 px-2 mb-2 rounded" style="font-size: 0.8rem; background: #F8FAFC; color: #64748B; border: 1px dashed #E2E8F0; display: none;">
         <i class="bi bi-shield-check text-success me-1"></i><span>Pilih tanggal mulai hari ini</span>
     </div>
 
     {{-- Day names header (Mo, Tu, We, Th, Fr, Sa, Su) --}}
-    <div class="d-grid mb-2 text-center text-muted" style="grid-template-columns: repeat(7, 1fr); font-size: 0.72rem; font-weight: 600; color: #94A3B8;">
+    <div class="d-grid mb-2 text-center text-muted" style="grid-template-columns: repeat(7, 1fr); font-size: 0.8rem; font-weight: 600; color: #64748B;">
         <span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>
     </div>
 
     {{-- Days grid --}}
-    <div id="calendarDaysGrid" class="d-grid text-center" style="grid-template-columns: repeat(7, 1fr); gap: 2px; font-size: 0.78rem;">
+    <div id="calendarDaysGrid" class="d-grid text-center" style="grid-template-columns: repeat(7, 1fr); gap: 2px; font-size: 0.8rem;">
         {{-- Filled by JS --}}
     </div>
 
     {{-- Footer Actions: Cancel and Apply --}}
     <div class="d-flex align-items-center justify-content-end gap-2 mt-3 pt-2 border-top" style="border-color: #F1F5F9 !important;">
         <button type="button" class="btn btn-sm px-3" onclick="closeDatePicker(event)"
-                style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; font-size: 0.76rem; color: #475569; font-weight: 500; height: 28px;">
+                style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; font-size: 0.8rem; color: #475569; font-weight: 500; height: 28px;">
             Cancel
         </button>
         <button type="button" class="btn btn-sm px-3 text-white" onclick="applyDatePicker(event)"
-                style="background: #18181B; border: none; border-radius: 6px; font-size: 0.76rem; font-weight: 600; height: 28px;">
+                style="background: #18181B; border: none; border-radius: 6px; font-size: 0.8rem; font-weight: 600; height: 28px;">
             Apply
         </button>
     </div>
@@ -1126,7 +1140,7 @@
 
 .client-meta-label {
     color: #64748B;
-    font-size: 0.66rem;
+    font-size: 0.8rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.07em;
@@ -1159,7 +1173,7 @@
     border-radius: 6px;
     background: linear-gradient(135deg, #0284C7 0%, #0098EA 100%);
     color: #FFFFFF;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 800;
     letter-spacing: 0.06em;
     box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
@@ -1284,7 +1298,7 @@ input:focus, select:focus, textarea:focus, .form-control:focus {
 
 #editorBody:empty::before {
     content: attr(data-placeholder);
-    color: #94A3B8;
+    color: #64748B;
     pointer-events: none;
     display: block;
 }
@@ -1784,7 +1798,7 @@ input:focus, select:focus, textarea:focus, .form-control:focus {
 
         if (fileNameDisplay) {
             fileNameDisplay.innerText = 'Tidak ada file yang dipilih';
-            fileNameDisplay.style.color = '#94A3B8';
+            fileNameDisplay.style.color = '#64748B';
             fileNameDisplay.style.fontWeight = '500';
         }
         if (box) {
@@ -1854,8 +1868,10 @@ input:focus, select:focus, textarea:focus, .form-control:focus {
         }
     }
 
-    function validateFormBeforeSubmit() {
+    function validateFormBeforeSubmit(event) {
         syncEditor();
+        // Simpan Draft hanya memerlukan proyek dan nama CR.
+        const isDraft = event?.submitter?.value === 'draft';
 
         const projId = document.getElementById('project_id_input')?.value;
         const projName = document.getElementById('nama_project_input')?.value;
@@ -1869,7 +1885,7 @@ input:focus, select:focus, textarea:focus, .form-control:focus {
         const picName = document.getElementById('nama_pic')?.value;
         const picBtn = document.getElementById('picDropdownBtn');
         const hasVisiblePics = document.querySelectorAll('.pic-item:not([style*="display: none"])').length > 0;
-        if (picBtn && hasVisiblePics && !picName) {
+        if (!isDraft && picBtn && hasVisiblePics && !picName) {
             alert('Silakan pilih Nama PIC yang mewakili perusahaan klien sebelum mengirim pengajuan.');
             picBtn.focus();
             return false;
@@ -1885,6 +1901,12 @@ input:focus, select:focus, textarea:focus, .form-control:focus {
         const editor = document.getElementById('editorBody');
         const text = (editor ? (editor.innerText || editor.textContent || '') : '').replace(/\r/g, '').trim();
         const chars = text.length;
+
+        if (!isDraft && chars === 0) {
+            alert('Detail CR wajib diisi sebelum CR diajukan. Gunakan Simpan Draft bila belum selesai.');
+            if (editor) editor.focus();
+            return false;
+        }
 
         if (chars > 25000) {
             alert('Detail CR melebihi batas maksimal 25.000 karakter (saat ini terdeteksi: ' + chars.toLocaleString('id-ID') + ' karakter)!\nHarap kurangi atau ringkas penjelasan Anda sebelum mengirimkan.');
@@ -1933,10 +1955,10 @@ input:focus, select:focus, textarea:focus, .form-control:focus {
 
         if (len >= 155) {
             counterWrap.style.color = '#DC2626';
-            counterWrap.innerHTML = `<span class="badge bg-danger text-white me-1" style="font-size: 0.68rem;"><i class="bi bi-exclamation-triangle-fill me-1"></i>Maksimal 155 Tercapai</span> <span>155 / 155 karakter</span>`;
+            counterWrap.innerHTML = `<span class="badge bg-danger text-white me-1" style="font-size: 0.8rem;"><i class="bi bi-exclamation-triangle-fill me-1"></i>Maksimal 155 Tercapai</span> <span>155 / 155 karakter</span>`;
         } else if (len >= 140) {
             counterWrap.style.color = '#D97706';
-            counterWrap.innerHTML = `<span class="badge bg-warning text-dark me-1" style="font-size: 0.68rem;">Mendekati Batas</span> <span>${len} / 155 karakter</span>`;
+            counterWrap.innerHTML = `<span class="badge bg-warning text-dark me-1" style="font-size: 0.8rem;">Mendekati Batas</span> <span>${len} / 155 karakter</span>`;
         } else {
             counterWrap.style.color = '#64748B';
             counterWrap.innerHTML = `<span>${len}</span> / 155 karakter`;

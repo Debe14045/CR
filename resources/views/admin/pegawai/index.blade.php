@@ -77,7 +77,7 @@
                         aria-expanded="false"
                         style="border: 1px solid #CBD5E1; border-radius: 10px; font-size: 0.85rem; height: 40px; color: #334155; min-width: 160px;">
                     <span>{{ $currentRoleLabel }}</span>
-                    <i class="bi bi-chevron-down" style="font-size: 0.75rem;"></i>
+                    <i class="bi bi-chevron-down" style="font-size: 0.8rem;"></i>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end shadow-sm border py-1" style="border-radius: 8px; font-size: 0.85rem; min-width: 210px;">
                     <li><a class="dropdown-item py-2 {{ empty($roleParam) ? 'active fw-bold' : '' }}" href="{{ request()->fullUrlWithQuery(['role' => null, 'page' => 1]) }}">Semua Role Sistem</a></li>
@@ -107,13 +107,13 @@
             <table class="table mb-0 align-middle" style="border-collapse: separate; border-spacing: 0;">
                 <thead style="background-color: #ECF1F9 !important; --bs-table-bg: #ECF1F9 !important; --bs-table-accent-bg: transparent !important; border-bottom: 1px solid #E2E8F0;">
                     <tr style="background-color: #ECF1F9 !important;">
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 60px; border-bottom: 1px solid #E2E8F0; border-top-left-radius: 14px;">NO</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 150px; border-bottom: 1px solid #E2E8F0;">NIP</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 25%; border-bottom: 1px solid #E2E8F0;">PEGAWAI &amp; JABATAN</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 190px; border-bottom: 1px solid #E2E8F0;">ROLE</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 24%; border-bottom: 1px solid #E2E8F0;">KONTAK</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 110px; border-bottom: 1px solid #E2E8F0;">STATUS</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 110px; border-bottom: 1px solid #E2E8F0; border-top-right-radius: 14px;">AKSI</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 60px; border-bottom: 1px solid #E2E8F0; border-top-left-radius: 14px;">NO</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 150px; border-bottom: 1px solid #E2E8F0;">NIP</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 25%; border-bottom: 1px solid #E2E8F0;">PEGAWAI &amp; JABATAN</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 190px; border-bottom: 1px solid #E2E8F0;">ROLE</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 24%; border-bottom: 1px solid #E2E8F0;">KONTAK</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 110px; border-bottom: 1px solid #E2E8F0;">STATUS</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 110px; border-bottom: 1px solid #E2E8F0; border-top-right-radius: 14px;">AKSI</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -130,7 +130,7 @@
 
                             {{-- 2. NIP --}}
                             <td class="py-3 px-4" style="white-space: nowrap;">
-                                <span class="badge bg-light text-dark border font-monospace px-2 py-1" style="font-size: 0.78rem; letter-spacing: 0.03em;">
+                                <span class="badge bg-light text-dark border font-monospace px-2 py-1" style="font-size: 0.8rem; letter-spacing: 0.03em;">
                                     {{ $pegawai->nip }}
                                 </span>
                             </td>
@@ -141,7 +141,7 @@
                                     <div class="fw-bold text-dark" style="font-size: 0.88rem;">
                                         {{ $pegawai->name }}
                                     </div>
-                                    <div class="text-muted small" style="font-size: 0.76rem;">
+                                    <div class="text-muted small" style="font-size: 0.8rem;">
                                         <i class="bi bi-briefcase me-1"></i>{{ $pegawai->organizationSummary() }}
                                     </div>
                                 </div>
@@ -150,11 +150,11 @@
                             {{-- 4. ROLE --}}
                             <td class="py-3 px-4">
                                 <div class="d-flex align-items-center flex-wrap gap-2">
-                                    <span class="badge px-2 py-1" style="background: {{ $roleMeta['bg'] }}; color: {{ $roleMeta['text'] }}; border: 1px solid {{ $roleMeta['border'] }}; font-size: 0.72rem; font-weight: 700;">
+                                    <span class="badge px-2 py-1" style="background: {{ $roleMeta['bg'] }}; color: {{ $roleMeta['text'] }}; border: 1px solid {{ $roleMeta['border'] }}; font-size: 0.8rem; font-weight: 700;">
                                         <i class="bi {{ $roleMeta['icon'] }} me-1"></i>{{ $roleMeta['label'] }}
                                     </span>
                                     @if($pegawai->role === 'pmh' && $pegawai->user?->can_act_as_pm)
-                                        <span class="badge bg-warning bg-opacity-10 text-dark border border-warning border-opacity-25" style="font-size: 0.62rem;" title="Bisa switch ke dashboard PM">
+                                        <span class="badge bg-warning bg-opacity-10 text-dark border border-warning border-opacity-25" style="font-size: 0.8rem;" title="Bisa switch ke dashboard PM">
                                             <i class="bi bi-arrow-repeat me-1"></i>Can Act as PM
                                         </span>
                                     @endif
@@ -172,17 +172,17 @@
                                 <div class="d-flex justify-content-center align-items-center gap-2">
                                     <a href="{{ route('admin.pegawai.edit', $pegawai) }}"
                                        class="btn btn-sm text-white fw-bold d-inline-flex align-items-center gap-1"
-                                       style="background: #155DFC; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.85rem; border: none; box-shadow: 0 1px 2px rgba(21,93,252,0.25); text-decoration: none;">
-                                        <i class="bi bi-pencil" style="font-size: 0.7rem;"></i>
+                                       style="background: #155DFC; border-radius: 6px; font-size: 0.8rem; padding: 0.35rem 0.85rem; border: none; box-shadow: 0 1px 2px rgba(21,93,252,0.25); text-decoration: none;">
+                                        <i class="bi bi-pencil" style="font-size: 0.8rem;"></i>
                                         <span>Edit</span>
                                     </a>
                                     <form action="{{ route('admin.pegawai.destroy', $pegawai) }}" method="POST" class="m-0"
-                                          onsubmit="return confirm('Apakah Anda yakin ingin menghapus data pegawai {{ $pegawai->name }}?')">
+                                          onsubmit="return confirm({{ \Illuminate\Support\Js::from('Apakah Anda yakin ingin menghapus data pegawai ' . $pegawai->name . '?') }})">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-outline-danger p-0 d-inline-flex align-items-center justify-content-center"
                                                 style="width: 28px; height: 28px; border-radius: 6px;" title="Hapus Pegawai">
-                                            <i class="bi bi-trash3" style="font-size: 0.75rem;"></i>
+                                            <i class="bi bi-trash3" style="font-size: 0.8rem;"></i>
                                         </button>
                                     </form>
                                 </div>
@@ -203,55 +203,8 @@
     </div>
 
     {{-- ── 4. Bottom Pagination matching Figma Semua CR ── --}}
-    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mt-3 px-1 mb-4">
-        <div class="fw-bold text-uppercase" style="font-size: 0.72rem; color: #0F172A; letter-spacing: 0.05em;">
-            TOTAL DATA: {{ $pegawais->total() }}
-        </div>
-        <div class="d-flex align-items-center gap-3">
-            <div class="d-flex align-items-center gap-2">
-                <span class="fw-bold text-uppercase" style="font-size: 0.70rem; color: #0F172A; letter-spacing: 0.04em;">ROWS PER PAGE</span>
-                <div class="dropdown d-inline-block">
-                    <button type="button" class="btn btn-sm bg-white border d-flex align-items-center gap-2 px-2 py-1"
-                            data-bs-toggle="dropdown" aria-expanded="false"
-                            style="border-color: #CBD5E1 !important; border-radius: 4px; font-size: 0.74rem; font-weight: 600; color: #0F172A;">
-                        <span>{{ $pegawais->perPage() }}</span>
-                        <i class="bi bi-chevron-down" style="font-size: 0.65rem;"></i>
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border py-1" style="font-size: 0.76rem; min-width: 65px; border-radius: 6px;">
-                        <li><a class="dropdown-item px-2 py-1 text-center" href="{{ request()->fullUrlWithQuery(['per_page' => 5, 'page' => 1]) }}">5</a></li>
-                        <li><a class="dropdown-item px-2 py-1 text-center" href="{{ request()->fullUrlWithQuery(['per_page' => 10, 'page' => 1]) }}">10</a></li>
-                        <li><a class="dropdown-item px-2 py-1 text-center" href="{{ request()->fullUrlWithQuery(['per_page' => 20, 'page' => 1]) }}">20</a></li>
-                        <li><a class="dropdown-item px-2 py-1 text-center" href="{{ request()->fullUrlWithQuery(['per_page' => 50, 'page' => 1]) }}">50</a></li>
-                    </ul>
-                </div>
-            </div>
-            <div class="fw-bold text-uppercase" style="font-size: 0.70rem; color: #0F172A; letter-spacing: 0.04em;">
-                PAGE {{ $pegawais->currentPage() }} OF {{ max(1, $pegawais->lastPage()) }}
-            </div>
-            <div class="d-flex align-items-center gap-1">
-                {{-- First Page << --}}
-                <a href="{{ $pegawais->url(1) }}" class="btn btn-sm p-0 d-flex align-items-center justify-content-center {{ $pegawais->onFirstPage() ? 'disabled opacity-50' : '' }}"
-                   style="width: 24px; height: 24px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; font-size: 0.70rem; color: #334155; text-decoration: none;">
-                    <i class="bi bi-chevron-double-left" style="font-size: 0.65rem;"></i>
-                </a>
-                {{-- Previous Page < --}}
-                <a href="{{ $pegawais->previousPageUrl() }}" class="btn btn-sm p-0 d-flex align-items-center justify-content-center {{ $pegawais->onFirstPage() ? 'disabled opacity-50' : '' }}"
-                   style="width: 24px; height: 24px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; font-size: 0.70rem; color: #334155; text-decoration: none;">
-                    <i class="bi bi-chevron-left" style="font-size: 0.65rem;"></i>
-                </a>
-                {{-- Next Page > --}}
-                <a href="{{ $pegawais->nextPageUrl() }}" class="btn btn-sm p-0 d-flex align-items-center justify-content-center {{ !$pegawais->hasMorePages() ? 'disabled opacity-50' : '' }}"
-                   style="width: 24px; height: 24px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; font-size: 0.70rem; color: #334155; text-decoration: none;">
-                    <i class="bi bi-chevron-right" style="font-size: 0.65rem;"></i>
-                </a>
-                {{-- Last Page >> --}}
-                <a href="{{ $pegawais->url($pegawais->lastPage()) }}" class="btn btn-sm p-0 d-flex align-items-center justify-content-center {{ !$pegawais->hasMorePages() ? 'disabled opacity-50' : '' }}"
-                   style="width: 24px; height: 24px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; font-size: 0.70rem; color: #334155; text-decoration: none;">
-                    <i class="bi bi-chevron-double-right" style="font-size: 0.65rem;"></i>
-                </a>
-            </div>
-        </div>
-    </div>
+    <x-action-legend :items="['edit', 'delete', 'toggle']" />
+    <x-table-pagination :paginator="$pegawais" />
 
 </div>
 @endsection

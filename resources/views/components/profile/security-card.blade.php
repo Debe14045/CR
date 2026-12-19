@@ -13,7 +13,7 @@
 ══════════════════════════════════════════════════════════════ --}}
 <div class="security-card" style="background: #F0F3F6; border: 1.5px solid #BAE6FD; border-radius: 14px; padding: 20px 24px; box-sizing: border-box; height: 100%;">
     {{-- Card Title in Cyan Uppercase --}}
-    <div style="font-size: 0.72rem; font-weight: 800; color: #0284C7; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 16px;">
+    <div style="font-size: 0.8rem; font-weight: 800; color: #0284C7; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 16px;">
         KEAMANAN
     </div>
 

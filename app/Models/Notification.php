@@ -32,13 +32,12 @@ class Notification extends Model
     {
         if (is_object($user)) {
             $userId = $user->id;
-            $activeRole = session()->isStarted()
-                ? session('active_role', $user->role ?? null)
-                : ($user->role ?? null);
+            $activeRole = $user->activeRole();
 
             return $query->where(function ($q) use ($userId, $activeRole) {
                 $q->where('user_id', $userId);
-                if ($activeRole && $activeRole !== 'pm') {
+                // Notifikasi per peran hanya untuk peran internal; klien & PM selalu per akun.
+                if (in_array($activeRole, [User::ROLE_PMH, User::ROLE_PRESALES, User::ROLE_ADMIN], true)) {
                     $q->orWhere('target_role', $activeRole);
                 }
             });

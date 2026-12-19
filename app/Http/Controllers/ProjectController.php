@@ -13,35 +13,34 @@ class ProjectController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Project::with(['client', 'pm.pegawai', 'pms.pegawai', 'changeRequests']);
+        $query = Project::with(['client', 'pm.pegawai', 'pms.pegawai'])->withCount('changeRequests');
 
-        if ($request->filled('search')) {
-            $search = $request->search;
+        if ($search = $this->searchTerm($request)) {
             $query->where(function ($q) use ($search) {
-                $q->where('kode_proyek', 'like', "%{$search}%")
-                  ->orWhere('nama_proyek', 'like', "%{$search}%")
-                  ->orWhere('deskripsi', 'like', "%{$search}%")
+                $q->whereLike('kode_proyek', "%{$search}%")
+                  ->orWhereLike('nama_proyek', "%{$search}%")
+                  ->orWhereLike('deskripsi', "%{$search}%")
                   ->orWhereHas('client', function ($cq) use ($search) {
-                      $cq->where('company', 'like', "%{$search}%")
-                         ->orWhere('nickname', 'like', "%{$search}%");
+                      $cq->whereLike('company', "%{$search}%")
+                         ->orWhereLike('nickname', "%{$search}%");
                   })
                   ->orWhereHas('pm', function ($pq) use ($search) {
-                      $pq->where('name', 'like', "%{$search}%")
-                         ->orWhere('email', 'like', "%{$search}%");
+                      $pq->whereLike('name', "%{$search}%")
+                         ->orWhereLike('email', "%{$search}%");
                   })
                   ->orWhereHas('pms', function ($pq) use ($search) {
-                      $pq->where('name', 'like', "%{$search}%")
-                         ->orWhere('email', 'like', "%{$search}%");
+                      $pq->whereLike('name', "%{$search}%")
+                         ->orWhereLike('email', "%{$search}%");
                   });
             });
         }
 
         if ($request->filled('client_id')) {
-            $query->where('client_id', $request->client_id);
+            $query->where('client_id', $request->integer('client_id'));
         }
 
         if ($request->filled('pm_id')) {
-            $pmFilterId = $request->pm_id;
+            $pmFilterId = $request->integer('pm_id');
             $query->where(function ($q) use ($pmFilterId) {
                 $q->where('pm_id', $pmFilterId)
                   ->orWhereHas('pms', function ($pq) use ($pmFilterId) {
@@ -50,8 +49,7 @@ class ProjectController extends Controller
             });
         }
 
-        $perPage = (int) $request->input('per_page', 10);
-        $projects = $query->latest()->paginate($perPage)->withQueryString();
+        $projects = $query->latest()->latest('id')->paginate($this->perPage($request))->withQueryString();
         $clients = Client::orderBy('company')->get();
         $pmUsers = User::projectManagers();
 
@@ -95,6 +93,7 @@ class ProjectController extends Controller
                 'kode_proyek' => $kodeProyek,
                 'nama_proyek' => $validated['nama_proyek'],
                 'deskripsi' => $validated['deskripsi'] ?? null,
+                'status' => $validated['status'] ?? Project::STATUS_ACTIVE,
             ]);
 
             $proj->syncPms($pmIds);
@@ -136,6 +135,7 @@ class ProjectController extends Controller
                 'kode_proyek' => strtoupper(trim($validated['kode_proyek'] ?? $project->kode_proyek)),
                 'nama_proyek' => $validated['nama_proyek'],
                 'deskripsi' => $validated['deskripsi'] ?? null,
+                'status' => $validated['status'] ?? $project->status,
             ]);
 
             $project->syncPms($pmIds);
@@ -153,8 +153,18 @@ class ProjectController extends Controller
         $ensureIds = $project ? $project->assignedPms()->pluck('id')->all() : [];
         $eligiblePmIds = User::projectManagers($ensureIds)->pluck('id')->all();
 
+        // Kode disimpan dengan huruf besar, jadi keunikannya juga diperiksa dalam huruf besar.
+        if (is_string($request->input('kode_proyek'))) {
+            $request->merge(['kode_proyek' => strtoupper(trim($request->input('kode_proyek')))]);
+        }
+
         return $request->validate([
-            'client_id' => 'required|exists:clients,id',
+            'client_id' => ['bail', 'required', 'integer', 'exists:clients,id', function (string $attribute, mixed $value, \Closure $fail) use ($project) {
+                // change_requests.client_id menyalin klien proyek; bila diganti, CR lama tetap terlihat oleh klien lama.
+                if ($project && (int) $value !== (int) $project->client_id && $project->changeRequests()->exists()) {
+                    $fail('Klien proyek tidak dapat diganti karena proyek ini sudah memiliki Change Request.');
+                }
+            }],
             'pm_id' => ['required', Rule::in($eligiblePmIds)],
             'pm_id_2' => ['nullable', 'different:pm_id', Rule::in($eligiblePmIds)],
             'kode_proyek' => [
@@ -165,6 +175,7 @@ class ProjectController extends Controller
             ],
             'nama_proyek' => 'required|string|max:150',
             'deskripsi' => 'nullable|string|max:250',
+            'status' => ['nullable', Rule::in([Project::STATUS_ACTIVE, Project::STATUS_DONE])],
         ], [
             'client_id.required' => 'Perusahaan klien pemilik proyek wajib dipilih.',
             'client_id.exists' => 'Perusahaan klien yang dipilih tidak valid.',
@@ -172,9 +183,10 @@ class ProjectController extends Controller
             'pm_id.in' => 'PM utama yang dipilih tidak valid atau bukan Project Manager aktif.',
             'pm_id_2.different' => 'PM ke-2 tidak boleh sama dengan PM utama.',
             'pm_id_2.in' => 'PM ke-2 yang dipilih tidak valid atau bukan Project Manager aktif.',
-            'kode_proyek.unique' => 'Kode proyek ini sudah digunakan. Sistem akan membuat kode unik secara otomatis.',
+            'kode_proyek.unique' => 'Kode proyek ini sudah digunakan. Pakai kode lain, atau kosongkan saat menambah proyek agar dibuat otomatis.',
             'nama_proyek.required' => 'Nama proyek / sistem wajib diisi.',
             'nama_proyek.max' => 'Nama proyek / sistem maksimal 150 karakter.',
+            'status.in' => 'Status proyek harus Aktif atau Selesai.',
             'deskripsi.max' => 'Deskripsi lingkup pekerjaan maksimal 250 karakter.',
         ]);
     }

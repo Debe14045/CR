@@ -33,20 +33,19 @@ class NotificationController extends Controller
         }
 
         // Search query filter
-        if ($request->filled('search')) {
-            $search = trim($request->query('search'));
+        if ($search = $this->searchTerm($request)) {
             $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                  ->orWhere('message', 'like', "%{$search}%")
+                $q->whereLike('title', "%{$search}%")
+                  ->orWhereLike('message', "%{$search}%")
                   ->orWhereHas('changeRequest', function ($crQuery) use ($search) {
-                      $crQuery->where('kode_cr', 'like', "%{$search}%")
-                              ->orWhere('judul', 'like', "%{$search}%");
+                      $crQuery->whereLike('kode_cr', "%{$search}%")
+                              ->orWhereLike('judul', "%{$search}%");
                   });
             });
         }
 
         // Order by latest first
-        $notifications = $query->orderBy('created_at', 'desc')->paginate(12)->withQueryString();
+        $notifications = $query->orderBy('created_at', 'desc')->orderByDesc('id')->paginate(12)->withQueryString();
 
         return view('notifications.index', compact(
             'notifications',
@@ -70,7 +69,18 @@ class NotificationController extends Controller
             $targetUrl = route('change-requests.show', $notification->change_request_id);
         }
 
-        return redirect($targetUrl ?: route('notifications.index'));
+        return redirect()->away($this->localPath($targetUrl) ?? route('notifications.index'));
+    }
+
+    /** Hanya path dan query yang dipakai, sehingga tautan tersimpan tidak bisa membawa pengguna ke situs lain. */
+    private function localPath(?string $url): ?string
+    {
+        $parts = parse_url((string) $url);
+        if (!$parts || empty($parts['path']) || !in_array($parts['scheme'] ?? 'http', ['http', 'https'], true)) {
+            return null;
+        }
+
+        return '/' . ltrim($parts['path'], '/\\') . (isset($parts['query']) ? '?' . $parts['query'] : '');
     }
 
     /**

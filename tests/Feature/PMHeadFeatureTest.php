@@ -2,215 +2,163 @@
 
 namespace Tests\Feature;
 
-use App\Models\ChangeRequest;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\CreatesCrFixtures;
 use Tests\TestCase;
 
 class PMHeadFeatureTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, CreatesCrFixtures;
 
-    private function createPmhUser(): User
+    private User $pmh;
+
+    protected function setUp(): void
     {
-        return User::factory()->create([
-            'name' => 'Maya Sari',
-            'email' => 'pmh@itpi.test',
-            'role' => User::ROLE_PMH,
+        parent::setUp();
+        $this->pmh = $this->makeUser('pmh', ['name' => 'Kepala PM']);
+    }
+
+    public function test_pmh_pages_load(): void
+    {
+        $this->makeCr(['judul' => 'CR Menunggu PMH', 'status' => 'awaiting_pmh']);
+        $this->makeCr(['judul' => 'CR Development PMH', 'status' => 'development']);
+
+        $this->actingAs($this->pmh)->get(route('pmh.dashboard'))->assertOk();
+        $this->actingAs($this->pmh)->get(route('pmh.change-requests'))->assertOk()->assertSee('CR Menunggu PMH');
+        $this->actingAs($this->pmh)->get(route('pmh.persetujuan'))->assertOk();
+        $this->actingAs($this->pmh)->get(route('pmh.development', ['view' => 'development']))->assertOk()->assertSee('CR Development PMH');
+        $this->actingAs($this->pmh)->get(route('pmh.golive'))->assertOk();
+        $this->actingAs($this->pmh)->get(route('pmh.notifications'))->assertRedirect(route('notifications.index'));
+        $this->actingAs($this->pmh)->get(route('profile'))->assertOk();
+    }
+
+    public function test_outstanding_payment_uses_real_invoice_data(): void
+    {
+        $client = $this->makeClient('PT Nusantara Digital');
+        $project = $this->makeProject($client, null, ['nama_proyek' => 'Portal HRIS']);
+        $cr = $this->makeCr(['judul' => 'Modul Absensi Mobile', 'status' => 'golive'], $project);
+
+        $this->makeInvoice($cr, [
+            'term_name' => 'Termin 1',
+            'nominal' => 30000000,
+            'payment_status' => 'pending',
+            'planned_payment_date' => now()->subDays(3)->toDateString(),
         ]);
-    }
-
-    public function test_pmh_can_access_persetujuan_page(): void
-    {
-        $pmh = $this->createPmhUser();
-
-        $response = $this->actingAs($pmh)->get(route('pmh.persetujuan'));
-
-        $response->assertOk();
-        $response->assertSee('Butuh Persetujuan');
-        $response->assertSee('Semua CR');
-        $response->assertSee('CR Aktif');
-        $response->assertSee('CR Selesai');
-        $response->assertSee('NAMA PM');
-    }
-
-    public function test_pmh_can_access_development_page(): void
-    {
-        $pmh = $this->createPmhUser();
-        ChangeRequest::create([
-            'kode_cr' => 'CR-2026-09-0001',
-            'judul' => 'Pengembangan Modul CR',
-            'klien' => 'PT Bank Mandiri',
-            'proyek_terkait' => 'Core Banking',
-            'deskripsi' => 'Pengembangan modul',
-            'tanggal_pengajuan' => now(),
-            'status' => 'development',
-            'prioritas' => 'normal',
+        $this->makeInvoice($cr, [
+            'term_name' => 'Termin 2',
+            'nominal' => 20000000,
+            'payment_status' => 'paid',
+            'actual_payment_date' => now()->toDateString(),
         ]);
-
-        $response = $this->actingAs($pmh)->get(route('pmh.development'));
-
-        $response->assertOk();
-        $response->assertSee('Development');
-    }
-
-    public function test_pmh_can_access_golive_page(): void
-    {
-        $pmh = $this->createPmhUser();
-
-        $response = $this->actingAs($pmh)->get(route('pmh.golive'));
-
-        $response->assertOk();
-        $response->assertSee('GO LIVE');
-    }
-
-    public function test_pmh_can_access_outstanding_payment_page(): void
-    {
-        $pmh = $this->createPmhUser();
-        ChangeRequest::create([
-            'kode_cr' => 'CR-2026-09-0002',
-            'judul' => 'Integrasi Payment Gateway',
-            'klien' => 'PT Delta Solusi',
-            'proyek_terkait' => 'Fintech Solution',
-            'deskripsi' => 'Integrasi payment',
-            'tanggal_pengajuan' => now(),
-            'status' => 'development',
-            'prioritas' => 'normal',
-            'biaya_pengerjaan' => 200000000,
-            'invoicing_status' => 'unpaid',
+        $this->makeInvoice($cr, [
+            'term_name' => 'Termin Batal',
+            'nominal' => 5000000,
+            'payment_status' => 'cancelled',
         ]);
 
-        $response = $this->actingAs($pmh)->get(route('pmh.outstanding-payment'));
+        $res = $this->actingAs($this->pmh)->get(route('pmh.outstanding-payment'));
+        $res->assertOk();
+        $res->assertSee('PT Nusantara Digital');
+        $res->assertSee('Modul Absensi Mobile');
+        $res->assertSee('Portal HRIS');
+        $res->assertDontSee('PT Delta Solusi'); // data mock lama
+        $res->assertDontSee('Termin Batal');
 
-        $response->assertOk();
-        $response->assertSee('OUTSTANDING PAYMENT');
-        $response->assertSee('Total Tagihan');
-        $response->assertSee('Rp. 200.000.000');
-        $response->assertSee('Export Rekap (XLS/PDF)');
-        $response->assertSee('PT Delta Solusi');
-        $response->assertSee('BELUM BAYAR');
+        $metrics = $res->viewData('metrics');
+        $this->assertSame('Rp. 30.000.000', $metrics['total_tagihan']);
+        $this->assertSame(1, $metrics['lewat_jatuh_tempo']);
+        $this->assertSame(1, $metrics['terbayar_bulan_ini']);
+        $this->assertSame(2, $res->viewData('totalData'));
+
+        // Filter status & pencarian
+        $unpaid = $this->actingAs($this->pmh)->get(route('pmh.outstanding-payment', ['status' => 'belum bayar']));
+        $this->assertSame(1, $unpaid->viewData('totalData'));
+        $this->assertSame('BELUM BAYAR', $unpaid->viewData('payments')[0]['status']);
+
+        $paid = $this->actingAs($this->pmh)->get(route('pmh.outstanding-payment', ['status' => 'lunas']));
+        $this->assertSame(1, $paid->viewData('totalData'));
+
+        $search = $this->actingAs($this->pmh)->get(route('pmh.outstanding-payment', ['search' => 'nusantara']));
+        $this->assertSame(2, $search->viewData('totalData'));
+        $none = $this->actingAs($this->pmh)->get(route('pmh.outstanding-payment', ['search' => 'tidak-ada']));
+        $this->assertSame(0, $none->viewData('totalData'));
     }
 
-    public function test_pmh_can_export_outstanding_payment_csv(): void
+    public function test_outstanding_payment_export_contains_database_rows(): void
     {
-        $pmh = $this->createPmhUser();
+        $cr = $this->makeCr(['judul' => 'Integrasi Payment Gateway'], $this->makeProject($this->makeClient('PT Teknologi Andal')));
+        $this->makeInvoice($cr, ['nominal' => 12500000]);
 
-        $response = $this->actingAs($pmh)->get(route('pmh.outstanding-payment.export'));
+        $res = $this->actingAs($this->pmh)->get(route('pmh.outstanding-payment.export'));
+        $res->assertOk();
+        $res->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
 
-        $response->assertOk();
-        $response->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+        $csv = $res->streamedContent();
+        $this->assertStringContainsString('PT Teknologi Andal', $csv);
+        $this->assertStringContainsString('Integrasi Payment Gateway', $csv);
+        $this->assertStringContainsString('12.500.000', $csv);
+        $this->assertStringNotContainsString('PT Delta Solusi', $csv);
     }
 
-    public function test_pmh_can_view_detail_review_sheet(): void
+    public function test_pmh_can_view_review_sheet(): void
     {
-        $pmh = $this->createPmhUser();
-        $cr = ChangeRequest::create([
-            'kode_cr' => 'CR-2026-09-0042',
-            'judul' => 'Integrasi API Pembayaran OVO',
-            'klien' => 'PT Maju Bersama',
-            'proyek_terkait' => 'Sistem E-commerce',
-            'deskripsi' => 'Deskripsi integrasi',
-            'tanggal_pengajuan' => now(),
-            'status' => 'awaiting_pmh',
-            'prioritas' => 'normal',
-        ]);
+        $cr = $this->makeCr(['judul' => 'CR Review Sheet', 'status' => 'awaiting_pmh', 'cr_owner' => 'Rina Owner']);
 
-        $response = $this->actingAs($pmh)->get(route('pmh.review', $cr));
+        $this->actingAs($this->pmh)->get(route('pmh.review', $cr))
+            ->assertOk()
+            ->assertSee('CR Review Sheet')
+            ->assertSee('Rina Owner');
 
-        $response->assertOk();
-        $response->assertSee('Detail Change Request');
-        $response->assertSee('Integrasi API Pembayaran OVO');
-        $response->assertSee('STATUS ALUR CR');
-        $response->assertSee('Approval PM Head');
-        $response->assertSee('Keputusan Approval');
-        $response->assertSee('Tolak');
-        $response->assertSee('Setujui');
+        $this->actingAs($this->pmh)->get(route('change-requests.show', $cr))->assertOk()->assertSee('CR Review Sheet');
     }
 
     public function test_pmh_can_approve_change_request(): void
     {
-        $pmh = $this->createPmhUser();
-        $cr = ChangeRequest::create([
-            'kode_cr' => 'CR-2026-001',
-            'judul' => 'CR to Approve',
-            'klien' => 'Client A',
-            'proyek_terkait' => 'Project A',
-            'deskripsi' => 'Deskripsi',
-            'tanggal_pengajuan' => now(),
-            'status' => 'awaiting_pmh',
-        ]);
+        $pm = $this->makeUser('pm');
+        $cr = $this->makeCr(['status' => 'awaiting_pmh'], $this->makeProject($this->makeClient(), $pm));
 
-        $response = $this->actingAs($pmh)->post(route('pmh.decision', $cr), [
+        $this->actingAs($this->pmh)->post(route('pmh.decision', $cr), [
             'action' => 'approve',
-            'catatan_approval' => 'Sudah diverifikasi dan disetujui.',
-        ]);
+            'catatan_approval' => 'Lanjutkan',
+        ])->assertRedirect(route('change-requests.show', $cr));
 
-        $response->assertRedirect(route('pmh.persetujuan'));
-        $response->assertSessionHas('success');
-        $response->assertSessionHas('cr_action_type', 'approve');
-        $response->assertSessionHas('cr_code', 'CR-2026-001');
-        $cr->refresh();
-        $this->assertSame('validated', $cr->status);
-        $this->assertSame('Maya Sari', $cr->pmh_approved_by);
-        $this->assertNotNull($cr->pmh_approved_at);
+        $fresh = $cr->fresh();
+        $this->assertSame('validated', $fresh->status);
+        $this->assertSame($this->pmh->id, (int) $fresh->pmh_approved_by);
+        $this->assertNotNull($fresh->pmh_approved_at);
+        $this->assertTrue($fresh->isPmhApproved());
+        $this->assertDatabaseHas('notifications', ['change_request_id' => $cr->id, 'user_id' => $pm->id, 'category' => 'Approval PM Head']);
     }
 
-    public function test_pmh_reject_requires_reason_and_updates_status(): void
+    public function test_pmh_reject_requires_reason(): void
     {
-        $pmh = $this->createPmhUser();
-        $cr = ChangeRequest::create([
-            'kode_cr' => 'CR-2026-002',
-            'judul' => 'CR to Reject',
-            'klien' => 'Client B',
-            'proyek_terkait' => 'Project B',
-            'deskripsi' => 'Deskripsi',
-            'tanggal_pengajuan' => now(),
-            'status' => 'awaiting_pmh',
-        ]);
+        $cr = $this->makeCr(['status' => 'awaiting_pmh']);
 
-        // Attempt reject without reason
-        $failResponse = $this->actingAs($pmh)->post(route('pmh.decision', $cr), [
-            'action' => 'reject',
-            'catatan_approval' => '',
-        ]);
-        $failResponse->assertSessionHasErrors(['catatan_approval']);
+        $this->actingAs($this->pmh)->post(route('pmh.decision', $cr), ['action' => 'reject', 'catatan_approval' => '   '])
+            ->assertSessionHas('error');
+        $this->assertSame('awaiting_pmh', $cr->fresh()->status);
 
-        // Success reject with reason
-        $successResponse = $this->actingAs($pmh)->post(route('pmh.decision', $cr), [
-            'action' => 'reject',
-            'catatan_approval' => 'Mohon lengkapi solution paper arsitektur sistem.',
-        ]);
-
-        $successResponse->assertRedirect(route('pmh.persetujuan'));
-        $successResponse->assertSessionHas('warning');
-        $successResponse->assertSessionHas('cr_action_type', 'reject');
-        $successResponse->assertSessionHas('cr_code', 'CR-2026-002');
-        $cr->refresh();
-        $this->assertSame('revision_needed', $cr->status);
-        $this->assertSame('Mohon lengkapi solution paper arsitektur sistem.', $cr->reject_reason);
+        $this->actingAs($this->pmh)->post(route('pmh.decision', $cr), ['action' => 'reject', 'catatan_approval' => 'Scope belum jelas'])
+            ->assertSessionHas('warning');
+        $fresh = $cr->fresh();
+        $this->assertSame('ditolak', $fresh->status);
+        $this->assertSame('Scope belum jelas', $fresh->reject_reason);
     }
 
-    public function test_client_cannot_access_pmh_routes(): void
+    public function test_approve_pmh_endpoint(): void
     {
-        $client = User::factory()->create(['role' => User::ROLE_CLIENT]);
+        $cr = $this->makeCr(['status' => 'awaiting_pmh']);
 
-        $response = $this->actingAs($client)->get(route('pmh.persetujuan'));
-
-        $response->assertForbidden();
+        $this->actingAs($this->pmh)->post(route('change-requests.approve-pmh', $cr), ['catatan_approval' => 'OK'])
+            ->assertSessionHas('success');
+        $this->assertSame('validated', $cr->fresh()->status);
     }
 
-    public function test_user_can_access_profile_page(): void
+    public function test_non_pmh_cannot_access_pmh_area(): void
     {
-        $pmh = $this->createPmhUser();
-
-        $response = $this->actingAs($pmh)->get(route('profile'));
-
-        $response->assertOk();
-        $response->assertSee('Profile');
-        $response->assertSee('INFORMASI AKUN');
-        $response->assertSee('GANTI PASSWORD');
-        $response->assertSee('PREFERENSI');
-        $response->assertSee('PROJECT YANG DITANGANI');
+        $this->actingAs($this->makeClientUser())->get(route('pmh.persetujuan'))->assertForbidden();
+        $this->actingAs($this->makeUser('presales'))->get(route('pmh.outstanding-payment'))->assertForbidden();
+        $this->actingAs($this->makeUser('pm'))->get(route('pmh.outstanding-payment.export'))->assertForbidden();
     }
 }
-

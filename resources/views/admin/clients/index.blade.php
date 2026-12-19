@@ -72,13 +72,13 @@
             <table class="table mb-0 align-middle" style="border-collapse: separate; border-spacing: 0;">
                 <thead style="background-color: #ECF1F9 !important; --bs-table-bg: #ECF1F9 !important; --bs-table-accent-bg: transparent !important; border-bottom: 1px solid #E2E8F0;">
                     <tr style="background-color: #ECF1F9 !important;">
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 60px; border-bottom: 1px solid #E2E8F0; border-top-left-radius: 14px;">NO</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 25%; border-bottom: 1px solid #E2E8F0;">NAMA PERUSAHAAN</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 25%; border-bottom: 1px solid #E2E8F0;">ALAMAT</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 13%; border-bottom: 1px solid #E2E8F0;">AKUN PIC</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 13%; border-bottom: 1px solid #E2E8F0;">PROYEK</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 12%; border-bottom: 1px solid #E2E8F0;">TOTAL CR</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 110px; border-bottom: 1px solid #E2E8F0; border-top-right-radius: 14px;">AKSI</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 60px; border-bottom: 1px solid #E2E8F0; border-top-left-radius: 14px;">NO</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 25%; border-bottom: 1px solid #E2E8F0;">NAMA PERUSAHAAN</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 25%; border-bottom: 1px solid #E2E8F0;">ALAMAT</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 13%; border-bottom: 1px solid #E2E8F0;">AKUN PIC</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 13%; border-bottom: 1px solid #E2E8F0;">PROYEK</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 12%; border-bottom: 1px solid #E2E8F0;">TOTAL CR</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 110px; border-bottom: 1px solid #E2E8F0; border-top-right-radius: 14px;">AKSI</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -99,10 +99,10 @@
                                         {{ $client->company }}
                                     </a>
                                     @if($client->nickname)
-                                        <span class="badge bg-light text-primary border ms-1" style="font-size: 0.70rem; border-radius: 6px;">{{ $client->nickname }}</span>
+                                        <span class="badge bg-light text-primary border ms-1" style="font-size: 0.8rem; border-radius: 6px;">{{ $client->nickname }}</span>
                                     @endif
                                 </div>
-                                <div class="text-muted" style="font-size: 0.72rem; margin-top: 2px;">
+                                <div class="text-muted" style="font-size: 0.8rem; margin-top: 2px;">
                                     Terdaftar {{ $client->created_at ? $client->created_at->format('d M Y') : '-' }}
                                 </div>
                             </td>
@@ -115,7 +115,7 @@
                                         <span>{{ $client->address }}</span>
                                     </div>
                                 @else
-                                    <span class="text-muted fst-italic" style="font-size: 0.78rem;">Alamat belum diisi</span>
+                                    <span class="text-muted fst-italic" style="font-size: 0.8rem;">Alamat belum diisi</span>
                                 @endif
                             </td>
 
@@ -126,10 +126,10 @@
                             <td class="py-3 px-4 text-center" style="white-space: nowrap;">
                                 <a href="{{ route('admin.clients.show', $client) }}"
                                    class="btn btn-sm text-white fw-bold d-inline-flex align-items-center gap-1"
-                                   style="background: #155DFC; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.95rem; border: none; box-shadow: 0 1px 2px rgba(21,93,252,0.25); text-decoration: none; transition: opacity 0.15s ease;"
+                                   style="background: #155DFC; border-radius: 6px; font-size: 0.8rem; padding: 0.35rem 0.95rem; border: none; box-shadow: 0 1px 2px rgba(21,93,252,0.25); text-decoration: none; transition: opacity 0.15s ease;"
                                    onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
                                     <span>Detail</span>
-                                    <i class="bi bi-chevron-right" style="font-size: 0.65rem; font-weight: 700;"></i>
+                                    <i class="bi bi-chevron-right" style="font-size: 0.8rem; font-weight: 700;"></i>
                                 </a>
                             </td>
                         </tr>
@@ -148,55 +148,8 @@
     </div>
 
     {{-- ── 4. Bottom Pagination matching Figma Semua CR ── --}}
-    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mt-3 px-1 mb-4">
-        <div class="fw-bold text-uppercase" style="font-size: 0.72rem; color: #0F172A; letter-spacing: 0.05em;">
-            TOTAL DATA: {{ $clients->total() }}
-        </div>
-        <div class="d-flex align-items-center gap-3">
-            <div class="d-flex align-items-center gap-2">
-                <span class="fw-bold text-uppercase" style="font-size: 0.70rem; color: #0F172A; letter-spacing: 0.04em;">ROWS PER PAGE</span>
-                <div class="dropdown d-inline-block">
-                    <button type="button" class="btn btn-sm bg-white border d-flex align-items-center gap-2 px-2 py-1"
-                            data-bs-toggle="dropdown" aria-expanded="false"
-                            style="border-color: #CBD5E1 !important; border-radius: 4px; font-size: 0.74rem; font-weight: 600; color: #0F172A;">
-                        <span>{{ $clients->perPage() }}</span>
-                        <i class="bi bi-chevron-down" style="font-size: 0.65rem;"></i>
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border py-1" style="font-size: 0.76rem; min-width: 65px; border-radius: 6px;">
-                        <li><a class="dropdown-item px-2 py-1 text-center" href="{{ request()->fullUrlWithQuery(['per_page' => 5, 'page' => 1]) }}">5</a></li>
-                        <li><a class="dropdown-item px-2 py-1 text-center" href="{{ request()->fullUrlWithQuery(['per_page' => 10, 'page' => 1]) }}">10</a></li>
-                        <li><a class="dropdown-item px-2 py-1 text-center" href="{{ request()->fullUrlWithQuery(['per_page' => 20, 'page' => 1]) }}">20</a></li>
-                        <li><a class="dropdown-item px-2 py-1 text-center" href="{{ request()->fullUrlWithQuery(['per_page' => 50, 'page' => 1]) }}">50</a></li>
-                    </ul>
-                </div>
-            </div>
-            <div class="fw-bold text-uppercase" style="font-size: 0.70rem; color: #0F172A; letter-spacing: 0.04em;">
-                PAGE {{ $clients->currentPage() }} OF {{ max(1, $clients->lastPage()) }}
-            </div>
-            <div class="d-flex align-items-center gap-1">
-                {{-- First Page << --}}
-                <a href="{{ $clients->url(1) }}" class="btn btn-sm p-0 d-flex align-items-center justify-content-center {{ $clients->onFirstPage() ? 'disabled opacity-50' : '' }}"
-                   style="width: 24px; height: 24px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; font-size: 0.70rem; color: #334155; text-decoration: none;">
-                    <i class="bi bi-chevron-double-left" style="font-size: 0.65rem;"></i>
-                </a>
-                {{-- Previous Page < --}}
-                <a href="{{ $clients->previousPageUrl() }}" class="btn btn-sm p-0 d-flex align-items-center justify-content-center {{ $clients->onFirstPage() ? 'disabled opacity-50' : '' }}"
-                   style="width: 24px; height: 24px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; font-size: 0.70rem; color: #334155; text-decoration: none;">
-                    <i class="bi bi-chevron-left" style="font-size: 0.65rem;"></i>
-                </a>
-                {{-- Next Page > --}}
-                <a href="{{ $clients->nextPageUrl() }}" class="btn btn-sm p-0 d-flex align-items-center justify-content-center {{ !$clients->hasMorePages() ? 'disabled opacity-50' : '' }}"
-                   style="width: 24px; height: 24px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; font-size: 0.70rem; color: #334155; text-decoration: none;">
-                    <i class="bi bi-chevron-right" style="font-size: 0.65rem;"></i>
-                </a>
-                {{-- Last Page >> --}}
-                <a href="{{ $clients->url($clients->lastPage()) }}" class="btn btn-sm p-0 d-flex align-items-center justify-content-center {{ !$clients->hasMorePages() ? 'disabled opacity-50' : '' }}"
-                   style="width: 24px; height: 24px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; font-size: 0.70rem; color: #334155; text-decoration: none;">
-                    <i class="bi bi-chevron-double-right" style="font-size: 0.65rem;"></i>
-                </a>
-            </div>
-        </div>
-    </div>
+    <x-action-legend :items="['detail']" />
+    <x-table-pagination :paginator="$clients" />
 
 </div>
 @endsection

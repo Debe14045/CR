@@ -61,7 +61,7 @@
                     @php
                         $pctWidth = $totalDonut > 0 ? (($stage['count'] / $totalDonutCalc) * 100) : 0;
                     @endphp
-                    <div class="d-flex align-items-center" style="font-size: 0.78rem;">
+                    <div class="d-flex align-items-center" style="font-size: 0.8rem;">
                         <span class="d-inline-flex align-items-center gap-2" style="width: 76px; flex-shrink: 0; font-weight: 600; color: #475569;">
                             <span style="width: 7px; height: 7px; border-radius: 50%; background: {{ $stage['color'] }}; flex-shrink: 0;"></span>
                             <span data-i18n="{{ $stage['i18n'] }}">{{ $stage['label'] }}</span>

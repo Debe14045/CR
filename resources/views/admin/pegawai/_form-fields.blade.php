@@ -40,7 +40,7 @@
             </div>
             <span class="fw-bold" style="color: #0F172A; font-size: 0.95rem; letter-spacing: -0.01em;">1. Data Identitas Pegawai</span>
         </div>
-        <div class="d-none d-sm-block" style="font-size: 0.78rem; color: #64748B; font-weight: 400;">
+        <div class="d-none d-sm-block" style="font-size: 0.8rem; color: #64748B; font-weight: 400;">
             Informasi kepegawaian internal PT. ITPI Technology
         </div>
     </div>
@@ -62,7 +62,7 @@
         <div class="card-pegawai-identity-grid mb-3">
             {{-- Col 1: NIP --}}
             <div>
-                <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
+                <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.8rem; color: #0F172A;">
                     Nomor Induk Pegawai (NIP) <span style="color: #EF4444;">*</span>
                 </label>
                 <input type="text" name="nip" maxlength="50" class="form-control font-monospace text-uppercase @error('nip') is-invalid @enderror"
@@ -76,7 +76,7 @@
 
             {{-- Col 2: Nama Lengkap --}}
             <div>
-                <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
+                <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.8rem; color: #0F172A;">
                     Nama Lengkap <span style="color: #EF4444;">*</span>
                 </label>
                 <input type="text" name="name" maxlength="50" class="form-control @error('name') is-invalid @enderror"
@@ -90,7 +90,7 @@
 
             {{-- Col 3: Email Pegawai --}}
             <div>
-                <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
+                <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.8rem; color: #0F172A;">
                     Email Pegawai <span style="color: #EF4444;">*</span>
                 </label>
                 <input type="email" name="email" id="pegawaiEmailInput" maxlength="255"
@@ -100,7 +100,7 @@
                        oninput="validatePegawaiEmail(this)"
                        onblur="validatePegawaiEmail(this)"
                        style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
-                <div class="invalid-email-alert text-danger small mt-1" id="pegawaiEmailError" style="display: none; font-size: 0.74rem;">
+                <div class="invalid-email-alert text-danger small mt-1" id="pegawaiEmailError" style="display: none; font-size: 0.8rem;">
                     <i class="bi bi-exclamation-triangle-fill me-1"></i>Format email tidak valid.
                 </div>
                 @error('email')
@@ -110,7 +110,7 @@
 
             {{-- Col 4: Nomor WhatsApp / HP --}}
             <div>
-                <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
+                <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.8rem; color: #0F172A;">
                     Nomor WhatsApp / HP <span style="color: #EF4444;">*</span>
                 </label>
                 <input type="text" name="phone" id="pegawaiPhoneInput" maxlength="19" class="form-control @error('phone') is-invalid @enderror"
@@ -154,7 +154,7 @@
         <div class="card-pegawai-org-grid mb-2">
             {{-- Col 1: Divisi --}}
             <div class="org-field-col">
-                <label for="pegawaiDivisiSelect" class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
+                <label for="pegawaiDivisiSelect" class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.8rem; color: #0F172A;">
                     Divisi <span class="org-req-star" style="color: #EF4444;">*</span><span class="org-opt-hint text-muted fw-normal small" style="display: none;">(Opsional)</span>
                 </label>
                 <select name="divisi" id="pegawaiDivisiSelect"
@@ -170,7 +170,7 @@
 
             {{-- Col 2: Departemen --}}
             <div class="org-field-col">
-                <label for="pegawaiDepartemenSelect" class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
+                <label for="pegawaiDepartemenSelect" class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.8rem; color: #0F172A;">
                     Departemen <span class="org-req-star" style="color: #EF4444;">*</span><span class="org-opt-hint text-muted fw-normal small" style="display: none;">(Opsional)</span>
                 </label>
                 <select name="departemen" id="pegawaiDepartemenSelect"
@@ -186,7 +186,7 @@
 
             {{-- Col 3: Jabatan (Pilih Jabatan) --}}
             <div class="org-field-col">
-                <label for="pegawaiPositionSelect" class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
+                <label for="pegawaiPositionSelect" class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.8rem; color: #0F172A;">
                     Jabatan <span class="org-req-star" style="color: #EF4444;">*</span><span class="org-opt-hint text-muted fw-normal small" style="display: none;">(Opsional)</span>
                 </label>
                 <select name="position" id="pegawaiPositionSelect"
@@ -202,7 +202,7 @@
 
             {{-- Col 4: Alamat Domisili (Satu Baris dengan Pilih Jabatan) --}}
             <div>
-                <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
+                <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.8rem; color: #0F172A;">
                     Alamat Domisili <span class="text-muted fw-normal small">(Opsional)</span>
                 </label>
                 <input type="text" name="address" maxlength="255" class="form-control @error('address') is-invalid @enderror"
@@ -216,11 +216,11 @@
         </div>
 
         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-1">
-            <span class="text-muted small" style="font-size: 0.73rem;">
+            <span class="text-muted small" style="font-size: 0.8rem;">
                 <i class="bi bi-info-circle me-1 text-primary"></i>Penempatan: Pilih minimal salah satu dari <strong>Divisi</strong>, <strong>Departemen</strong>, atau <strong>Jabatan</strong>.
             </span>
             @if($hasOrgError)
-                <span class="text-danger small fw-semibold" style="font-size: 0.76rem;">
+                <span class="text-danger small fw-semibold" style="font-size: 0.8rem;">
                     {{ $errors->first('divisi') ?: ($errors->first('departemen') ?: $errors->first('position')) }}
                 </span>
             @endif
@@ -238,7 +238,7 @@
             </div>
             <span class="fw-bold" style="color: #0F172A; font-size: 0.95rem; letter-spacing: -0.01em;">2. Role Sistem &amp; Akses Login</span>
         </div>
-        <div class="d-none d-sm-block" style="font-size: 0.78rem; color: #64748B; font-weight: 400;">
+        <div class="d-none d-sm-block" style="font-size: 0.8rem; color: #64748B; font-weight: 400;">
             Opsional — pilih role hanya jika pegawai diberikan akses login ke sistem CR
         </div>
     </div>
@@ -249,7 +249,7 @@
             </label>
             <button type="button" id="clearRoleBtn" onclick="clearSelectedRole()"
                     class="btn btn-sm btn-outline-secondary py-1 px-2.5"
-                    style="font-size: 0.74rem; border-radius: 6px; {{ $hasSelectedRole ? '' : 'display: none;' }}">
+                    style="font-size: 0.8rem; border-radius: 6px; {{ $hasSelectedRole ? '' : 'display: none;' }}">
                 <i class="bi bi-x-circle me-1"></i>Kosongkan Role (Non-Login)
             </button>
         </div>
@@ -294,7 +294,7 @@
             <label class="role-card" data-role-card>
                 <div>
                     <div class="d-flex align-items-center justify-content-between mb-2">
-                        <span class="badge bg-success" style="font-size: 0.72rem; font-weight: 700; padding: 4px 8px; border-radius: 6px;">PM</span>
+                        <span class="badge bg-success" style="font-size: 0.8rem; font-weight: 700; padding: 4px 8px; border-radius: 6px;">PM</span>
                         <input type="radio" name="role" value="pm" class="form-check-input m-0 role-radio"
                                {{ $selectedRole === 'pm' ? 'checked' : '' }} onchange="syncRoleState()"
                                style="cursor: pointer; width: 1.15rem; height: 1.15rem;">
@@ -302,7 +302,7 @@
                     <div class="fw-bold text-dark" style="font-size: 0.86rem; letter-spacing: -0.01em;">
                         Project Manager
                     </div>
-                    <div class="text-secondary small mt-1" style="font-size: 0.73rem; line-height: 1.38; color: #64748B;">
+                    <div class="text-secondary small mt-1" style="font-size: 0.8rem; line-height: 1.38; color: #64748B;">
                         Verifikasi CR, Solution Paper, estimasi mandays, Dev Board &amp; Berita Acara.
                     </div>
                 </div>
@@ -312,7 +312,7 @@
             <label class="role-card" data-role-card>
                 <div>
                     <div class="d-flex align-items-center justify-content-between mb-2">
-                        <span class="badge bg-danger" style="font-size: 0.72rem; font-weight: 700; padding: 4px 8px; border-radius: 6px;">PMH</span>
+                        <span class="badge bg-danger" style="font-size: 0.8rem; font-weight: 700; padding: 4px 8px; border-radius: 6px;">PMH</span>
                         <input type="radio" name="role" value="pmh" class="form-check-input m-0 role-radio" id="rolePmhInput"
                                {{ $selectedRole === 'pmh' ? 'checked' : '' }} onchange="syncRoleState()"
                                style="cursor: pointer; width: 1.15rem; height: 1.15rem;">
@@ -320,7 +320,7 @@
                     <div class="fw-bold text-dark" style="font-size: 0.86rem; letter-spacing: -0.01em;">
                         PM Head
                     </div>
-                    <div class="text-secondary small mt-1" style="font-size: 0.73rem; line-height: 1.38; color: #64748B;">
+                    <div class="text-secondary small mt-1" style="font-size: 0.8rem; line-height: 1.38; color: #64748B;">
                         Validasi &amp; approval resmi CR, monitoring outstanding payment, validasi Go-Live.
                     </div>
                 </div>
@@ -330,7 +330,7 @@
             <label class="role-card" data-role-card>
                 <div>
                     <div class="d-flex align-items-center justify-content-between mb-2">
-                        <span class="badge bg-primary" style="font-size: 0.72rem; font-weight: 700; padding: 4px 8px; border-radius: 6px;">Presales</span>
+                        <span class="badge bg-primary" style="font-size: 0.8rem; font-weight: 700; padding: 4px 8px; border-radius: 6px;">Presales</span>
                         <input type="radio" name="role" value="presales" class="form-check-input m-0 role-radio"
                                {{ $selectedRole === 'presales' ? 'checked' : '' }} onchange="syncRoleState()"
                                style="cursor: pointer; width: 1.15rem; height: 1.15rem;">
@@ -338,7 +338,7 @@
                     <div class="fw-bold text-dark" style="font-size: 0.86rem; letter-spacing: -0.01em;">
                         Presales Engineer
                     </div>
-                    <div class="text-secondary small mt-1" style="font-size: 0.73rem; line-height: 1.38; color: #64748B;">
+                    <div class="text-secondary small mt-1" style="font-size: 0.8rem; line-height: 1.38; color: #64748B;">
                         Penyusunan penawaran harga/quotation CR, pipeline CR &amp; review teknis.
                     </div>
                 </div>
@@ -348,7 +348,7 @@
             <label class="role-card" data-role-card>
                 <div>
                     <div class="d-flex align-items-center justify-content-between mb-2">
-                        <span class="badge text-white" style="background: #4F46E5; font-size: 0.72rem; font-weight: 700; padding: 4px 8px; border-radius: 6px;">Admin</span>
+                        <span class="badge text-white" style="background: #4F46E5; font-size: 0.8rem; font-weight: 700; padding: 4px 8px; border-radius: 6px;">Admin</span>
                         <input type="radio" name="role" value="admin" class="form-check-input m-0 role-radio"
                                {{ $selectedRole === 'admin' ? 'checked' : '' }} onchange="syncRoleState()"
                                style="cursor: pointer; width: 1.15rem; height: 1.15rem;">
@@ -356,7 +356,7 @@
                     <div class="fw-bold text-dark" style="font-size: 0.86rem; letter-spacing: -0.01em;">
                         Administrator
                     </div>
-                    <div class="text-secondary small mt-1" style="font-size: 0.73rem; line-height: 1.38; color: #64748B;">
+                    <div class="text-secondary small mt-1" style="font-size: 0.8rem; line-height: 1.38; color: #64748B;">
                         Master data perusahaan klien, pembuatan data pegawai &amp; master proyek.
                     </div>
                 </div>
@@ -372,7 +372,7 @@
                     <label class="form-check-label fw-bold text-dark" for="canActAsPmCheck" style="font-size: 0.84rem;">
                         Izinkan bertindak sebagai Project Manager (Fitur Switch Role)
                     </label>
-                    <div class="text-muted small" style="font-size: 0.75rem;">
+                    <div class="text-muted small" style="font-size: 0.8rem;">
                         Jika dicentang, PM Head dapat beralih peran ke Dashboard PM untuk mengisi analisis teknis atau mengelola status secara langsung.
                     </div>
                 </div>
@@ -385,14 +385,13 @@
                 <div class="alert d-flex align-items-start gap-2 mb-0" style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; color: #1E3A8A; font-size: 0.82rem;">
                     <i class="bi bi-shield-check text-primary mt-1 flex-shrink-0"></i>
                     <div>
-                        <strong>Akun Login Web Aktif:</strong> Email pada <em>Data Identitas Pegawai</em> di atas akan dipakai untuk login ke web dengan password default
-                        <code class="px-2 py-1 rounded" style="background: #DBEAFE; color: #1D4ED8; font-weight: 700;">{{ \App\Models\User::DEFAULT_PASSWORD }}</code> (dapat diubah pegawai di menu Profil setelah login).
+                        <strong>Akun Login Web Aktif:</strong> Email pada <em>Data Identitas Pegawai</em> di atas akan dipakai untuk login ke web. Password awal dibuat acak oleh sistem dan ditampilkan sekali setelah data disimpan (dapat diubah pegawai di menu Profil setelah login).
                     </div>
                 </div>
             @else
                 <div class="row g-3">
                     <div class="col-md-6 col-12">
-                        <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
+                        <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">
                             Ubah Password Baru <span class="text-muted fw-normal small">(Kosongkan jika tidak diubah)</span>
                         </label>
                         <input type="password" name="password" id="pegawaiPasswordInput" maxlength="255"
@@ -400,8 +399,8 @@
                                placeholder="Kosongkan jika mempertahankan password lama"
                                value=""
                                style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
-                        <div class="form-text small" style="font-size: 0.74rem; color: #64748B;">
-                            Isi minimal 6 karakter hanya jika ingin mereset password akun ini.
+                        <div class="form-text small" style="font-size: 0.8rem; color: #64748B;">
+                            Isi minimal 8 karakter hanya jika ingin mereset password akun ini.
                         </div>
                         @error('password')
                             <div class="invalid-feedback">{{ $message }}</div>
@@ -477,8 +476,8 @@
         <div class="d-flex flex-column flex-sm-row align-items-center justify-content-center gap-3 w-100">
             {{-- Tombol 1: Pilih Role (Warna Kuning) --}}
             <button type="button" onclick="focusRoleSelection()"
-                    class="btn text-white fw-semibold d-inline-flex align-items-center justify-content-center gap-1"
-                    style="background: #FFC107; border-radius: 8px; height: 42px; font-size: 0.85rem; border: none; padding: 0 22px; width: auto; white-space: nowrap; transition: opacity 0.15s ease;"
+                    class="btn  fw-semibold d-inline-flex align-items-center justify-content-center gap-1"
+                    style="background: #FFC107; color: #1E293B; border-radius: 8px; height: 42px; font-size: 0.85rem; border: none; padding: 0 22px; width: auto; white-space: nowrap; transition: opacity 0.15s ease;"
                     onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
                 <i class="bi bi-shield-plus" style="font-size: 1rem;"></i>
                 <span>Pilih Role</span>
@@ -487,7 +486,7 @@
             {{-- Tombol 2: Simpan Tanpa Role (Warna Hijau) --}}
             <button type="button" onclick="confirmSubmitWithoutRole()"
                     class="btn text-white fw-semibold d-inline-flex align-items-center justify-content-center gap-1"
-                    style="background: #10B981; border-radius: 8px; height: 42px; font-size: 0.85rem; border: none; padding: 0 22px; width: auto; white-space: nowrap; transition: opacity 0.15s ease;"
+                    style="background: #047857; border-radius: 8px; height: 42px; font-size: 0.85rem; border: none; padding: 0 22px; width: auto; white-space: nowrap; transition: opacity 0.15s ease;"
                     onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
                 <i class="bi bi-check-lg" style="font-size: 1.05rem;"></i>
                 <span>Simpan Tanpa Role</span>

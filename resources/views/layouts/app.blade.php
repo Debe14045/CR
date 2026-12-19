@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="UTF-8">
     <title>@yield('title', 'CR Manager • Monitoring Change Request')</title>
@@ -18,7 +18,10 @@
             'presales' => ['brand' => '#0063D7', 'brand_dark' => '#02376A', 'soft' => '#EFF6FF', 'border' => '#BFDBFE', 'icon' => 'bi-briefcase-fill', 'label' => 'Presales', 'desc' => 'Presales Dashboard & Pipeline CR'],
             'admin'    => ['brand' => '#4F46E5', 'brand_dark' => '#4338CA', 'soft' => '#EEF2FF', 'border' => '#C7D2FE', 'icon' => 'bi-gear-wide-connected', 'label' => 'Administrator', 'desc' => 'Master Data (Client, Pegawai, Status)'],
         ];
-        $currentRole = session('active_role', auth()->user()?->role ?? 'guest');
+        $currentRole = auth()->user()?->activeRole() ?? 'guest';
+        // Dihitung sekali untuk sidebar, inbox, dan lonceng.
+        $unreadNotifs = auth()->check() ? \App\Models\Notification::forUser(auth()->user())->latest()->take(4)->get() : collect();
+        $unreadNotifsCount = auth()->check() ? \App\Models\Notification::forUser(auth()->user())->unread()->count() : 0;
         $rm = $roleMeta[$currentRole] ?? ['brand' => '#007DFF', 'brand_dark' => '#0062CC', 'soft' => '#EFF6FF', 'border' => '#BFDBFE', 'icon' => 'bi-person', 'label' => 'Tamu', 'desc' => 'Akses Publik'];
         $currentRouteName = Route::currentRouteName() ?? '';
     @endphp
@@ -209,7 +212,7 @@
         }
 
         .topbar-search-input::placeholder {
-            color: #94A3B8 !important;
+            color: #64748B !important;
             opacity: 1 !important;
         }
 
@@ -308,7 +311,7 @@
         }
 
         .sidebar-brand .brand-sub {
-            font-size: 0.68rem;
+            font-size: 0.8rem;
             font-weight: 500;
             color: var(--sidebar-text-muted);
             text-transform: uppercase;
@@ -331,7 +334,7 @@
         .sidebar-nav::-webkit-scrollbar-thumb { background: var(--sidebar-border); border-radius: 4px; }
 
         .nav-section-label {
-            font-size: 0.62rem;
+            font-size: 0.8rem;
             font-weight: 700;
             letter-spacing: 0.1em;
             text-transform: uppercase;
@@ -390,7 +393,7 @@
             margin-left: auto;
             background: #EF4444;
             color: #fff;
-            font-size: 0.65rem;
+            font-size: 0.8rem;
             font-weight: 700;
             padding: 0.15rem 0.45rem;
             border-radius: 999px;
@@ -447,7 +450,7 @@
 
         .nav-group-toggle .toggle-chevron {
             margin-left: auto;
-            font-size: 0.75rem;
+            font-size: 0.8rem;
             transition: transform 0.2s ease;
             opacity: 0.6;
         }
@@ -525,7 +528,7 @@
         }
 
         .sidebar-user-role {
-            font-size: 0.68rem;
+            font-size: 0.8rem;
             font-weight: 500;
             color: var(--sidebar-text-muted);
             white-space: nowrap;
@@ -545,7 +548,7 @@
             gap: 0.4rem;
             padding: 0.42rem 0.6rem;
             border-radius: 7px;
-            font-size: 0.75rem;
+            font-size: 0.8rem;
             font-weight: 600;
             border: 1px solid var(--sidebar-border);
             background: var(--sidebar-hover-bg);
@@ -627,7 +630,7 @@
         }
 
         .topbar-page-sub {
-            font-size: 0.72rem;
+            font-size: 0.8rem;
             color: var(--muted);
             font-weight: 500;
         }
@@ -687,7 +690,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 0.75rem;
+            font-size: 0.8rem;
             overflow: hidden;
             flex-shrink: 0;
         }
@@ -703,7 +706,7 @@
         }
 
         .topbar-user-role {
-            font-size: 0.7rem;
+            font-size: 0.8rem;
             font-weight: 500;
             color: var(--muted);
         }
@@ -740,7 +743,7 @@
         }
 
         .page-header .eyebrow {
-            font-size: 0.75rem;
+            font-size: 0.8rem;
             text-transform: uppercase;
             letter-spacing: 0.08em;
             font-weight: 700;
@@ -851,7 +854,7 @@
             margin-top: 0.85rem;
             padding-top: 0.75rem;
             border-top: 1px solid var(--line-soft);
-            font-size: 0.78rem;
+            font-size: 0.8rem;
             color: var(--muted);
             display: flex;
             align-items: center;
@@ -867,7 +870,7 @@
             gap: 0.45rem;
             padding: 0.35rem 0.8rem;
             border-radius: 999px;
-            font-size: 0.75rem;
+            font-size: 0.8rem;
             font-weight: 700;
             letter-spacing: 0.02em;
             text-transform: capitalize;
@@ -922,7 +925,7 @@
         .status-pill--selesai,
         .status-pill--golive         { background: #ECFDF5; color: #065F46; border: 1px solid #6EE7B7; }
         .status-pill--selesai .dot,
-        .status-pill--golive .dot    { background: #10B981; }
+        .status-pill--golive .dot    { background: #047857; }
 
         .status-pill--invoicing      { background: #F0FDFA; color: #0F766E; border: 1px solid #99F6E4; }
         .status-pill--invoicing .dot { background: #0D9488; }
@@ -937,7 +940,7 @@
             background-color: #FEF2F2 !important;
             border: 1px solid #F87171 !important;
             color: #B91C1C !important;
-            font-size: 0.72rem;
+            font-size: 0.8rem;
             font-weight: 800;
             padding: 0.25rem 0.55rem;
             border-radius: 6px;
@@ -959,7 +962,7 @@
             gap: 0.3rem;
             padding: 0.2rem 0.55rem;
             border-radius: 6px;
-            font-size: 0.72rem;
+            font-size: 0.8rem;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.05em;
@@ -986,7 +989,7 @@
             --bs-table-accent-bg: transparent !important;
             padding: 1rem 1.25rem;
             color: #1E293B;
-            font-size: 0.75rem;
+            font-size: 0.8rem;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.06em;
@@ -1037,7 +1040,7 @@
             background: transparent;
             color: var(--muted);
             padding: 0 0.15rem;
-            font-size: 0.78rem;
+            font-size: 0.8rem;
             cursor: pointer;
             transition: color 0.15s ease;
         }
@@ -1143,7 +1146,7 @@
             z-index: 1;
         }
 
-        .stepper-node.is-done:not(:last-child)::after   { background: #10B981; }
+        .stepper-node.is-done:not(:last-child)::after   { background: #047857; }
         .stepper-node.is-active:not(:last-child)::after { background: #E2E8F0; }
 
         .stepper-dot {
@@ -1164,7 +1167,7 @@
             transition: all 0.2s ease;
         }
 
-        .stepper-node.is-done .stepper-dot     { background: #10B981; border-color: #10B981; color: #FFFFFF; }
+        .stepper-node.is-done .stepper-dot     { background: #047857; border-color: #10B981; color: #FFFFFF; }
         .stepper-node.is-active .stepper-dot   {
             background: var(--brand);
             border-color: var(--brand);
@@ -1174,7 +1177,7 @@
         .stepper-node.is-rejected .stepper-dot { background: #E11D48; border-color: #E11D48; color: #FFFFFF; }
 
         .stepper-label {
-            font-size: 0.75rem;
+            font-size: 0.8rem;
             font-weight: 600;
             color: var(--muted);
             display: block;
@@ -1187,7 +1190,7 @@
         .status-minibar       { display: flex; gap: 3px; margin-top: 4px; width: 90px; }
         .status-minibar-seg   { height: 4px; flex: 1; background: #E2E8F0; border-radius: 2px; }
         .status-minibar-seg.active   { background: var(--brand); }
-        .status-minibar-seg.done     { background: #10B981; }
+        .status-minibar-seg.done     { background: #047857; }
         .status-minibar-seg.rejected { background: #E11D48; }
 
         /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1280,7 +1283,7 @@
         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
         .required-mark { color: #E11D48; font-weight: 700; }
         .eyebrow {
-            font-size: 0.75rem;
+            font-size: 0.8rem;
             text-transform: uppercase;
             letter-spacing: 0.08em;
             font-weight: 700;
@@ -1333,7 +1336,7 @@
         .pagination .page-item.disabled .page-link {
             background: #F8FAFC !important;
             border-color: #E2E8F0 !important;
-            color: #94A3B8 !important;
+            color: #64748B !important;
             cursor: not-allowed !important;
             opacity: 0.65 !important;
         }
@@ -1365,6 +1368,21 @@
             .card { border: 1px solid #E2E8F0 !important; box-shadow: none !important; break-inside: avoid; }
             .main-content { padding: 0 !important; }
         }
+
+        /* Keterbacaan: ukuran dasar sedikit lebih besar, fokus keyboard terlihat, tombol nonaktif jelas berbeda */
+        @media (min-width: 992px) { html { font-size: 17px; } }
+        a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [role="tab"]:focus-visible {
+            outline: 3px solid #F59E0B !important; outline-offset: 2px;
+        }
+        button:disabled, .btn:disabled, .btn.disabled, input[type="submit"]:disabled {
+            background: #E2E8F0 !important; color: #475569 !important; border: 1px dashed #94A3B8 !important;
+            opacity: 1 !important; box-shadow: none !important; cursor: not-allowed !important;
+        }
+        .pm-filter-tab.is-locked, .pm-filter-tab.is-locked:hover { color: #475569 !important; }
+        @media (max-width: 767px) {
+            .pm-filter-container { flex-direction: column; }
+            .pm-filter-divider { width: 100% !important; height: 1px; }
+        }
     </style>
 </head>
 <body class="role-{{ $currentRole }}">
@@ -1391,16 +1409,16 @@
         <nav class="sidebar-nav" style="padding: 1.1rem 0.85rem;">
 
             {{-- MENU Header --}}
-            <span class="nav-section-label" data-i18n="menu_header" style="font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; color: rgba(255,255,255,0.7); padding: 0.2rem 0.75rem 0.6rem; text-transform: uppercase; display: block;">
+            <span class="nav-section-label" data-i18n="menu_header" style="font-size: 0.8rem; font-weight: 700; letter-spacing: 0.1em; color: rgba(255,255,255,0.7); padding: 0.2rem 0.75rem 0.6rem; text-transform: uppercase; display: block;">
                 MENU
             </span>
 
             @if ($currentRole === 'presales')
                 {{-- ══ PRESALES DEDICATED SIDEBAR ══ --}}
                 @php
-                    $isPresalesDashboardActive = request()->routeIs('presales.dashboard') || ($currentRouteName === 'change-requests.index' && (!request()->filled('view') || request('view') === 'dashboard') && !request()->filled('search') && !request()->filled('status'));
+                    $isPresalesDashboardActive = request()->routeIs('presales.dashboard') || ($currentRouteName === 'change-requests.index' && request('view') === 'dashboard');
                     $isPresalesReview = request()->routeIs('presales.review');
-                    $isPresalesCrGroupActive = request()->routeIs('presales.change-requests') || request()->routeIs('presales.persetujuan') || request()->routeIs('presales.development') || $isPresalesReview;
+                    $isPresalesCrGroupActive = request()->routeIs('presales.change-requests', 'change-requests.index') || request()->routeIs('presales.persetujuan') || request()->routeIs('presales.development') || $isPresalesReview;
                 @endphp
 
                 {{-- 1. Dashboard --}}
@@ -1425,7 +1443,7 @@
 
                 <div class="nav-group-body sidebar-sub open" id="presalesCrGroupBody" style="padding-left: 0.45rem; display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.35rem;">
                     {{-- 2a. Semua CR (Active with blue dot on left, transparent background matching Figma) --}}
-                    @php $isPresalesSemuaCr = request()->routeIs('presales.change-requests') || ($isPresalesReview && !request()->routeIs('presales.persetujuan') && !request()->routeIs('presales.development')); @endphp
+                    @php $isPresalesSemuaCr = request()->routeIs('presales.change-requests') || ($currentRouteName === 'change-requests.index' && !$isPresalesDashboardActive) || ($isPresalesReview && !request()->routeIs('presales.persetujuan') && !request()->routeIs('presales.development')); @endphp
                     <a href="{{ route('presales.change-requests') }}"
                        class="sidebar-link {{ $isPresalesSemuaCr ? 'active' : '' }}"
                        style="border-radius: 9999px; padding: 0.55rem 1.15rem; font-size: 0.88rem; color: #FFFFFF; display: flex; align-items: center; gap: 0.65rem; background: transparent !important;">
@@ -1464,7 +1482,7 @@
                 {{-- 3. Notifikasi --}}
                 @php
                     $isNotifActive = request()->routeIs('notifications.*') || request()->routeIs('presales.notifications');
-                    $presalesNotifCount = auth()->check() ? \App\Models\Notification::forUser(auth()->user())->unread()->count() : 0;
+                    $presalesNotifCount = $unreadNotifsCount;
                 @endphp
                 <a href="{{ route('notifications.index') }}"
                    class="sidebar-link d-flex align-items-center justify-content-between {{ $isNotifActive ? 'active' : '' }}"
@@ -1474,7 +1492,7 @@
                         <span class="fw-medium">Notifikasi</span>
                     </span>
                     @if ($presalesNotifCount > 0)
-                        <span class="badge bg-danger rounded-pill" style="font-size: 0.65rem;">{{ $presalesNotifCount }}</span>
+                        <span class="badge bg-danger rounded-pill" style="font-size: 0.8rem;">{{ $presalesNotifCount }}</span>
                     @endif
                 </a>
 
@@ -1489,8 +1507,8 @@
             @elseif ($currentRole === 'pmh')
                 {{-- ══ PM HEAD DEDICATED SIDEBAR (ORIGINAL SINGLE MENU) ══ --}}
                 @php
-                    $isPmhDashboardActive = request()->routeIs('pmh.dashboard') || ($currentRouteName === 'change-requests.index' && (!request()->filled('view') || request('view') === 'dashboard') && !request()->filled('search') && !request()->filled('status'));
-                    $isPmhCrActive = request()->routeIs('pmh.change-requests') || request()->routeIs('pmh.persetujuan') || request()->routeIs('pmh.development') || request()->routeIs('pmh.golive') || request()->routeIs('pmh.review');
+                    $isPmhDashboardActive = request()->routeIs('pmh.dashboard') || ($currentRouteName === 'change-requests.index' && request('view') === 'dashboard');
+                    $isPmhCrActive = request()->routeIs('pmh.change-requests') || ($currentRouteName === 'change-requests.index' && !$isPmhDashboardActive) || request()->routeIs('pmh.persetujuan') || request()->routeIs('pmh.development') || request()->routeIs('pmh.golive') || request()->routeIs('pmh.review');
                 @endphp
 
                 {{-- 1. Dashboard --}}
@@ -1520,7 +1538,7 @@
                 {{-- 4. Notifikasi --}}
                 @php
                     $isNotifActive = request()->routeIs('notifications.*') || request()->routeIs('pmh.notifications');
-                    $sidebarNotifCount = auth()->check() ? \App\Models\Notification::forUser(auth()->user())->unread()->count() : 0;
+                    $sidebarNotifCount = $unreadNotifsCount;
                 @endphp
                 <a href="{{ route('notifications.index') }}"
                    class="sidebar-link d-flex align-items-center justify-content-between {{ $isNotifActive ? 'active' : '' }}"
@@ -1530,7 +1548,7 @@
                         <span class="fw-medium">Notifikasi</span>
                     </span>
                     @if ($sidebarNotifCount > 0)
-                        <span class="badge bg-danger rounded-pill" style="font-size: 0.65rem;">{{ $sidebarNotifCount }}</span>
+                        <span class="badge bg-danger rounded-pill" style="font-size: 0.8rem;">{{ $sidebarNotifCount }}</span>
                     @endif
                 </a>
 
@@ -1579,7 +1597,7 @@
                      style="border-radius: 9999px; padding: 0.65rem 0.95rem; font-size: 0.88rem; display: flex; align-items: center; gap: 0.75rem; color: #FFFFFF; margin-top: 0.35rem; cursor: pointer; {{ $isAdminClientsGroup ? 'background: #0063D7 !important;' : 'background: transparent;' }}">
                     <i class="bi bi-buildings nav-icon" style="font-size: 1.05rem; opacity: 1;"></i>
                     <span class="fw-semibold" style="letter-spacing: -0.01em;">Kelola Klien</span>
-                    <i class="bi bi-chevron-down toggle-chevron ms-auto" style="font-size: 0.75rem; font-weight: 700; opacity: 0.95;"></i>
+                    <i class="bi bi-chevron-down toggle-chevron ms-auto" style="font-size: 0.8rem; font-weight: 700; opacity: 0.95;"></i>
                 </div>
 
                 <div class="nav-group-body sidebar-sub {{ $isAdminClientsGroup ? 'open' : '' }}" id="adminClientsBody" style="padding-left: 0.45rem; display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.25rem;">
@@ -1612,7 +1630,7 @@
                      style="border-radius: 9999px; padding: 0.65rem 0.95rem; font-size: 0.88rem; display: flex; align-items: center; gap: 0.75rem; color: #FFFFFF; margin-top: 0.35rem; cursor: pointer; {{ $isAdminPegawaiGroup ? 'background: #0063D7 !important;' : 'background: transparent;' }}">
                     <i class="bi bi-people nav-icon" style="font-size: 1.05rem; opacity: 1;"></i>
                     <span class="fw-semibold" style="letter-spacing: -0.01em;">Kelola Pegawai</span>
-                    <i class="bi bi-chevron-down toggle-chevron ms-auto" style="font-size: 0.75rem; font-weight: 700; opacity: 0.95;"></i>
+                    <i class="bi bi-chevron-down toggle-chevron ms-auto" style="font-size: 0.8rem; font-weight: 700; opacity: 0.95;"></i>
                 </div>
 
                 <div class="nav-group-body sidebar-sub {{ $isAdminPegawaiGroup ? 'open' : '' }}" id="adminPegawaiBody" style="padding-left: 0.45rem; display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.25rem;">
@@ -1645,7 +1663,7 @@
                      style="border-radius: 9999px; padding: 0.65rem 0.95rem; font-size: 0.88rem; display: flex; align-items: center; gap: 0.75rem; color: #FFFFFF; margin-top: 0.35rem; cursor: pointer; {{ $isAdminProjectsGroup ? 'background: #0063D7 !important;' : 'background: transparent;' }}">
                     <i class="bi bi-kanban nav-icon" style="font-size: 1.05rem; opacity: 1;"></i>
                     <span class="fw-semibold" style="letter-spacing: -0.01em;">Kelola Proyek</span>
-                    <i class="bi bi-chevron-down toggle-chevron ms-auto" style="font-size: 0.75rem; font-weight: 700; opacity: 0.95;"></i>
+                    <i class="bi bi-chevron-down toggle-chevron ms-auto" style="font-size: 0.8rem; font-weight: 700; opacity: 0.95;"></i>
                 </div>
 
                 <div class="nav-group-body sidebar-sub {{ $isAdminProjectsGroup ? 'open' : '' }}" id="adminProjectsBody" style="padding-left: 0.45rem; display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.25rem;">
@@ -1681,7 +1699,7 @@
                 {{-- ══ STANDARD ROLE SIDEBAR (CLIENT, PM) ══ --}}
                 {{-- 1. Dashboard --}}
                 @php
-                    $isDashboardActive = request()->routeIs('*.dashboard') || request()->routeIs('dashboard') || ($currentRouteName === 'change-requests.index' && (!request()->filled('view') || request('view') === 'dashboard') && !request()->filled('search') && !request()->filled('status'));
+                    $isDashboardActive = request()->routeIs('*.dashboard') || request()->routeIs('dashboard') || ($currentRouteName === 'change-requests.index' && request('view') === 'dashboard');
                     $isCrShow = request()->routeIs('change-requests.show');
                     $isDraftActive = request('view') === 'draft';
                     $isCreateActive = $currentRouteName === 'change-requests.create';
@@ -1746,7 +1764,7 @@
                 {{-- 3. Notifikasi --}}
                 @php
                     $isStdNotifActive = request()->routeIs('notifications.*');
-                    $stdNotifCount = auth()->check() ? \App\Models\Notification::forUser(auth()->user())->unread()->count() : 0;
+                    $stdNotifCount = $unreadNotifsCount;
                 @endphp
                 <a href="{{ route('notifications.index') }}"
                    class="sidebar-link d-flex align-items-center justify-content-between {{ $isStdNotifActive ? 'active' : '' }}"
@@ -1756,7 +1774,7 @@
                         <span class="fw-medium" data-i18n="nav_notifications">Notifikasi</span>
                     </span>
                     @if ($stdNotifCount > 0)
-                        <span class="badge bg-danger rounded-pill" style="font-size: 0.65rem;">{{ $stdNotifCount }}</span>
+                        <span class="badge bg-danger rounded-pill" style="font-size: 0.8rem;">{{ $stdNotifCount }}</span>
                     @endif
                 </a>
 
@@ -1802,7 +1820,7 @@
                             style="border: 1.5px solid #E2E8F0 !important; font-size: 0.8rem; font-weight: 700; color: #475569; cursor: pointer; height: 34px;">
                         <i class="bi bi-globe2" style="font-size: 0.95rem; color: #64748B;"></i>
                         <span id="currentLangLabel">ID</span>
-                        <i class="bi bi-chevron-down ms-0.5" style="font-size: 0.72rem; color: #64748B;"></i>
+                        <i class="bi bi-chevron-down ms-0.5" style="font-size: 0.8rem; color: #64748B;"></i>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 p-1 mt-1" style="border-radius: 10px; min-width: 155px;" aria-labelledby="langDropdown">
                         <li>
@@ -1820,11 +1838,6 @@
                     </ul>
                 </div>
 
-                @php
-                    $unreadNotifs = auth()->check() ? \App\Models\Notification::forUser(auth()->user())->latest()->take(4)->get() : collect();
-                    $unreadNotifsCount = auth()->check() ? \App\Models\Notification::forUser(auth()->user())->where('is_read', false)->count() : 0;
-                @endphp
-
                 {{-- Inbox Button with Dynamic Notification Dot --}}
                 <div class="dropdown">
                     <button class="btn p-0 position-relative d-flex align-items-center justify-content-center border-0 bg-transparent shadow-none"
@@ -1839,22 +1852,22 @@
                         <li class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
                             <span class="fw-bold small text-dark" data-i18n="inbox_title">Pesan Masuk (Inbox)</span>
                             @if($unreadNotifsCount > 0)
-                                <span class="badge bg-primary-subtle text-primary rounded-pill" style="font-size: 0.68rem;">{{ $unreadNotifsCount }} Baru</span>
+                                <span class="badge bg-primary-subtle text-primary rounded-pill" style="font-size: 0.8rem;">{{ $unreadNotifsCount }} Baru</span>
                             @else
-                                <span class="badge bg-secondary-subtle text-secondary rounded-pill" style="font-size: 0.68rem;">Kosong</span>
+                                <span class="badge bg-secondary-subtle text-secondary rounded-pill" style="font-size: 0.8rem;">Kosong</span>
                             @endif
                         </li>
                         @forelse($unreadNotifs as $notif)
                             <li class="mb-2">
                                 <a href="{{ $notif->action_url ?: route('notifications.go', $notif->id) }}" class="text-decoration-none">
                                     <div class="p-2 rounded-2" style="background: #F8FAFC; border-left: 3px solid #0063D7;">
-                                        <div class="fw-bold text-dark text-truncate" style="font-size: 0.76rem;">{{ $notif->title }}</div>
-                                        <div class="text-muted text-truncate" style="font-size: 0.72rem;">{{ $notif->message }}</div>
+                                        <div class="fw-bold text-dark text-truncate" style="font-size: 0.8rem;">{{ $notif->title }}</div>
+                                        <div class="text-muted text-truncate" style="font-size: 0.8rem;">{{ $notif->message }}</div>
                                     </div>
                                 </a>
                             </li>
                         @empty
-                            <li class="text-center py-3 text-muted small" style="font-size: 0.78rem;">
+                            <li class="text-center py-3 text-muted small" style="font-size: 0.8rem;">
                                 <i class="bi bi-inbox d-block fs-4 mb-1 text-secondary opacity-50"></i>
                                 Tidak ada pesan masuk saat ini
                             </li>
@@ -1873,14 +1886,14 @@
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 p-3 mt-2" style="width: 320px; border-radius: 14px;" aria-labelledby="notifDropdown">
                         <li class="d-flex justify-content-between align-items-center mb-2">
                             <span class="fw-bold small text-dark" data-i18n="notif_incoming">Notifikasi Masuk</span>
-                            <span class="badge bg-danger-subtle text-danger rounded-pill" style="font-size: 0.68rem;">{{ $unreadNotifsCount }} Baru</span>
+                            <span class="badge bg-danger-subtle text-danger rounded-pill" style="font-size: 0.8rem;">{{ $unreadNotifsCount }} Baru</span>
                         </li>
                         @forelse($unreadNotifs as $notif)
                         <li class="mb-2">
                             <a href="{{ $notif->action_url ?: route('notifications.go', $notif->id) }}" class="text-decoration-none">
                                 <div class="p-2 rounded-2" style="background: {{ $notif->type === 'danger' ? '#FEF2F2' : ($notif->type === 'warning' ? '#FFFBEB' : '#EFF6FF') }}; border-left: 3px solid {{ $notif->type === 'danger' ? '#EF4444' : ($notif->type === 'warning' ? '#F59E0B' : '#3B82F6') }};">
-                                    <div class="fw-bold" style="font-size: 0.76rem; color: #0F172A;">{{ $notif->title }}</div>
-                                    <div class="text-muted text-truncate" style="font-size: 0.72rem;">{{ $notif->message }}</div>
+                                    <div class="fw-bold" style="font-size: 0.8rem; color: #0F172A;">{{ $notif->title }}</div>
+                                    <div class="text-muted text-truncate" style="font-size: 0.8rem;">{{ $notif->message }}</div>
                                 </div>
                             </a>
                         </li>
@@ -1914,7 +1927,7 @@
                             <div class="fw-bold text-dark text-truncate" style="font-size: 0.92rem; font-weight: 700; letter-spacing: -0.01em; color: #0F172A;">
                                 {{ $currentUserName }}
                             </div>
-                            <div class="text-muted text-truncate" style="font-size: 0.72rem; color: #64748B; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;">
+                            <div class="text-muted text-truncate" style="font-size: 0.8rem; color: #64748B; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;">
                                 {{ auth()->check() ? (auth()->user()->isPresales() ? 'PRESALES' : (auth()->user()->isPmh() ? 'PM HEAD' : (auth()->user()->isPm() ? 'PM' : (auth()->user()->isClient() ? 'KLIEN' : strtoupper(auth()->user()->role))))) : '-' }}
                             </div>
                         </div>
@@ -1922,7 +1935,7 @@
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 mt-2 p-2" style="border-radius: 12px; min-width: 200px;" aria-labelledby="userMenuDropdown">
                         <li class="px-3 py-2 border-bottom mb-1">
                             <div class="fw-bold small text-dark">{{ auth()->check() ? auth()->user()->name : '-' }}</div>
-                            <div class="text-muted" style="font-size: 0.72rem;">{{ auth()->check() ? (auth()->user()->email ?? '-') : '-' }}</div>
+                            <div class="text-muted" style="font-size: 0.8rem;">{{ auth()->check() ? (auth()->user()->email ?? '-') : '-' }}</div>
                         </li>
                         <li>
                             <a href="{{ route('profile') }}" class="dropdown-item py-2 px-3 small d-flex align-items-center gap-2 fw-medium text-dark">
@@ -1937,8 +1950,8 @@
                                     <span class="d-flex align-items-center gap-2">
                                         <i class="bi bi-person-badge text-secondary"></i> Ganti Role
                                     </span>
-                                    <span class="badge rounded-pill" style="font-size: 0.65rem; font-weight: 700; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;">
-                                        {{ session('active_role', 'pmh') === 'pmh' ? 'Mode PM' : 'Mode PM Head' }}
+                                    <span class="badge rounded-pill" style="font-size: 0.8rem; font-weight: 700; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;">
+                                        {{ auth()->user()->isPm() ? 'Mode PM Head' : 'Mode PM' }}
                                     </span>
                                 </button>
                             </form>
@@ -2012,7 +2025,7 @@
                     <div class="d-flex align-items-center gap-3">
                         <div class="rounded-circle d-flex align-items-center justify-content-center shadow-sm flex-shrink-0"
                              style="width: 44px; height: 44px;
-                                @if($flashType === 'success') background: #10B981; color: white;
+                                @if($flashType === 'success') background: #047857; color: white;
                                 @elseif($flashType === 'warning') background: #F59E0B; color: white;
                                 @elseif($flashType === 'danger') background: #EF4444; color: white;
                                 @else background: #3B82F6; color: white;
@@ -2034,11 +2047,11 @@
                                     {{ $flashTitle }}
                                 </h6>
                                 @if(session('cr_action_type') === 'approve' || str_contains(strtolower($flashMsg), 'disetujui'))
-                                    <span class="badge bg-success text-white px-2 py-0.5" style="font-size: 0.70rem; font-weight: 700;">
+                                    <span class="badge bg-success text-white px-2 py-0.5" style="font-size: 0.8rem; font-weight: 700;">
                                         <i class="bi bi-shield-check me-0.5"></i> Validasi Disetujui
                                     </span>
                                 @elseif(session('cr_action_type') === 'reject' || str_contains(strtolower($flashMsg), 'ditolak'))
-                                    <span class="badge bg-danger text-white px-2 py-0.5" style="font-size: 0.70rem; font-weight: 700;">
+                                    <span class="badge bg-danger text-white px-2 py-0.5" style="font-size: 0.8rem; font-weight: 700;">
                                         <i class="bi bi-arrow-return-left me-0.5"></i> Revision Needed
                                     </span>
                                 @endif
@@ -2092,6 +2105,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ asset('js/app-i18n.js') }}?v={{ filemtime(public_path('js/app-i18n.js')) }}"></script>
 
 <script>
     /* ── Sidebar Toggle (Mobile) ── */
@@ -2184,549 +2198,6 @@
             window.showAppToast('Menyiapkan & mengunduh berkas laporan...', true);
         }
     });
-
-    /* ── Multi-Language Translation Engine (ID / EN) ── */
-    const appTranslations = {
-        id: {
-            // Sidebar & Navigation
-            'menu_header': 'MENU',
-            'nav_dashboard': 'Dashboard',
-            'nav_cr': 'Change Request',
-            'nav_all_cr': 'Semua CR',
-            'nav_submit_cr': 'Ajukan CR',
-            'nav_draft_cr': 'Draft CR',
-            'nav_notifications': 'Notifikasi',
-            'nav_settings': 'Pengaturan',
-            'master_clients': 'Master Client',
-            'master_pegawai': 'Master Pegawai',
-            'master_status': 'Master Status',
-            'search_placeholder': 'Search task or CR number...',
-            'lang_id_label': '🇮🇩 ID (Indonesia)',
-            'lang_en_label': '🇬🇧 EN (English)',
-            'inbox_title': 'Pesan Masuk (Inbox)',
-            'inbox_new_badge': '2 Baru',
-            'notif_badge': '3 Baru',
-            'notif_incoming': 'Notifikasi Masuk',
-
-            // Dashboard Header & Cards
-            'dashboard_title': 'DASHBOARD',
-            'dashboard_subtitle': 'Pantau seluruh permintaan perubahan Anda',
-            'btn_new_cr': 'Ajukan CR Baru',
-            'card_all_cr': 'Semua CR',
-            'card_development': 'Development',
-            'card_uat': 'UAT',
-            'card_golive': 'GO LIVE',
-            'card_need_approval': 'Butuh Persetujuan',
-            'card_active_month': 'Aktif Bulan Ini',
-
-            // Status Card & Pipeline
-            'status_title': 'STATUS',
-            'status_subtitle': 'Monitoring pergerakan CR melalui 6 tahapan siklus proyek TI',
-            'stage_analisa': 'Analisa',
-            'stage_develop': 'Develop',
-            'stage_sit': 'SIT',
-            'stage_uat': 'UAT',
-            'stage_training': 'Training',
-            'stage_golive': 'Go Live',
-
-            // Notification Card
-            'notif_title': 'NOTIFIKASI',
-            'notif_view_all': 'Lihat Semua',
-            'notif_subtitle': 'Pemberitahuan persetujuan penting, batas waktu tinjauan dokumen, dan tindak lanjut status tahapan proyek.',
-            'notif_alert1_title': '3 Perubahan Ruang Lingkup CR menunggu persetujuan > 14 hari',
-            'notif_alert1_desc': 'Status : Menunggu Persetujuan PM',
-            'notif_alert2_title': '8 CR Baru Menunggu Verifikasi Kebutuhan',
-            'notif_alert2_desc': 'Tahapan : 1. Analisis Kebutuhan',
-            'notif_alert3_title': '5 Masukan Pengguna UAT butuh tindak lanjut',
-            'notif_alert3_desc': 'Tahapan : 4. UAT & Pengujian',
-
-            // Subpages & Tables
-            'th_submission_date': 'TGL PENGAJUAN',
-            'th_requester': 'PEMOHON',
-            'th_cr_title': 'JUDUL CR',
-            'th_status': 'STATUS',
-            'th_priority': 'PRIORITAS',
-            'th_action': 'AKSI',
-            'action_detail': 'Detail',
-            'btn_download_doc': 'Unduh Dokumen',
-            'priority_urgent': 'Urgent',
-            'priority_normal': 'Normal',
-            'priority_low': 'Rendah',
-            'priority_high': 'Tinggi',
-            'status_submitted': 'Diajukan',
-            'status_analysis': 'Analisis',
-            'status_develop': 'Develop',
-            'status_uat': 'UAT',
-            'status_golive': 'Go-Live',
-            'empty_cr_title': 'Belum Ada Change Request di Kategori Ini',
-            'empty_cr_desc': 'Tidak ada data Change Request yang sesuai dengan kategori yang dipilih.',
-            'back_to_cr': 'Kembali ke Daftar CR',
-
-            // Client Profile
-            'client_profile_badge': 'Profil Instansi Klien',
-            'client_profile_title': 'Data Profil & Master Klien',
-            'client_profile_subtitle': 'Informasi identitas instansi rekanan serta data 3 Person in Charge (PIC) penanggung jawab.',
-            'initial_label': 'Inisial / Kode:',
-            'status_partner': 'Status Kerjasama:',
-            'status_active': 'Aktif',
-            'verified_account': 'Akun Terverifikasi',
-            'pic_main_name': 'NAMA KLIEN / PIC UTAMA',
-            'email_contact': 'EMAIL TERDAFTAR',
-            'phone_contact': 'NOMOR TELEPON / WA',
-            'office_address': 'ALAMAT KANTOR OPERASIONAL',
-            'three_pic_title': 'Daftar 3 PIC Resmi Master Client',
-            'three_pic_desc': 'PIC penanggung jawab komunikasi lintas divisi untuk administrasi dan eskalasi pengerjaan Change Request.',
-            'pic_marketing_title': 'PIC Marketing',
-            'pic_it_title': 'PIC IT / Technical',
-            'pic_proc_title': 'PIC Procurement',
-
-            // Detail CR Page
-            'detail_cr_title': 'Detail Change Request',
-            'detail_cr_subtitle': 'Melihat Data Lengkap CR',
-            'badge_analisa': '• Analisa',
-            'status_review': 'Menunggu Review',
-            'priority_badge': 'Prioritas Normal',
-            'label_submission_date_inline': 'Tanggal Pengajuan:',
-            'val_header_date': '04 Sep 2026',
-            'progress_work': 'PROGRESS PENGERJAAN',
-            'progress_badge_pct': '17% — Analisa',
-            'stage_1_analisa': 'Analisa',
-            'stage_2_develop': 'Develop',
-            'stage_3_sit': 'SIT',
-            'stage_4_uat': 'UAT',
-            'stage_5_training': 'Training',
-            'stage_6_golive': 'Go Live',
-            'section_info_cr': 'INFORMASI CR',
-            'label_company': 'NAMA PERUSAHAAN',
-            'val_company_name': 'PT Maju Bersama',
-            'label_client_initial': 'INISIAL KLIEN',
-            'val_client_initial': 'AF',
-            'label_pic_name': 'NAMA PIC',
-            'val_pic_name': 'Totok Antok',
-            'label_project_name': 'NAMA PROJECT',
-            'val_project_name': 'Sistem E-commerce',
-            'label_cr_owner': 'CR OWNER',
-            'val_cr_owner': 'Andik Virmansyah',
-            'label_submission_date': 'TANGGAL PENGAJUAN',
-            'val_submission_date': '15 Jan 2024',
-            'label_request_golive': 'REQUEST GO-LIVE',
-            'val_request_golive': '15 Jan 2024',
-            'label_cr_priority': 'PRIORITAS CR',
-            'val_priority_normal': 'Normal',
-            'section_documents': 'DOKUMEN',
-            'label_doc_cr': 'DOKUMEN CR',
-            'label_solution_paper': 'SOLUTION PAPER',
-            'section_detail_desc': 'Detail Deskripsi CR',
-            'rendered_wysiwyg': 'Rendered WYSIWYG Content',
-            'cr_description_text': 'Implementasi penambahan kanal pembayaran digital menggunakan e-wallet OVO (Push to Pay & QRIS) pada modul checkout Sistem E-commerce. Hal ini bertujuan untuk menaikkan rasio konversi checkout pelanggan serta mengurangi tingkat abandoned cart pada saat proses transaksi pembelian online.',
-            'cr_scope_item_1': 'Penambahan opsi pembayaran OVO Wallet pada step 3 (Metode Pembayaran) di aplikasi Web dan Mobile.',
-            'cr_scope_item_2': 'Integrasi Webhook Callback Service untuk konfirmasi status settlement secara real-time.',
-            'cr_scope_item_3': 'Penyelarasan modul rekonsiliasi harian dan penyesuaian laporan keuangan di portal admin.',
-            'cr_scope_item_4': 'Penambahan unit test coverage dan staging automated testing minimum 85%.',
-            'section_mandays': 'ESTIMASI MANDAYS',
-            'mandays_analisis': 'Analisis',
-            'mandays_analisis_val': '0 hari',
-            'mandays_development': 'Development',
-            'mandays_dev_val': '0 hari',
-            'mandays_testing': 'Testing',
-            'mandays_test_val': '0 hari',
-            'mandays_total': 'Total',
-            'mandays_total_val': '0 hari kerja',
-            'unit_hari': 'hari',
-            'unit_hari_kerja': 'hari kerja',
-            'section_cr_notes': 'CR Notes / Catatan',
-            'cr_notes_quote': '“Mohon diprioritaskan untuk integrasi sandbox staging sebelum tanggal 15 September agar tim QA dapat melakukan testing payment gateway secara menyeluruh. Testing account sudah kami koordinasikan dengan pihak vendor OVO.”',
-            'callout_dependency_title': 'Catatan Dependensi:',
-            'callout_dependency_body': 'Membutuhkan integrasi API Gateway credentials (Client ID & Secret Key) production dari pihak Payment Aggregator sebelum tanggal 18 Sep 2026.',
-            'h3_background_purpose': '1. LATAR BELAKANG & TUJUAN',
-            'h3_scope_of_work': '2. RUANG LINGKUP PERUBAHAN (SCOPE OF WORK)',
-            'h3_technical_impact': '3. DAMPAK TEKNIS & DEPENDENCIES',
-            'user_role_label': 'Klien',
-
-            // Notifikasi Page
-            'notif_page_title': 'Notifikasi',
-            'notif_page_subtitle': 'Pemberitahuan pembaruan status, persetujuan, dan aktivitas Change Request Anda.',
-            'btn_bersihkan': 'Bersihkan',
-            'tab_semua': 'Semua',
-            'tab_belum_dibaca': 'Belum Dibaca',
-            'placeholder_search_notif': 'Cari notifikasi / kode CR...',
-            'breadcrumb_dashboard': 'Dashboard',
-            'breadcrumb_notifikasi': 'Notifikasi'
-        },
-        en: {
-            // Sidebar & Navigation
-            'menu_header': 'MENU',
-            'nav_dashboard': 'Dashboard',
-            'nav_cr': 'Change Request',
-            'nav_all_cr': 'All CR',
-            'nav_submit_cr': 'Submit CR',
-            'nav_draft_cr': 'Draft CR',
-            'nav_notifications': 'Notifications',
-            'nav_settings': 'Settings',
-            'master_clients': 'Master Client',
-            'master_pegawai': 'Master Staff',
-            'master_status': 'Master Status',
-            'search_placeholder': 'Search task or CR number...',
-            'lang_id_label': '🇮🇩 ID (Indonesian)',
-            'lang_en_label': '🇬🇧 EN (English)',
-            'inbox_title': 'Inbox Messages',
-            'inbox_new_badge': '2 New',
-            'notif_badge': '3 New',
-            'notif_incoming': 'Incoming Notifications',
-
-            // Notifikasi Page
-            'notif_page_title': 'Notifications',
-            'notif_page_subtitle': 'Notifications of status updates, approvals, and your Change Request activities.',
-            'btn_bersihkan': 'Clear All',
-            'tab_semua': 'All',
-            'tab_belum_dibaca': 'Unread',
-            'placeholder_search_notif': 'Search notification / CR code...',
-            'breadcrumb_dashboard': 'Dashboard',
-            'breadcrumb_notifikasi': 'Notifications',
-
-            // Dashboard Header & Cards
-            'dashboard_title': 'DASHBOARD',
-            'dashboard_subtitle': 'Monitor all your change requests',
-            'btn_new_cr': 'Submit New CR',
-            'card_all_cr': 'All CR',
-            'card_development': 'Development',
-            'card_uat': 'UAT',
-            'card_golive': 'GO LIVE',
-            'card_need_approval': 'Needs Approval',
-            'card_active_month': 'Active This Month',
-
-            // Status Card & Pipeline
-            'status_title': 'STATUS',
-            'status_subtitle': 'Monitoring CR progression through 6 IT project lifecycle stages',
-            'stage_analisa': 'Analysis',
-            'stage_develop': 'Develop',
-            'stage_sit': 'SIT',
-            'stage_uat': 'UAT',
-            'stage_training': 'Training',
-            'stage_golive': 'Go Live',
-
-            // Notification Card
-            'notif_title': 'NOTIFICATIONS',
-            'notif_view_all': 'View All',
-            'notif_subtitle': 'Important approval notices, document review deadlines, and project stage follow-ups.',
-            'notif_alert1_title': '3 CR Scope Changes awaiting approval > 14 days',
-            'notif_alert1_desc': 'Status : Awaiting PM Approval',
-            'notif_alert2_title': '8 New CRs Awaiting Requirements Verification',
-            'notif_alert2_desc': 'Stage : 1. Requirements Analysis',
-            'notif_alert3_title': '5 UAT User Feedbacks need follow-up',
-            'notif_alert3_desc': 'Stage : 4. UAT & Testing',
-
-            // Subpages & Tables
-            'th_submission_date': 'SUBMISSION DATE',
-            'th_requester': 'REQUESTER',
-            'th_cr_title': 'CR TITLE',
-            'th_status': 'STATUS',
-            'th_priority': 'PRIORITY',
-            'th_action': 'ACTION',
-            'action_detail': 'Details',
-            'btn_download_doc': 'Download Document',
-            'priority_urgent': 'Urgent',
-            'priority_normal': 'Normal',
-            'priority_low': 'Low',
-            'priority_high': 'High',
-            'status_submitted': 'Submitted',
-            'status_analysis': 'Analysis',
-            'status_develop': 'Develop',
-            'status_uat': 'UAT',
-            'status_golive': 'Go-Live',
-            'empty_cr_title': 'No Change Requests in This Category',
-            'empty_cr_desc': 'There are no Change Requests matching the selected category.',
-            'back_to_cr': 'Back to CR List',
-
-            // Client Profile
-            'client_profile_badge': 'Client Organization Profile',
-            'client_profile_title': 'Client Profile & Master Data',
-            'client_profile_subtitle': 'Information regarding partner agency identity and 3 official Persons in Charge (PICs).',
-            'initial_label': 'Initials / Code:',
-            'status_partner': 'Partnership Status:',
-            'status_active': 'Active',
-            'verified_account': 'Verified Account',
-            'pic_main_name': 'CLIENT NAME / MAIN PIC',
-            'email_contact': 'REGISTERED EMAIL',
-            'phone_contact': 'PHONE NUMBER / WA',
-            'office_address': 'OPERATIONAL OFFICE ADDRESS',
-            'three_pic_title': 'List of 3 Official Master Client PICs',
-            'three_pic_desc': 'PICs responsible for cross-division communication for administration and Change Request escalation.',
-            'pic_marketing_title': 'Marketing PIC',
-            'pic_it_title': 'IT / Technical PIC',
-            'pic_proc_title': 'Procurement PIC',
-
-            // Detail CR Page
-            'detail_cr_title': 'Detail Change Request',
-            'detail_cr_subtitle': 'Viewing Complete CR Data',
-            'badge_analisa': '• Analysis',
-            'status_review': 'Awaiting Review',
-            'priority_badge': 'Normal Priority',
-            'label_submission_date_inline': 'Submission Date:',
-            'val_header_date': '04 Sep 2026',
-            'progress_work': 'WORK PROGRESS',
-            'progress_badge_pct': '17% — Analysis',
-            'stage_1_analisa': 'Analysis',
-            'stage_2_develop': 'Develop',
-            'stage_3_sit': 'SIT',
-            'stage_4_uat': 'UAT',
-            'stage_5_training': 'Training',
-            'stage_6_golive': 'Go Live',
-            'section_info_cr': 'CR INFORMATION',
-            'label_company': 'COMPANY NAME',
-            'val_company_name': 'PT Maju Bersama',
-            'label_client_initial': 'CLIENT INITIAL',
-            'val_client_initial': 'AF',
-            'label_pic_name': 'PIC NAME',
-            'val_pic_name': 'Totok Antok',
-            'label_project_name': 'PROJECT NAME',
-            'val_project_name': 'E-commerce System',
-            'label_cr_owner': 'CR OWNER',
-            'val_cr_owner': 'Andik Virmansyah',
-            'label_submission_date': 'SUBMISSION DATE',
-            'val_submission_date': '15 Jan 2024',
-            'label_request_golive': 'REQUESTED GO-LIVE',
-            'val_request_golive': '15 Jan 2024',
-            'label_cr_priority': 'CR PRIORITY',
-            'val_priority_normal': 'Normal',
-            'section_documents': 'DOCUMENTS',
-            'label_doc_cr': 'CR DOCUMENT',
-            'label_solution_paper': 'SOLUTION PAPER',
-            'section_detail_desc': 'CR Detailed Description',
-            'rendered_wysiwyg': 'Rendered WYSIWYG Content',
-            'cr_description_text': 'Implementation of digital payment channel addition using OVO e-wallet (Push to Pay & QRIS) in the E-commerce System checkout module. This aims to increase customer checkout conversion rates and reduce abandoned cart rates during online purchasing transactions.',
-            'cr_scope_item_1': 'Addition of OVO Wallet payment option at step 3 (Payment Method) in Web and Mobile applications.',
-            'cr_scope_item_2': 'Integration of Webhook Callback Service for real-time settlement status confirmation.',
-            'cr_scope_item_3': 'Alignment of daily reconciliation module and financial report adjustments in admin portal.',
-            'cr_scope_item_4': 'Addition of unit test coverage and minimum 85% staging automated testing.',
-            'section_mandays': 'MANDAYS ESTIMATE',
-            'mandays_analisis': 'Analysis',
-            'mandays_analisis_val': '0 days',
-            'mandays_development': 'Development',
-            'mandays_dev_val': '0 days',
-            'mandays_testing': 'Testing',
-            'mandays_test_val': '0 days',
-            'mandays_total': 'Total',
-            'mandays_total_val': '0 working days',
-            'unit_hari': 'days',
-            'unit_hari_kerja': 'working days',
-            'section_cr_notes': 'CR Notes / Remarks',
-            'cr_notes_quote': '“Please prioritize staging sandbox integration before September 15 so QA team can conduct thorough payment gateway testing. The testing account has been coordinated with the OVO vendor.”',
-            'callout_dependency_title': 'Dependency Note:',
-            'callout_dependency_body': 'Requires production API Gateway credentials (Client ID & Secret Key) integration from Payment Aggregator before 18 Sep 2026.',
-            'h3_background_purpose': '1. BACKGROUND & PURPOSE',
-            'h3_scope_of_work': '2. SCOPE OF CHANGE (SCOPE OF WORK)',
-            'h3_technical_impact': '3. TECHNICAL IMPACT & DEPENDENCIES',
-            'user_role_label': 'Client'
-        }
-    };
-
-    const phraseReplacements = [
-        ['Detail Change Request', 'Detail Change Request'],
-        ['Melihat Data Lengkap CR', 'Viewing Complete CR Data'],
-        ['Pantau seluruh permintaan perubahan Anda', 'Monitor all your change requests'],
-        ['Ajukan CR Baru', 'Submit New CR'],
-        ['Semua CR', 'All CR'],
-        ['Aktif Bulan Ini', 'Active This Month'],
-        ['Monitoring pergerakan CR melalui 6 tahapan siklus proyek TI', 'Monitoring CR progression through 6 IT project lifecycle stages'],
-        ['Pemberitahuan persetujuan penting, batas waktu tinjauan dokumen, dan tindak lanjut status tahapan proyek.', 'Important approval notices, document review deadlines, and project stage follow-ups.'],
-        ['3 Perubahan Ruang Lingkup CR menunggu persetujuan > 14 hari', '3 CR Scope Changes awaiting approval > 14 days'],
-        ['Status : Menunggu Persetujuan PM', 'Status : Awaiting PM Approval'],
-        ['8 CR Baru Menunggu Verifikasi Kebutuhan', '8 New CRs Awaiting Requirements Verification'],
-        ['Tahapan : 1. Analisis Kebutuhan', 'Stage : 1. Requirements Analysis'],
-        ['5 Masukan Pengguna UAT butuh tindak lanjut', '5 UAT User Feedbacks need follow-up'],
-        ['Tahapan : 4. UAT & Pengujian', 'Stage : 4. UAT & Testing'],
-        ['Lihat Semua', 'View All'],
-        ['TGL PENGAJUAN', 'SUBMISSION DATE'],
-        ['PEMOHON', 'REQUESTER'],
-        ['JUDUL CR', 'CR TITLE'],
-        ['PRIORITAS CR', 'CR PRIORITY'],
-        ['PRIORITAS', 'PRIORITY'],
-        ['AKSI', 'ACTION'],
-        ['Dokumen BAP Anggota Selesai', 'Member BAP Document Completed'],
-        ['BAP Ditandatangani', 'BAP Signed'],
-        ['Menunggu Konfirmasi', 'Awaiting Confirmation'],
-        ['3 CR Baru Menunggu Konfirmasi', '3 New CRs Awaiting Confirmation'],
-        ['Batas Tenggat: Hari ini', 'Deadline: Today'],
-        ['CR Pengajuan Layanan Baru BAP/SPK', 'New BAP/SPK Service Request CR'],
-        ['Notifikasi Masuk', 'Incoming Notifications'],
-        ['Pesan Masuk (Inbox)', 'Inbox Messages'],
-        ['2 Baru', '2 New'],
-        ['3 Baru', '3 New'],
-        ['Pengaturan', 'Settings'],
-        ['Notifikasi', 'Notifications'],
-        ['Kembali ke Daftar CR', 'Back to CR List'],
-        ['Akun Terverifikasi', 'Verified Account'],
-        ['Status Kerjasama:', 'Partnership Status:'],
-        ['Inisial / Kode:', 'Initials / Code:'],
-        ['NAMA KLIEN / PIC UTAMA', 'CLIENT NAME / MAIN PIC'],
-        ['EMAIL TERDAFTAR', 'REGISTERED EMAIL'],
-        ['NOMOR TELEPON / WA', 'PHONE NUMBER / WA'],
-        ['ALAMAT KANTOR OPERASIONAL', 'OPERATIONAL OFFICE ADDRESS'],
-        ['Daftar 3 PIC Resmi Master Client', 'List of 3 Official Master Client PICs'],
-        ['PIC Marketing', 'Marketing PIC'],
-        ['PIC IT / Technical', 'IT / Technical PIC'],
-        ['PIC Procurement', 'Procurement PIC'],
-        ['Keluar', 'Logout'],
-        ['Profil Saya', 'My Profile'],
-        ['Pelatihan', 'Training'],
-        ['Selesai', 'Done'],
-        ['Menunggu Review', 'Awaiting Review'],
-        ['Prioritas Normal', 'Normal Priority'],
-        ['Tanggal Pengajuan:', 'Submission Date:'],
-        ['Tanggal Pengajuan', 'Submission Date'],
-        ['PROGRESS PENGERJAAN', 'WORK PROGRESS'],
-        ['INFORMASI CR', 'CR INFORMATION'],
-        ['NAMA PERUSAHAAN', 'COMPANY NAME'],
-        ['INISIAL KLIEN', 'CLIENT INITIAL'],
-        ['NAMA PIC', 'PIC NAME'],
-        ['NAMA PROJECT', 'PROJECT NAME'],
-        ['CR OWNER', 'CR OWNER'],
-        ['REQUEST GO-LIVE', 'REQUESTED GO-LIVE'],
-        ['DOKUMEN CR', 'CR DOCUMENT'],
-        ['SOLUTION PAPER', 'SOLUTION PAPER'],
-        ['DOKUMEN', 'DOCUMENTS'],
-        ['Detail Deskripsi CR', 'Detailed Description of CR'],
-        ['Rendered WYSIWYG Content', 'Rendered WYSIWYG Content'],
-        ['1. LATAR BELAKANG & TUJUAN', '1. BACKGROUND & PURPOSE'],
-        ['2. RUANG LINGKUP PERUBAHAN (SCOPE OF WORK)', '2. SCOPE OF CHANGE (SCOPE OF WORK)'],
-        ['3. DAMPAK TEKNIS & DEPENDENCIES', '3. TECHNICAL IMPACT & DEPENDENCIES'],
-        ['Catatan Dependensi:', 'Dependency Note:'],
-        ['ESTIMASI MANDAYS', 'MANDAYS ESTIMATE'],
-        ['Analisis', 'Analysis'],
-        ['hari kerja', 'working days'],
-        [' hari ', ' days '],
-        ['CR Notes / Catatan', 'CR Notes / Remarks'],
-        ['Klien', 'Client'],
-        ['Penambahan opsi pembayaran OVO Wallet pada step 3 (Metode Pembayaran) di aplikasi Web dan Mobile.', 'Addition of OVO Wallet payment option at step 3 (Payment Method) in Web and Mobile apps.'],
-        ['Integrasi Webhook Callback Service untuk konfirmasi status settlement secara real-time.', 'Integration of Webhook Callback Service for real-time settlement status confirmation.'],
-        ['Penyelarasan modul rekonsiliasi harian dan penyesuaian laporan keuangan di portal admin.', 'Alignment of daily reconciliation module and financial report adjustments in admin portal.'],
-        ['Penambahan unit test coverage dan staging automated testing minimum 85%.', 'Addition of unit test coverage and minimum 85% staging automated testing.'],
-        ['Mohon diprioritaskan untuk integrasi sandbox staging sebelum tanggal 15 September agar tim QA dapat melakukan testing payment gateway secara menyeluruh. Testing account sudah kami koordinasikan dengan pihak vendor OVO.', 'Please prioritize staging sandbox integration before September 15 so QA team can perform thorough payment gateway testing. Testing account has been coordinated with OVO vendor.'],
-        ['Grafik Request dari PM', 'PM Request Chart'],
-        ['Total permintaan CR dari PM: hari ini, kemarin, dan hari-hari sebelumnya', 'Total CR requests from PM: today, yesterday, and previous days'],
-        ['7 Hari Terakhir', 'Last 7 Days'],
-        ['REQUEST HARI INI', 'REQUEST TODAY'],
-        ['REQUEST KEMARIN', 'REQUEST YESTERDAY'],
-        ['CR Baru', 'New CR'],
-        ['CR Diproses', 'Processed CR'],
-        ['Hari Ini', 'Today'],
-        ['Kemarin', 'Yesterday'],
-        ['Sebelumnya', 'Previous'],
-        ['Hari Lalu', 'Days Ago'],
-        ['NAMA PM', 'PM NAME'],
-        ['PENGAJUAN', 'SUBMISSION'],
-        ['TOTAL DATA:', 'TOTAL DATA:'],
-        ['TOTAL DATA', 'TOTAL DATA'],
-        ['ROWS PER PAGE', 'ROWS PER PAGE'],
-        ['PAGE', 'PAGE'],
-        ['OF', 'OF'],
-        ['Review', 'Review'],
-        ['Semua Status', 'All Statuses'],
-        ['Belum Bayar', 'Unpaid'],
-        ['Lunas', 'Paid'],
-        ['Total Tagihan Outstanding', 'Total Outstanding Invoices'],
-        ['Total Tagihan', 'Total Invoices'],
-        ['Outstanding', 'Outstanding'],
-        ['Sudah Lunas', 'Already Paid'],
-        ['Jatuh Tempo', 'Overdue'],
-        ['Review Awal PMH', 'PMH Initial Review'],
-        ['Export Rekap (XLS/PDF)', 'Export Summary (XLS/PDF)'],
-        ['Semua CR', 'All CR'],
-        ['CR Aktif', 'Active CR'],
-        ['CR Selesai', 'Completed CR'],
-        ['Diajukan', 'Submitted'],
-        ['Analysis', 'Analysis'],
-        ['Develop', 'Develop'],
-        ['URGENT', 'URGENT'],
-        ['NORMAL', 'NORMAL']
-    ];
-
-    window.setAppLanguage = function (lang) {
-        lang = (lang || 'id').toLowerCase();
-        localStorage.setItem('itpi_lang', lang);
-
-        const label = document.getElementById('currentLangLabel');
-        const checkId = document.getElementById('checkLangId');
-        const checkEn = document.getElementById('checkLangEn');
-        const optId = document.getElementById('langOptId');
-        const optEn = document.getElementById('langOptEn');
-
-        if (label) label.textContent = lang.toUpperCase();
-        if (checkId && checkEn) {
-            if (lang === 'id') {
-                checkId.classList.remove('d-none');
-                checkEn.classList.add('d-none');
-                if (optId) optId.classList.add('active');
-                if (optEn) optEn.classList.remove('active');
-            } else {
-                checkId.classList.add('d-none');
-                checkEn.classList.remove('d-none');
-                if (optId) optId.classList.remove('active');
-                if (optEn) optEn.classList.add('active');
-            }
-        }
-
-        const dict = appTranslations[lang] || appTranslations.id;
-
-        // 1. Attribute translation: data-i18n
-        document.querySelectorAll('[data-i18n]').forEach(el => {
-            const key = el.getAttribute('data-i18n');
-            if (dict[key] !== undefined) {
-                el.textContent = dict[key];
-            }
-        });
-
-        // 2. Placeholder translation: data-i18n-placeholder
-        document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
-            const key = el.getAttribute('data-i18n-placeholder');
-            if (dict[key] !== undefined) {
-                el.setAttribute('placeholder', dict[key]);
-            }
-        });
-
-        // 3. Bidirectional phrase replacement for text nodes across the UI
-        function walkTextNodes(node) {
-            if (node.nodeType === Node.TEXT_NODE) {
-                let text = node.nodeValue;
-                if (!text || !text.trim()) return;
-
-                phraseReplacements.forEach(([idPhrase, enPhrase]) => {
-                    if (lang === 'en') {
-                        if (text.includes(idPhrase)) {
-                            text = text.split(idPhrase).join(enPhrase);
-                        }
-                    } else {
-                        if (text.includes(enPhrase)) {
-                            text = text.split(enPhrase).join(idPhrase);
-                        }
-                    }
-                });
-                node.nodeValue = text;
-            } else if (node.nodeType === Node.ELEMENT_NODE && !['SCRIPT', 'STYLE'].includes(node.tagName)) {
-                // If element has placeholder and no data-i18n-placeholder
-                if (node.hasAttribute('placeholder')) {
-                    let ph = node.getAttribute('placeholder');
-                    phraseReplacements.forEach(([idPhrase, enPhrase]) => {
-                        if (lang === 'en' && ph.includes(idPhrase)) {
-                            ph = ph.split(idPhrase).join(enPhrase);
-                        } else if (lang === 'id' && ph.includes(enPhrase)) {
-                            ph = ph.split(enPhrase).join(idPhrase);
-                        }
-                    });
-                    node.setAttribute('placeholder', ph);
-                }
-                node.childNodes.forEach(walkTextNodes);
-            }
-        }
-
-        walkTextNodes(document.body);
-    };
-
-    const savedLang = localStorage.getItem('itpi_lang') || 'id';
-    if (savedLang) {
-        setAppLanguage(savedLang);
-    }
 
     /* ── Flash Notification Dismiss & Auto-timer ── */
     function dismissFlashNotification() {
@@ -2874,6 +2345,88 @@
     if (document.activeElement) {
         clearPlaceholderOnFocus(document.activeElement);
     }
+</script>
+
+{{-- Penghitung huruf otomatis di bawah setiap kolom isian (catatan, editor, dan teks bebas) --}}
+<script>
+(function () {
+    'use strict';
+
+    // Editor HTML mentah tidak dihitung karena isinya kode, bukan tulisan.
+    var SKIP_IDS = ['rawHtmlTextarea'];
+    var FIELDS = 'textarea, input[type="text"][maxlength], [contenteditable="true"]';
+    var EDITOR_LIMIT = 25000; // sama dengan batas Detail CR di server
+
+    function isTarget(el) {
+        if (el.classList.contains('d-none') || SKIP_IDS.indexOf(el.id) !== -1) return false;
+        if (el.isContentEditable) return true;
+        if (el.readOnly || el.disabled) return false;
+        if (el.tagName === 'INPUT') {
+            if (/phone|date|search/i.test(el.name + ' ' + el.id)) return false;
+            // Form internal sudah menampilkan penghitung Nama CR sendiri.
+            if (el.id === 'cr_name' && document.getElementById('crNameCounter')) return false;
+        }
+        return true;
+    }
+
+    function textOf(el) {
+        if (!el.isContentEditable) return el.value || '';
+        return (el.innerText || '').replace(/\r/g, '').replace(/\n+$/, '');
+    }
+
+    function render(el) {
+        var counter = el._charCounter;
+        if (!counter) return;
+        var length = textOf(el).length;
+        var limit = el.isContentEditable ? EDITOR_LIMIT : el.maxLength;
+        var label = length.toLocaleString('id-ID')
+            + (limit > 0 ? ' / ' + limit.toLocaleString('id-ID') : '') + ' karakter';
+        if (counter.textContent !== label) counter.textContent = label;
+        // Baru muncul setelah ada tulisan, jadi tampilan form kosong tidak berubah.
+        counter.style.display = length ? 'block' : 'none';
+    }
+
+    function attach(el) {
+        if (el._charCounter || !isTarget(el)) return;
+
+        var counter = document.createElement('div');
+        counter.className = 'field-char-counter';
+        counter.style.cssText = 'display: none; font-size: 0.8rem; color: #64748B; margin-top: 4px; text-align: right;';
+
+        // Editor & input berikon: taruh di bawah bingkainya, bukan di dalamnya.
+        var anchor = el.closest('#editorWrapper, .input-group') || el;
+        anchor.insertAdjacentElement('afterend', counter);
+        el._charCounter = counter;
+
+        ['input', 'change', 'keyup', 'focus'].forEach(function (evt) {
+            el.addEventListener(evt, function () { render(el); });
+        });
+        if (el.isContentEditable) {
+            // Perubahan lewat toolbar (undo, sisip tabel, dll.)
+            new MutationObserver(function () { render(el); })
+                .observe(el, { childList: true, subtree: true, characterData: true });
+        }
+        render(el);
+    }
+
+    function refreshAll() {
+        document.querySelectorAll(FIELDS).forEach(render);
+    }
+
+    function init() {
+        document.querySelectorAll(FIELDS).forEach(attach);
+
+        // Nilai yang diisi lewat JS (modal dibuka / form di-reset)
+        document.addEventListener('shown.bs.modal', refreshAll);
+        document.addEventListener('reset', function () { setTimeout(refreshAll, 0); }, true);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+})();
 </script>
 
 @stack('scripts')

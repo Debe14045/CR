@@ -25,7 +25,8 @@ class AdminController extends Controller
             ->latest()
             ->take(5)
             ->get();
-        $recentProjects = Project::with(['client', 'pm.pegawai', 'pms.pegawai', 'changeRequests'])
+        $recentProjects = Project::with(['client', 'pm.pegawai', 'pms.pegawai'])
+            ->withCount('changeRequests')
             ->latest()
             ->take(5)
             ->get();

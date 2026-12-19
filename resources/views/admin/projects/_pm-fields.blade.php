@@ -1,5 +1,5 @@
 <div class="col-md-6 col-12">
-    <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
+    <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">
         PM Penanggung Jawab 1 (Utama) <span style="color: #EF4444;">*</span>
     </label>
     <select name="pm_id" id="pm_id_select" class="form-select @error('pm_id') is-invalid @enderror" required
@@ -11,7 +11,7 @@
             </option>
         @endforeach
     </select>
-    <div class="form-text small" style="font-size: 0.74rem; color: #64748B;">
+    <div class="form-text small" style="font-size: 0.8rem; color: #64748B;">
         PM utama penanggung jawab proyek &amp; CR terkait.
     </div>
     @error('pm_id')
@@ -20,7 +20,7 @@
 </div>
 
 <div class="col-md-6 col-12">
-    <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
+    <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">
         PM Penanggung Jawab 2 <span class="text-muted fw-normal small">(Opsional - Maks. 2 PM)</span>
     </label>
     <select name="pm_id_2" id="pm_id_2_select" class="form-select @error('pm_id_2') is-invalid @enderror"
@@ -32,7 +32,7 @@
             </option>
         @endforeach
     </select>
-    <div class="form-text small" style="font-size: 0.74rem; color: #64748B;">
+    <div class="form-text small" style="font-size: 0.8rem; color: #64748B;">
         Tambahkan PM kedua bila proyek &amp; CR ditangani oleh 2 PM.
     </div>
     @error('pm_id_2')

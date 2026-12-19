@@ -20,7 +20,7 @@
         {{ $name }}
     </div>
     <div>
-        <span style="background: #0D3F8F; color: #FFFFFF; font-size: 0.74rem; font-weight: 700; border-radius: 9999px; padding: 4px 16px; display: inline-block; line-height: 1.3; letter-spacing: 0.01em;">
+        <span style="background: #0D3F8F; color: #FFFFFF; font-size: 0.8rem; font-weight: 700; border-radius: 9999px; padding: 4px 16px; display: inline-block; line-height: 1.3; letter-spacing: 0.01em;">
             {{ $roleBadge }}
         </span>
     </div>

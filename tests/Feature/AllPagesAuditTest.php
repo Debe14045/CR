@@ -3,106 +3,109 @@
 namespace Tests\Feature;
 
 use App\Models\ChangeRequest;
-use App\Models\Client;
-use App\Models\MasterPegawai;
-use App\Models\MasterStatus;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\CreatesCrFixtures;
 use Tests\TestCase;
 
+/**
+ * Audit seluruh halaman per role: tidak boleh ada HTTP 500 / SQL error.
+ */
 class AllPagesAuditTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, CreatesCrFixtures;
 
     private User $client;
     private User $pm;
     private User $pmh;
     private User $presales;
     private User $admin;
+    private ChangeRequest $cr;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->client = User::factory()->create(['role' => 'client', 'name' => 'Klien Demo']);
-        $this->pm = User::factory()->create(['role' => 'pm', 'name' => 'PM Demo']);
-        $this->pmh = User::factory()->create(['role' => 'pmh', 'name' => 'PM Head Demo']);
-        $this->presales = User::factory()->create(['role' => 'presales', 'name' => 'Presales Demo']);
-        $this->admin = User::factory()->create(['role' => 'admin', 'name' => 'Admin Demo']);
+        $company = $this->makeClient('PT Demo Mitra');
+        $this->client = $this->makeClientUser($company, ['name' => 'Klien Demo']);
+        $this->pm = $this->makeUser('pm', ['name' => 'PM Demo']);
+        $this->pmh = $this->makeUser('pmh', ['name' => 'PM Head Demo']);
+        $this->presales = $this->makeUser('presales', ['name' => 'Presales Demo']);
+        $this->admin = $this->makeUser('admin', ['name' => 'Admin Demo']);
 
-        // Create sample CR in each state
-        ChangeRequest::create([
-            'kode_cr' => 'CR-AUDIT-001',
-            'judul' => 'CR Pengujian Integrasi Portal',
-            'klien' => 'PT Demo Mitra',
-            'proyek_terkait' => 'Core Portal',
-            'deskripsi' => 'Pengujian lengkap sistem',
-            'status' => 'development',
-            'prioritas' => 'normal',
-            'user_id' => $this->client->id,
-            'tanggal_pengajuan' => now(),
-            'biaya_pengerjaan' => 20000000,
-            'harga_penawaran' => 25000000,
-        ]);
+        $project = $this->makeProject($company, $this->pm, ['nama_proyek' => 'Core Portal']);
+
+        // Satu CR untuk setiap tahap utama alur kerja
+        foreach (['draft', 'diajukan', 'awaiting_pmh', 'validated', 'development', 'uat', 'golive'] as $status) {
+            $cr = $this->makeCr([
+                'judul' => 'CR Audit ' . $status,
+                'status' => $status,
+                'pmh_approved_at' => in_array($status, ['validated', 'development', 'uat', 'golive']) ? now() : null,
+                'harga_penawaran' => 25000000,
+                'biaya_pengerjaan' => 25000000,
+            ], $project, $this->client);
+            if ($status === 'golive') {
+                $this->makeInvoice($cr);
+            }
+        }
+
+        $this->cr = ChangeRequest::where('status', 'development')->firstOrFail();
     }
 
-    public function test_guest_can_access_public_auth_pages(): void
+    public function test_guest_can_access_public_pages(): void
     {
         $this->get('/')->assertOk();
         $this->get('/login')->assertOk();
-        $this->get('/register')->assertOk();
-        $this->get('/forgot-password')->assertOk();
-        $this->get('/check-email')->assertOk();
     }
 
     public function test_client_pages_load_without_errors(): void
     {
-        $this->actingAs($this->client)->get('/change-requests')->assertOk();
-        $this->actingAs($this->client)->get('/change-requests?view=total')->assertOk();
-        $this->actingAs($this->client)->get('/change-requests?view=draft')->assertOk();
-        $this->actingAs($this->client)->get('/change-requests/create')->assertOk();
-        $this->actingAs($this->client)->get('/profile')->assertOk();
-        $this->actingAs($this->client)->get('/notifications')->assertOk();
+        foreach (['/change-requests', '/change-requests?view=total', '/change-requests?view=draft', '/change-requests/create', '/profile', '/notifications', '/client/dashboard'] as $url) {
+            $this->actingAs($this->client)->get($url)->assertOk();
+        }
+        $this->actingAs($this->client)->get(route('change-requests.show', $this->cr))->assertOk();
     }
 
     public function test_pm_pages_load_without_errors(): void
     {
-        $this->actingAs($this->pm)->get('/change-requests')->assertOk();
-        $this->actingAs($this->pm)->get('/change-requests?view=dashboard')->assertOk();
-        $this->actingAs($this->pm)->get('/change-requests?view=total')->assertOk();
-        $this->actingAs($this->pm)->get('/change-requests?view=draft')->assertOk();
-        $this->actingAs($this->pm)->get('/change-requests/create')->assertOk();
-        $this->actingAs($this->pm)->get('/dev-board')->assertOk();
-        $this->actingAs($this->pm)->get('/profile')->assertOk();
-        $this->actingAs($this->pm)->get('/notifications')->assertOk();
+        foreach (['/pm/dashboard', '/change-requests', '/change-requests?view=dashboard', '/change-requests?view=total', '/change-requests?view=draft', '/change-requests/create', '/dev-board', '/profile', '/notifications'] as $url) {
+            $this->actingAs($this->pm)->get($url)->assertOk();
+        }
+        // Draft milik orang lain memang tidak bisa dibuka PM.
+        foreach (ChangeRequest::where('status', '!=', 'draft')->get() as $cr) {
+            $this->actingAs($this->pm)->get(route('change-requests.show', $cr))->assertOk();
+        }
     }
 
     public function test_pmh_pages_load_without_errors(): void
     {
-        $this->actingAs($this->pmh)->get('/pm-head/change-requests')->assertOk();
-        $this->actingAs($this->pmh)->get('/pm-head/persetujuan')->assertOk();
-        $this->actingAs($this->pmh)->get('/pm-head/development')->assertOk();
-        $this->actingAs($this->pmh)->get('/pm-head/golive')->assertOk();
-        $this->actingAs($this->pmh)->get('/pm-head/outstanding-payment')->assertOk();
-        $this->actingAs($this->pmh)->get('/pm-head/notifikasi')->assertOk();
-        $this->actingAs($this->pmh)->get('/profile')->assertOk();
+        foreach (['/pmh/dashboard', '/pmh/change-requests', '/pmh/persetujuan', '/pmh/development', '/pmh/golive', '/pmh/outstanding-payment', '/profile', '/notifications', '/dev-board'] as $url) {
+            $this->actingAs($this->pmh)->get($url)->assertOk();
+        }
+        $this->actingAs($this->pmh)->get('/pmh/notifications')->assertRedirect(route('notifications.index'));
+        $this->actingAs($this->pmh)->get('/pmh/outstanding-payment/export')->assertOk();
+        foreach (ChangeRequest::where('status', '!=', 'draft')->get() as $cr) {
+            $this->actingAs($this->pmh)->get(route('pmh.review', $cr))->assertOk();
+        }
     }
 
     public function test_presales_pages_load_without_errors(): void
     {
-        $this->actingAs($this->presales)->get('/presales/dashboard')->assertOk();
-        $this->actingAs($this->presales)->get('/presales/change-requests')->assertOk();
-        $this->actingAs($this->presales)->get('/presales/persetujuan')->assertOk();
-        $this->actingAs($this->presales)->get('/presales/golive')->assertRedirect(route('presales.change-requests', ['status' => 'golive']));
-        $this->actingAs($this->presales)->get('/presales/notifikasi')->assertOk();
-        $this->actingAs($this->presales)->get('/profile')->assertOk();
+        foreach (['/presales/dashboard', '/presales/change-requests', '/presales/persetujuan', '/presales/development', '/presales/golive', '/profile', '/notifications'] as $url) {
+            $this->actingAs($this->presales)->get($url)->assertOk();
+        }
+        $this->actingAs($this->presales)->get('/presales/notifications')->assertRedirect(route('notifications.index'));
+        foreach (ChangeRequest::where('status', '!=', 'draft')->get() as $cr) {
+            $this->actingAs($this->presales)->get(route('presales.review', $cr))->assertOk();
+        }
     }
 
-    public function test_admin_master_pages_load_without_errors(): void
+    public function test_admin_pages_load_without_errors(): void
     {
-        $this->actingAs($this->admin)->get('/master/clients')->assertOk();
-        $this->actingAs($this->admin)->get('/master/pegawai')->assertOk();
-        $this->actingAs($this->admin)->get('/master/status')->assertOk();
-        $this->actingAs($this->admin)->get('/dev-board')->assertOk();
+        foreach (['/admin/dashboard', '/admin/clients', '/admin/pegawai', '/admin/projects', '/master/clients', '/master/pegawai', '/master/projects', '/dev-board', '/change-requests', '/profile'] as $url) {
+            $this->actingAs($this->admin)->get($url)->assertOk();
+        }
+        $this->actingAs($this->admin)->get(route('change-requests.export.excel'))->assertOk();
+        $this->actingAs($this->admin)->get(route('change-requests.export.pdf'))->assertOk();
     }
 }

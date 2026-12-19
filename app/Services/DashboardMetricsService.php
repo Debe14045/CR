@@ -5,7 +5,8 @@ namespace App\Services;
 use App\Models\ChangeRequest;
 use App\Models\User;
 use Carbon\Carbon;
-use Illuminate\Support\Collection;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 
 class DashboardMetricsService
 {
@@ -41,33 +42,35 @@ class DashboardMetricsService
      */
     public function getMetrics(?User $user, string $role = 'client'): array
     {
-        $crs = $this->scopedChangeRequests($user, $role);
+        $query = $this->scopedChangeRequests($user, $role);
+        $counts = $this->statusCounts($query);
 
         $statusCounts = [
-            'analisis' => $this->countByStatuses($crs, self::ANALISA_STATUSES),
-            'develop' => $this->countByStatuses($crs, self::DEV_STATUSES),
-            'sit' => $this->countByStatuses($crs, self::SIT_STATUSES),
-            'uat' => $this->countByStatuses($crs, self::UAT_STATUSES),
-            'deploying' => $this->countByStatuses($crs, self::TRAINING_STATUSES),
-            'golive' => $this->countByStatuses($crs, self::GOLIVE_STATUSES),
+            'analisis' => $this->countByStatuses($counts, self::ANALISA_STATUSES),
+            'develop' => $this->countByStatuses($counts, self::DEV_STATUSES),
+            'sit' => $this->countByStatuses($counts, self::SIT_STATUSES),
+            'uat' => $this->countByStatuses($counts, self::UAT_STATUSES),
+            'deploying' => $this->countByStatuses($counts, self::TRAINING_STATUSES),
+            'golive' => $this->countByStatuses($counts, self::GOLIVE_STATUSES),
         ];
 
-        $figmaTotalCr = $crs->count();
+        $figmaTotalCr = array_sum($counts);
         $figmaDevCr = $statusCounts['develop'];
         $figmaUatCr = $statusCounts['sit'] + $statusCounts['uat'];
         $figmaGoLiveCr = $statusCounts['golive'];
 
         $figmaNeedApprovalCr = match ($role) {
-            'presales' => $this->countByStatuses($crs, ['validated', 'disetujui', 'quotation']),
-            'pmh' => $this->countByStatuses($crs, ['awaiting_pmh', 'review_pmh', 'diajukan', 'awaiting_pm', 'analisa', 'analysis', 'dianalisis']),
-            default => $this->countByStatuses($crs, ['diajukan', 'awaiting_pm', 'analisa', 'analysis', 'dianalisis']),
+            'presales' => $this->countByStatuses($counts, ['validated', 'disetujui', 'quotation']),
+            'pmh' => $this->countByStatuses($counts, ['awaiting_pmh', 'review_pmh', 'diajukan', 'awaiting_pm', 'analisa', 'analysis', 'dianalisis']),
+            default => $this->countByStatuses($counts, ['diajukan', 'awaiting_pm', 'analisa', 'analysis', 'dianalisis']),
         };
 
         $roleMetrics = [
             'total' => $figmaTotalCr,
-            'pending_pmh' => $this->countByStatuses($crs, ['awaiting_pmh', 'review_pmh', 'diajukan', 'awaiting_pm', 'analisa', 'analysis', 'dianalisis']),
-            'pending_golive' => $this->countByStatuses($crs, ['awaiting_golive_validation', 'training', 'uat', 'sit']),
-            'approved' => $this->countByStatuses($crs, array_merge(
+            'pending_pmh' => $this->countByStatuses($counts, ['awaiting_pmh', 'review_pmh']),
+            'pending_pm' => $this->countByStatuses($counts, ['diajukan', 'awaiting_pm', 'analisa', 'analysis', 'dianalisis']),
+            'pending_golive' => $this->countByStatuses($counts, ['awaiting_golive_validation', 'training', 'uat', 'sit']),
+            'approved' => $this->countByStatuses($counts, array_merge(
                 ['validated', 'disetujui', 'quotation'],
                 self::DEV_STATUSES,
                 self::SIT_STATUSES,
@@ -75,22 +78,22 @@ class DashboardMetricsService
                 self::TRAINING_STATUSES,
                 self::GOLIVE_STATUSES
             )),
-            'rejected' => $this->countByStatuses($crs, array_merge(['revision_needed'], self::CANCELLED_STATUSES)),
+            'rejected' => $this->countByStatuses($counts, array_merge(['revision_needed'], self::CANCELLED_STATUSES)),
             'in_dev' => $figmaDevCr,
         ];
 
         if ($role === 'presales') {
-            $notifPendingCount = $this->countByStatuses($crs, ['validated', 'disetujui', 'quotation']);
-            $notifNeedVerifCount = $this->countByStatuses($crs, ['diajukan', 'awaiting_pm', 'analisa', 'analysis', 'dianalisis', 'awaiting_pmh', 'review_pmh']);
+            $notifPendingCount = $this->countByStatuses($counts, ['validated', 'disetujui', 'quotation']);
+            $notifNeedVerifCount = $this->countByStatuses($counts, ['diajukan', 'awaiting_pm', 'analisa', 'analysis', 'dianalisis', 'awaiting_pmh', 'review_pmh']);
             $notifDevCount = $figmaDevCr;
         } else {
-            $notifPendingCount = $this->countByStatuses($crs, ['diajukan', 'awaiting_pm', 'awaiting_pmh', 'review_pmh']);
-            $notifNeedVerifCount = $this->countByStatuses($crs, ['analisa', 'analysis', 'dianalisis']);
+            $notifPendingCount = $this->countByStatuses($counts, ['diajukan', 'awaiting_pm', 'awaiting_pmh', 'review_pmh']);
+            $notifNeedVerifCount = $this->countByStatuses($counts, ['analisa', 'analysis', 'dianalisis']);
             $notifDevCount = $figmaDevCr + $figmaUatCr;
         }
 
-        [$pmMonthlyTrend, $trendPeriodLabel] = $this->buildMonthlyTrend($crs);
-        [$dailyTrend, $pmRequestsToday, $pmRequestsYesterday] = $this->buildDailyTrend($crs);
+        [$pmMonthlyTrend, $trendPeriodLabel] = $this->buildMonthlyTrend($query);
+        [$dailyTrend, $pmRequestsToday, $pmRequestsYesterday] = $this->buildDailyTrend($query);
 
         return compact(
             'statusCounts',
@@ -111,14 +114,13 @@ class DashboardMetricsService
         );
     }
 
-    private function scopedChangeRequests(?User $user, string $role): Collection
+    private function scopedChangeRequests(?User $user, string $role): Builder
     {
-        $query = ChangeRequest::query()
-            ->select(['id', 'status', 'client_id', 'user_id', 'pm_id', 'tanggal_pengajuan', 'berita_acara_date', 'created_at', 'updated_at'])
+        $query = ChangeRequest::query()->toBase()
             ->whereRaw("LOWER(COALESCE(status, '')) != 'draft'");
 
         if ($role === 'client') {
-            $clientId = optional($user?->clientPic)->client_id;
+            $clientId = $user?->clientPic?->client_id;
             if ($clientId) {
                 $query->where('client_id', $clientId);
             } elseif ($user) {
@@ -126,17 +128,38 @@ class DashboardMetricsService
             }
         }
 
-        return $query->get();
+        return $query;
     }
 
-    private function countByStatuses(Collection $crs, array $statuses): int
+    /** Jumlah CR per status, dihitung database dengan GROUP BY: ['uat' => 3, ...]. */
+    private function statusCounts(Builder $query): array
     {
-        return $crs->filter(function (ChangeRequest $cr) use ($statuses) {
-            return in_array(strtolower((string) ($cr->status ?? '')), $statuses, true);
-        })->count();
+        return (clone $query)
+            ->selectRaw('LOWER(status) AS status_key, COUNT(*) AS total')
+            ->groupByRaw('LOWER(status)')
+            ->pluck('total', 'status_key')
+            ->map(fn ($total) => (int) $total)
+            ->all();
     }
 
-    private function buildMonthlyTrend(Collection $crs): array
+    private function countByStatuses(array $counts, array $statuses): int
+    {
+        return array_sum(array_intersect_key($counts, array_flip($statuses)));
+    }
+
+    /** Jumlah CR per tanggal sejak $since: ['2026-12-16' => 4, ...]. */
+    private function countByDate(Builder $query, string $dateSql, Carbon $since, ?array $statuses = null): array
+    {
+        return (clone $query)
+            ->when($statuses, fn ($q) => $q->whereIn(DB::raw('LOWER(status)'), $statuses))
+            ->whereRaw("{$dateSql} >= ?", [$since->toDateString()])
+            ->selectRaw("{$dateSql} AS tanggal, COUNT(*) AS total")
+            ->groupByRaw($dateSql)
+            ->pluck('total', 'tanggal')
+            ->all();
+    }
+
+    private function buildMonthlyTrend(Builder $query): array
     {
         $startMonth = Carbon::now()->startOfMonth()->subMonths(5);
         $buckets = [];
@@ -153,26 +176,18 @@ class DashboardMetricsService
             ];
         }
 
-        foreach ($crs as $cr) {
-            $status = strtolower((string) ($cr->status ?? ''));
-            $submittedAt = $cr->tanggal_pengajuan ? Carbon::parse($cr->tanggal_pengajuan) : $cr->created_at;
-            if ($submittedAt && isset($buckets[$submittedAt->format('Y-m')])) {
-                $buckets[$submittedAt->format('Y-m')]['masuk']++;
-            }
+        // Selesai memakai tanggal berita acara; bila kosong, tanggal perubahan terakhir.
+        $series = [
+            'masuk' => $this->countByDate($query, 'tanggal_pengajuan', $startMonth),
+            'keluar' => $this->countByDate($query, 'COALESCE(berita_acara_date, DATE(updated_at))', $startMonth, self::GOLIVE_STATUSES),
+            'batal' => $this->countByDate($query, 'DATE(updated_at)', $startMonth, self::CANCELLED_STATUSES),
+        ];
 
-            if (in_array($status, self::GOLIVE_STATUSES, true)) {
-                $completedAt = $cr->berita_acara_date
-                    ? Carbon::parse($cr->berita_acara_date)
-                    : ($cr->updated_at ?: $cr->created_at);
-                if ($completedAt && isset($buckets[$completedAt->format('Y-m')])) {
-                    $buckets[$completedAt->format('Y-m')]['keluar']++;
-                }
-            }
-
-            if (in_array($status, self::CANCELLED_STATUSES, true)) {
-                $cancelledAt = $cr->updated_at ?: $cr->created_at;
-                if ($cancelledAt && isset($buckets[$cancelledAt->format('Y-m')])) {
-                    $buckets[$cancelledAt->format('Y-m')]['batal']++;
+        foreach ($series as $name => $dates) {
+            foreach ($dates as $date => $total) {
+                $month = substr($date, 0, 7);
+                if (isset($buckets[$month])) {
+                    $buckets[$month][$name] += (int) $total;
                 }
             }
         }
@@ -187,7 +202,7 @@ class DashboardMetricsService
         return [$trend, $periodLabel];
     }
 
-    private function buildDailyTrend(Collection $crs): array
+    private function buildDailyTrend(Builder $query): array
     {
         $today = Carbon::today();
         $yesterdayKey = Carbon::yesterday()->toDateString();
@@ -204,26 +219,13 @@ class DashboardMetricsService
             ];
         }
 
-        $todayCount = 0;
-        $yesterdayCount = 0;
-
-        foreach ($crs as $cr) {
-            $dt = $cr->tanggal_pengajuan ? Carbon::parse($cr->tanggal_pengajuan) : $cr->created_at;
-            if (!$dt) {
-                continue;
-            }
-            $dKey = $dt->toDateString();
-            if (isset($buckets[$dKey])) {
-                $buckets[$dKey]['count']++;
-            }
-            if ($dKey === $todayKey) {
-                $todayCount++;
-            } elseif ($dKey === $yesterdayKey) {
-                $yesterdayCount++;
+        foreach ($this->countByDate($query, 'tanggal_pengajuan', $today->copy()->subDays(6)) as $date => $total) {
+            $key = substr($date, 0, 10);
+            if (isset($buckets[$key])) {
+                $buckets[$key]['count'] = (int) $total;
             }
         }
 
-        return [array_values($buckets), $todayCount, $yesterdayCount];
+        return [array_values($buckets), $buckets[$todayKey]['count'], $buckets[$yesterdayKey]['count']];
     }
 }
-

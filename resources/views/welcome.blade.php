@@ -23,9 +23,9 @@
 
             <nav class="hidden md:flex items-center space-x-8 font-medium text-sm transition-colors duration-300" id="nav-menu">
                 <a href="#" class="nav-item transition text-blue-400 font-semibold" onclick="setActive(this)">Beranda</a>
-                <a href="#services" class="nav-item transition" onclick="setActive(this)">Layanan CR</a>
-                <a href="#about" class="nav-item transition" onclick="setActive(this)">Tentang Kami</a>
-                <a href="#contact" class="nav-item transition" onclick="setActive(this)">Kontak</a>
+                <a href="#services" class="nav-item transition text-white" onclick="setActive(this)">Layanan CR</a>
+                <a href="#about" class="nav-item transition text-white" onclick="setActive(this)">Tentang Kami</a>
+                <a href="#contact" class="nav-item transition text-white" onclick="setActive(this)">Kontak</a>
             </nav>
 
             <div class="flex items-center space-x-4">
@@ -159,8 +159,8 @@
                         <span class="absolute bottom-4 left-4 text-white font-bold text-xs bg-rose-600 px-3 py-1 rounded-full">Keamanan</span>
                     </div>
                     <div class="p-8">
-                        <h3 class="text-xl font-bold text-slate-900 mb-2">Keamanan OTP Gmail</h3>
-                        <p class="text-slate-600 text-sm leading-relaxed">Sistem autentikasi aman dengan verifikasi kode OTP via Gmail untuk ganti password.</p>
+                        <h3 class="text-xl font-bold text-slate-900 mb-2">Keamanan Akun</h3>
+                        <p class="text-slate-600 text-sm leading-relaxed">Password tersimpan terenkripsi (hash), percobaan login dibatasi, dan reset password lewat tautan email sekali pakai.</p>
                     </div>
                 </div>
             </div>

@@ -3,6 +3,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class Client extends Model
 {
@@ -15,6 +16,17 @@ class Client extends Model
         'nickname',
         'address',
     ];
+
+    protected static function booted(): void
+    {
+        // Database menolak menghapus klien yang punya CR; CR dihapus lewat model agar tercatat di riwayat status.
+        static::deleting(fn (Client $client) => $client->changeRequests()->get()->each->delete());
+    }
+
+    public function delete()
+    {
+        return DB::transaction(fn () => parent::delete());
+    }
 
     // ── RELASI ──
     public function pics()

@@ -13,7 +13,7 @@
         </div>
         <a href="{{ route('notifications.index') }}" class="text-decoration-none fw-semibold" style="color: #0066cc; font-size: 0.82rem;">Lihat Semua</a>
     </div>
-    <p class="text-muted small mb-0" style="font-size: 0.74rem; line-height: 1.45; color: #64748B;">
+    <p class="text-muted small mb-0" style="font-size: 0.8rem; line-height: 1.45; color: #64748B;">
         Pemberitahuan persetujuan penting, batas waktu tinjauan dokumen, dan tindak lanjut status tahapan proyek.
     </p>
     <div style="height: 1px; background: #E2E8F0; margin: 0.85rem 0 1.25rem;"></div>
@@ -30,7 +30,7 @@
                                 <div class="fw-bold" style="color: #9F1239; font-size: 0.82rem;">
                                     {{ $notifPending }} Perubahan Ruang Lingkup CR menunggu persetujuan
                                 </div>
-                                <div style="color: #E11D48; font-size: 0.74rem; font-weight: 500; margin-top: 3px;">
+                                <div style="color: #E11D48; font-size: 0.8rem; font-weight: 500; margin-top: 3px;">
                                     Status : Menunggu Persetujuan PM
                                 </div>
                             </div>
@@ -49,7 +49,7 @@
                                 <div class="fw-bold" style="color: #854D0E; font-size: 0.82rem;">
                                     {{ $notifNeedVerif }} CR Baru Menunggu Verifikasi Kebutuhan
                                 </div>
-                                <div style="color: #B45309; font-size: 0.74rem; font-weight: 500; margin-top: 3px;">
+                                <div style="color: #B45309; font-size: 0.8rem; font-weight: 500; margin-top: 3px;">
                                     Tahapan : 1. Analisis Kebutuhan
                                 </div>
                             </div>
@@ -68,7 +68,7 @@
                                 <div class="fw-bold" style="color: #1E40AF; font-size: 0.82rem;">
                                     {{ $notifDev }} CR sedang dalam tahap Development &amp; Pengujian
                                 </div>
-                                <div style="color: #2563EB; font-size: 0.74rem; font-weight: 500; margin-top: 3px;">
+                                <div style="color: #2563EB; font-size: 0.8rem; font-weight: 500; margin-top: 3px;">
                                     Tahapan : 2. Development, SIT &amp; UAT
                                 </div>
                             </div>
@@ -80,7 +80,7 @@
             <div class="text-center py-4 text-muted">
                 <i class="bi bi-bell-slash fs-3 d-block mb-2 text-secondary opacity-50"></i>
                 <div class="fw-bold text-dark" style="font-size: 0.88rem;">Tidak ada notifikasi saat ini</div>
-                <div class="small text-muted mt-1" style="font-size: 0.76rem;">Semua pengajuan Change Request telah diproses dan terupdate.</div>
+                <div class="small text-muted mt-1" style="font-size: 0.8rem;">Semua pengajuan Change Request telah diproses dan terupdate.</div>
             </div>
         @endif
     </div>

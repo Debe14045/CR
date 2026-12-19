@@ -9,7 +9,7 @@
 ══════════════════════════════════════════════════════════════ --}}
 <div class="preferences-card" style="background: #F0F3F6; border: 1.5px solid #BAE6FD; border-radius: 14px; padding: 18px 24px; box-sizing: border-box;">
     {{-- Card Title in Cyan Uppercase --}}
-    <div style="font-size: 0.72rem; font-weight: 800; color: #0284C7; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 14px;">
+    <div style="font-size: 0.8rem; font-weight: 800; color: #0284C7; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 14px;">
         PREFERENSI
     </div>
 
@@ -20,9 +20,9 @@
             <span style="font-size: 0.84rem; font-weight: 700; color: #0F172A;">Bahasa</span>
             <div class="dropdown">
                 <button type="button" id="profileLangDropBtn" data-bs-toggle="dropdown" aria-expanded="false"
-                        style="background: #FFFFFF; border: 1.5px solid #BAE6FD; border-radius: 9999px; height: 28px; padding: 0 14px; font-size: 0.76rem; color: #334155; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-family: inherit; outline: none;">
+                        style="background: #FFFFFF; border: 1.5px solid #BAE6FD; border-radius: 9999px; height: 28px; padding: 0 14px; font-size: 0.8rem; color: #334155; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-family: inherit; outline: none;">
                     <span id="profileCurrentLangLabel">{{ $currentLanguage }}</span>
-                    <i class="bi bi-chevron-down" style="font-size: 0.58rem; color: #94A3B8;"></i>
+                    <i class="bi bi-chevron-down" style="font-size: 0.8rem; color: #64748B;"></i>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end shadow-sm py-1" style="font-size: 0.8rem; border-radius: 8px; border: 1px solid #E2E8F0; min-width: 130px;">
                     <li>

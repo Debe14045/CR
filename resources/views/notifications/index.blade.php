@@ -72,7 +72,7 @@
                class="btn btn-sm px-3 py-1.5 text-decoration-none fw-semibold"
                style="border-radius: 20px; font-size: 0.82rem; {{ $tab !== 'unread' ? 'background: #0063D7; color: #FFFFFF;' : 'background: #FFFFFF; color: #64748B; border: 1px solid #E2E8F0;' }}">
                 Semua
-                <span class="badge {{ $tab !== 'unread' ? 'bg-white text-primary' : 'bg-light text-secondary border' }} rounded-pill ms-1" style="font-size: 0.68rem;">
+                <span class="badge {{ $tab !== 'unread' ? 'bg-white text-primary' : 'bg-light text-secondary border' }} rounded-pill ms-1" style="font-size: 0.8rem;">
                     {{ $totalCount }}
                 </span>
             </a>
@@ -82,7 +82,7 @@
                style="border-radius: 20px; font-size: 0.82rem; {{ $tab === 'unread' ? 'background: #0063D7; color: #FFFFFF;' : 'background: #FFFFFF; color: #64748B; border: 1px solid #E2E8F0;' }}">
                 Belum Dibaca
                 @if($unreadCount > 0)
-                    <span class="badge bg-danger text-white rounded-pill ms-1" style="font-size: 0.68rem;">
+                    <span class="badge bg-danger text-white rounded-pill ms-1" style="font-size: 0.8rem;">
                         {{ $unreadCount }}
                     </span>
                 @endif
@@ -94,7 +94,7 @@
             <input type="hidden" name="tab" value="{{ $tab }}">
             <div class="input-group input-group-sm">
                 <span class="input-group-text bg-white border-end-0 text-muted ps-2.5" style="border-radius: 8px 0 0 8px; border-color: #CBD5E1;">
-                    <i class="bi bi-search" style="font-size: 0.75rem;"></i>
+                    <i class="bi bi-search" style="font-size: 0.8rem;"></i>
                 </span>
                 <input type="text" name="search" value="{{ request('search') }}"
                        class="form-control bg-white border-start-0 ps-1"
@@ -115,7 +115,7 @@
             {{-- Empty State --}}
             <div class="text-center py-5 px-3">
                 <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-2"
-                     style="width: 56px; height: 56px; background: #F8FAFC; color: #94A3B8; font-size: 1.6rem;">
+                     style="width: 56px; height: 56px; background: #F8FAFC; color: #64748B; font-size: 1.6rem;">
                     <i class="bi bi-bell-slash"></i>
                 </div>
                 <h6 class="fw-bold text-dark mb-1" style="font-size: 0.95rem;">Tidak Ada Notifikasi</h6>
@@ -162,7 +162,7 @@
                                         </span>
 
                                         {{-- Category Badge --}}
-                                        <span class="badge {{ $theme['badge'] }} rounded-pill px-2 py-0.5" style="font-size: 0.65rem; font-weight: 600;">
+                                        <span class="badge {{ $theme['badge'] }} rounded-pill px-2 py-0.5" style="font-size: 0.8rem; font-weight: 600;">
                                             {{ $notif->category_label }}
                                         </span>
 
@@ -170,7 +170,7 @@
                                         @if($notif->changeRequest)
                                             <a href="{{ route('notifications.go', $notif->id) }}"
                                                class="badge bg-light text-primary border text-decoration-none rounded-pill px-2 py-0.5"
-                                               style="font-size: 0.68rem; font-weight: 600;"
+                                               style="font-size: 0.8rem; font-weight: 600;"
                                                title="Buka CR {{ $notif->changeRequest->kode_cr }}">
                                                 {{ $notif->changeRequest->kode_cr }}
                                             </a>
@@ -183,7 +183,7 @@
                                     </div>
 
                                     {{-- Timestamp --}}
-                                    <span class="text-muted small" style="font-size: 0.73rem; white-space: nowrap;">
+                                    <span class="text-muted small" style="font-size: 0.8rem; white-space: nowrap;">
                                         <i class="bi bi-clock me-1"></i>{{ $notif->formatted_time }}
                                     </span>
                                 </div>
@@ -199,9 +199,9 @@
                                         @if($targetUrl)
                                             <a href="{{ route('notifications.go', $notif->id) }}"
                                                class="btn btn-sm btn-light text-primary d-inline-flex align-items-center gap-1 px-2.5 py-1 border"
-                                               style="border-radius: 6px; font-weight: 600; font-size: 0.75rem; background: #F0F9FF; border-color: #BAE6FD !important;">
+                                               style="border-radius: 6px; font-weight: 600; font-size: 0.8rem; background: #F0F9FF; border-color: #BAE6FD !important;">
                                                 <span>Buka Detail CR</span>
-                                                <i class="bi bi-arrow-right" style="font-size: 0.72rem;"></i>
+                                                <i class="bi bi-arrow-right" style="font-size: 0.8rem;"></i>
                                             </a>
                                         @endif
 
@@ -209,7 +209,7 @@
                                             <form action="{{ route('notifications.markAsRead', $notif->id) }}" method="POST" class="m-0">
                                                 @csrf
                                                 <button type="submit" class="btn btn-sm btn-link text-muted p-0 text-decoration-none d-inline-flex align-items-center gap-1"
-                                                        style="font-size: 0.74rem;">
+                                                        style="font-size: 0.8rem;">
                                                     <i class="bi bi-check2"></i>
                                                     <span>Tandai Dibaca</span>
                                                 </button>
@@ -223,7 +223,7 @@
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm p-0 text-muted border-0 bg-transparent opacity-50 hover-opacity-100"
-                                                style="font-size: 0.78rem;" title="Hapus">
+                                                style="font-size: 0.8rem;" title="Hapus">
                                             <i class="bi bi-trash3"></i>
                                         </button>
                                     </form>
@@ -237,7 +237,7 @@
 
             {{-- Compact Pagination Footer --}}
             <div class="px-3 py-2.5 d-flex justify-content-between align-items-center flex-wrap gap-2 border-top bg-light-subtle" style="border-color: #F1F5F9 !important;">
-                <div class="text-muted small" style="font-size: 0.76rem;">
+                <div class="text-muted small" style="font-size: 0.8rem;">
                     Menampilkan <strong>{{ $notifications->firstItem() ?? 0 }}</strong> - <strong>{{ $notifications->lastItem() ?? 0 }}</strong> dari <strong>{{ $notifications->total() }}</strong> notifikasi
                 </div>
                 <div>

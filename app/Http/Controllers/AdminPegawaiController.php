@@ -14,16 +14,15 @@ class AdminPegawaiController extends Controller
     {
         $query = Pegawai::with('user');
 
-        if ($request->filled('search')) {
-            $search = $request->search;
+        if ($search = $this->searchTerm($request)) {
             $query->where(function ($q) use ($search) {
-                $q->where('nip', 'like', "%{$search}%")
-                  ->orWhere('name', 'like', "%{$search}%")
-                  ->orWhere('divisi', 'like', "%{$search}%")
-                  ->orWhere('departemen', 'like', "%{$search}%")
-                  ->orWhere('position', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('role', 'like', "%{$search}%");
+                $q->whereLike('nip', "%{$search}%")
+                  ->orWhereLike('name', "%{$search}%")
+                  ->orWhereLike('divisi', "%{$search}%")
+                  ->orWhereLike('departemen', "%{$search}%")
+                  ->orWhereLike('position', "%{$search}%")
+                  ->orWhereLike('email', "%{$search}%")
+                  ->orWhereLike('role', "%{$search}%");
             });
         }
 
@@ -31,8 +30,7 @@ class AdminPegawaiController extends Controller
             $query->where('role', $request->role);
         }
 
-        $perPage = (int) $request->input('per_page', 10);
-        $pegawais = $query->latest()->paginate($perPage)->withQueryString();
+        $pegawais = $query->latest()->latest('id')->paginate($this->perPage($request))->withQueryString();
 
         return view('admin.pegawai.index', compact('pegawais'));
     }
@@ -54,12 +52,44 @@ class AdminPegawaiController extends Controller
             'address' => 'nullable|string|max:255',
             'role' => 'nullable|in:pm,pmh,presales,admin',
             'can_act_as_pm' => 'nullable|boolean',
-            'password' => 'nullable|string|min:6',
+            'password' => 'nullable|string|min:8|max:255',
         ];
 
-        $rules['email'] = 'required|email:filter|max:255' . ($hasRole ? '|unique:users,email' . ($userId ? ',' . $userId : '') : '');
+        $rules['email'] = ['bail', 'required', 'string', 'email:filter', 'max:255'];
+        if ($hasRole) {
+            // Unik tanpa membedakan huruf besar/kecil, agar satu email = satu akun login.
+            $rules['email'][] = function (string $attribute, mixed $value, \Closure $fail) use ($userId) {
+                if (User::emailTaken($value, $userId)) {
+                    $fail('Email ini sudah terdaftar di sistem. Gunakan email lain.');
+                }
+            };
+        }
 
         return $rules;
+    }
+
+    /** Email disimpan dengan huruf kecil dan NIP dengan huruf besar, jadi keunikannya diperiksa dalam bentuk itu. */
+    private function normalizeInput(Request $request): void
+    {
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => User::normalizeEmail($request->input('email'))]);
+        }
+        if (is_string($request->input('nip'))) {
+            $request->merge(['nip' => strtoupper(trim($request->input('nip')))]);
+        }
+    }
+
+    /** PM yang kehilangan akun atau perannya membuat CR proyeknya tidak bisa diproses siapa pun. */
+    private function managesProjects(Pegawai $pegawai): bool
+    {
+        return $pegawai->user !== null
+            && ($pegawai->user->managedProjects()->exists() || $pegawai->user->projectsAsPm()->exists());
+    }
+
+    /** Admin yang mengunci akunnya sendiri bisa membuat aplikasi tidak punya admin sama sekali. */
+    private function isOwnAccount(Pegawai $pegawai): bool
+    {
+        return $pegawai->user_id !== null && (int) $pegawai->user_id === (int) auth()->id();
     }
 
     private function pegawaiValidationMessages(): array
@@ -75,6 +105,7 @@ class AdminPegawaiController extends Controller
             'email.email' => 'Format email tidak valid (wajib menyertakan @ dan domain resmi, contoh: nama.pegawai@itpi.co.id).',
             'email.unique' => 'Email ini sudah terdaftar di sistem. Gunakan email lain.',
             'phone.required' => 'Nomor WhatsApp / HP wajib diisi.',
+            'password.min' => 'Password minimal 8 karakter.',
             'phone.max' => 'Nomor WhatsApp / HP maksimal 25 karakter.',
         ];
     }
@@ -83,12 +114,14 @@ class AdminPegawaiController extends Controller
     {
         $selectedRole = $request->filled('role') ? $request->role : null;
         $hasAccount = !is_null($selectedRole);
+        $this->normalizeInput($request);
 
         $request->validate(
             $this->pegawaiValidationRules($hasAccount),
             $this->pegawaiValidationMessages()
         );
 
+        $generatedPassword = null;
         DB::beginTransaction();
         try {
             $userId = null;
@@ -96,7 +129,7 @@ class AdminPegawaiController extends Controller
             $role = 'non_login';
 
             if ($hasAccount) {
-                $rawPassword = $request->filled('password') ? $request->password : User::DEFAULT_PASSWORD;
+                $rawPassword = $request->filled('password') ? $request->password : ($generatedPassword = User::generatePassword());
 
                 $user = User::create([
                     'name' => $request->name,
@@ -130,12 +163,21 @@ class AdminPegawaiController extends Controller
             $msg = $hasAccount
                 ? 'Data pegawai ' . $pegawai->name . ' berhasil ditambahkan beserta akun loginnya.'
                 : 'Data pegawai ' . $pegawai->name . ' berhasil ditambahkan tanpa akun login web.';
+            $msg .= $this->generatedPasswordNotice($pegawaiEmail, $generatedPassword);
 
             return redirect()->route('admin.pegawai.index')->with('success', $msg);
         } catch (\Throwable $e) {
             DB::rollBack();
-            return back()->withInput()->with('error', 'Gagal menambahkan pegawai: ' . $e->getMessage());
+            report($e);
+            return back()->withInput()->with('error', 'Gagal menambahkan pegawai. Silakan coba lagi atau hubungi pengelola sistem.');
         }
+    }
+
+    private function generatedPasswordNotice(?string $email, ?string $password): string
+    {
+        return $password
+            ? ' Password awal untuk ' . $email . ': ' . $password . ' (catat sekarang, hanya ditampilkan sekali).'
+            : '';
     }
 
     public function edit(Pegawai $pegawai)
@@ -149,11 +191,21 @@ class AdminPegawaiController extends Controller
         $selectedRole = $request->filled('role') ? $request->role : null;
         $hasAccount = !is_null($selectedRole);
         $userId = $pegawai->user_id;
+        $this->normalizeInput($request);
 
         $request->validate(
             $this->pegawaiValidationRules($hasAccount, $pegawai->id, $userId),
             $this->pegawaiValidationMessages()
         );
+
+        if ($hasAccount && $selectedRole !== User::ROLE_ADMIN && $this->isOwnAccount($pegawai)) {
+            return back()->withInput()->with('error', 'Anda tidak dapat mengubah peran akun sendiri. Minta admin lain melakukannya.');
+        }
+
+        $canStillManage = $selectedRole === User::ROLE_PM || ($selectedRole === User::ROLE_PMH && $request->boolean('can_act_as_pm'));
+        if ($hasAccount && !$canStillManage && $this->managesProjects($pegawai)) {
+            return back()->withInput()->with('error', 'Peran tidak dapat diubah karena pegawai ini masih menjadi PM penanggung jawab proyek. Ganti PM proyeknya lebih dulu.');
+        }
 
         if (!$hasAccount && $pegawai->user) {
             $u = $pegawai->user;
@@ -171,6 +223,7 @@ class AdminPegawaiController extends Controller
             }
         }
 
+        $generatedPassword = null;
         DB::beginTransaction();
         try {
             $newUserId = $userId;
@@ -192,7 +245,7 @@ class AdminPegawaiController extends Controller
                     }
                     $pegawai->user->update($userData);
                 } else {
-                    $rawPassword = $request->filled('password') ? $request->password : User::DEFAULT_PASSWORD;
+                    $rawPassword = $request->filled('password') ? $request->password : ($generatedPassword = User::generatePassword());
                     $userData['password'] = Hash::make($rawPassword);
                     $createdUser = User::create($userData);
                     $newUserId = $createdUser->id;
@@ -221,15 +274,28 @@ class AdminPegawaiController extends Controller
             DB::commit();
 
             return redirect()->route('admin.pegawai.index')
-                             ->with('success', 'Data pegawai ' . $pegawai->name . ' berhasil diperbarui.');
+                             ->with('success', 'Data pegawai ' . $pegawai->name . ' berhasil diperbarui.' . $this->generatedPasswordNotice($pegawaiEmail, $generatedPassword));
         } catch (\Throwable $e) {
             DB::rollBack();
-            return back()->withInput()->with('error', 'Gagal memperbarui pegawai: ' . $e->getMessage());
+            report($e);
+            return back()->withInput()->with('error', 'Gagal memperbarui pegawai. Silakan coba lagi atau hubungi pengelola sistem.');
         }
     }
 
     public function destroy(Pegawai $pegawai)
     {
+        if ($this->isOwnAccount($pegawai)) {
+            return back()->with('error', 'Anda tidak dapat menghapus akun sendiri.');
+        }
+
+        if ($this->managesProjects($pegawai)) {
+            return back()->with('error', 'Pegawai tidak dapat dihapus karena masih menjadi PM penanggung jawab proyek. Ganti PM proyeknya lebih dulu, atau nonaktifkan akunnya.');
+        }
+
+        if ($pegawai->user?->changeRequests()->exists()) {
+            return back()->with('error', 'Pegawai tidak dapat dihapus karena akunnya tercatat sebagai pembuat Change Request. Nonaktifkan akunnya sebagai gantinya.');
+        }
+
         DB::beginTransaction();
         try {
             $hadAccount = !is_null($pegawai->user);
@@ -246,7 +312,8 @@ class AdminPegawaiController extends Controller
             return redirect()->route('admin.pegawai.index')->with('success', $message);
         } catch (\Throwable $e) {
             DB::rollBack();
-            return back()->with('error', 'Gagal menghapus pegawai: ' . $e->getMessage());
+            report($e);
+            return back()->with('error', 'Gagal menghapus pegawai. Silakan coba lagi atau hubungi pengelola sistem.');
         }
     }
 
@@ -254,6 +321,10 @@ class AdminPegawaiController extends Controller
     {
         if (!$pegawai->hasWebAccount()) {
             return redirect()->back()->with('error', 'Pegawai tanpa akun login web tidak memiliki status akun aktif/nonaktif.');
+        }
+
+        if ($this->isOwnAccount($pegawai)) {
+            return redirect()->back()->with('error', 'Anda tidak dapat menonaktifkan akun sendiri.');
         }
 
         $pegawai->update(['is_active' => !$pegawai->is_active]);

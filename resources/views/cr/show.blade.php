@@ -6,32 +6,13 @@
 @php
     use Illuminate\Support\Facades\Storage;
 
-    $isClientUser = (auth()->check() && auth()->user()->isClient()) && request('role') !== 'pm';
+    $isClientUser = (auth()->check() && auth()->user()->isClient());
     $statusKey = strtolower($changeRequest->status ?? '');
 
     $isVerificationLocked = in_array($statusKey, ['validated', 'disetujui', 'awaiting_pmh', 'development', 'dikerjakan', 'sit', 'uat', 'training', 'awaiting_golive_validation', 'golive', 'selesai']);
 
     // ── 1. STEPPER & ALUR STATUS UTAMA ──
-    $currentStep = match(true) {
-        in_array($statusKey, ['diajukan', 'draft']) => 1,
-        in_array($statusKey, ['awaiting_pm', 'dianalisis', 'analisa', 'analysis']) => 2,
-        in_array($statusKey, ['awaiting_pmh', 'revision_needed']) => 3,
-        in_array($statusKey, ['validated', 'disetujui', 'quotation']) => 4,
-        in_array($statusKey, ['development', 'dikerjakan', 'sit', 'uat', 'training']) => 5,
-        in_array($statusKey, ['awaiting_golive_validation', 'golive', 'invoicing', 'selesai']) => 6,
-        default => 1,
-    };
-
-    $mainStageNum = $currentStep;
-    $progressPct = match($currentStep) {
-        1 => 17,
-        2 => 33,
-        3 => 50,
-        4 => 67,
-        5 => 83,
-        6 => 100,
-        default => 17,
-    };
+    $currentStep = $changeRequest->flowStage();
 
     // Sub-stepper pengerjaan teknis (Develop, SIT, UAT, Training, Go-Live) - 5 Sub-Tahap Aktif
     $pmStatusStep = match($statusKey) {
@@ -56,7 +37,7 @@
     $pmStatusLineWidth = $subStepperData['line'];
 
     $isStatusCrUnlocked = in_array($statusKey, ['development', 'dikerjakan', 'sit', 'uat', 'training', 'awaiting_golive_validation', 'golive', 'invoicing', 'selesai'])
-        || ($changeRequest->harga_penawaran !== null && $changeRequest->isPmhApproved());
+        || ((float) $changeRequest->harga_penawaran > 0 && $changeRequest->isPmhApproved());
 
     // ── 2. DATA UTAMA & IDENTITAS CR ──
     $crTitle = $changeRequest->judul ?: ('Change Request #' . $changeRequest->id);
@@ -74,17 +55,19 @@
         $clientInitial = 'CR';
     }
 
-    $picName = $changeRequest->pic_sales ?: ($changeRequest->owner_cr ?: ($changeRequest->user?->name ?: '-'));
-    $projectName = $changeRequest->proyek_terkait ?: '-';
-    $crOwner = $changeRequest->owner_cr ?: ($changeRequest->main_desk ?: '-');
+    $picName = $changeRequest->user?->name ?: '-';
+    $projectName = $changeRequest->project?->nama_proyek ?: '-';
+    $crOwner = $changeRequest->cr_owner ?: '-';
     $priorityLabel = ucfirst($changeRequest->prioritas ?: 'Normal');
 
     $tanggalPengajuan = $changeRequest->tanggal_pengajuan ? $changeRequest->tanggal_pengajuan->translatedFormat('d M Y') : ($changeRequest->created_at ? $changeRequest->created_at->translatedFormat('d M Y') : '-');
     $headerTanggalPengajuan = $tanggalPengajuan;
     $requestGoLive = $changeRequest->target_selesai ? $changeRequest->target_selesai->translatedFormat('d M Y') : '-';
 
-    $docCrUrl = $changeRequest->google_drive_url ?: null;
-    $solutionPaperUrl = $changeRequest->solution_paper_url ?: null;
+    $docCrUrl = $changeRequest->dokumen_cr ? route('change-requests.file', [$changeRequest, 'dokumen_cr']) : null;
+    $docCrName = $changeRequest->dokumen_cr ? basename($changeRequest->dokumen_cr) : null;
+    $solutionPaperUrl = $changeRequest->solution_paper_file ? route('change-requests.file', [$changeRequest, 'solution_paper_file']) : null;
+    $solutionPaperName = $changeRequest->solution_paper_file ? basename($changeRequest->solution_paper_file) : null;
 
     $mandaysAnalisis = (int)($changeRequest->mindesk_analisis ?? 0);
     $mandaysDevelopment = (int)($changeRequest->mindesk_development ?? 0);
@@ -104,17 +87,8 @@
         $statusDisplay = 'Ditolak';
     }
 
-    $stages = [
-        1 => ['num' => 1, 'name' => '1. Diajukan'],
-        2 => ['num' => 2, 'name' => 'Review PM'],
-        3 => ['num' => 3, 'name' => 'Approval PM Head'],
-        4 => ['num' => 4, 'name' => 'Quotation'],
-        5 => ['num' => 5, 'name' => 'Development'],
-        6 => ['num' => 6, 'name' => 'Invoice'],
-    ];
-
     $activeTab = request('tab', 'detail');
-    if ($isClientUser) {
+    if ($isClientUser || !in_array($activeTab, ['detail', 'verifikasi', 'status'], true)) {
         $activeTab = 'detail';
     } elseif ($activeTab === 'status' && !$isStatusCrUnlocked) {
         $activeTab = 'detail';
@@ -167,7 +141,7 @@
     .pm-filter-tab:not(.active):not(.is-locked):hover { background: rgba(11,110,189,0.08) !important; }
     .pm-filter-tab.is-locked {
         background: #E2E8F0 !important;
-        color: #94A3B8 !important;
+        color: #64748B !important;
         cursor: not-allowed !important;
     }
     .pm-filter-tab.is-locked:hover {
@@ -191,8 +165,14 @@
             </h1>
             <p style="font-size: 0.82rem; color: #64748B; margin: 0; font-weight: 400;">Melihat Data Lengkap CR</p>
         </div>
+        @include('cr.partials.export-button')
     </div>
     <div style="height: 1.5px; background: #E2E8F0; margin: 0 0 20px;"></div>
+    @if ($errors->any())
+        <div class="alert alert-danger mb-3" role="alert" style="border-radius: 10px;">
+            @foreach ($errors->all() as $message)<div>{{ $message }}</div>@endforeach
+        </div>
+    @endif
 
     {{-- 3 TAB NAVIGASI KHUSUS PM & CLIENT --}}
     @if(!$isClientUser)
@@ -204,7 +184,7 @@
 
         @if($isVerificationLocked)
             <button type="button" class="pm-filter-tab is-locked" onclick="alert('Verifikasi CR telah selesai dan terkunci.')" title="Verifikasi CR telah selesai dan terkunci">
-                <span>Verifikasi CR</span> <i class="bi bi-lock-fill ms-1" style="font-size: 0.75rem;"></i>
+                <span>Verifikasi CR</span> <i class="bi bi-lock-fill ms-1" style="font-size: 0.8rem;"></i>
             </button>
         @else
             <button type="button" class="pm-filter-tab {{ $activeTab === 'verifikasi' ? 'active' : '' }}" id="tabBtnVerifikasi" onclick="switchDetailTab('verifikasi')" role="tab">
@@ -244,7 +224,7 @@
                     @php
                         $badgeCfg = $changeRequest->statusBadgeConfig();
                     @endphp
-                    <span style="background: {{ $badgeCfg['bg'] }}; color: {{ $badgeCfg['color'] }}; font-size: 0.72rem; font-weight: 700; padding: 3px 12px; border-radius: 9999px;">
+                    <span style="background: {{ $badgeCfg['bg'] }}; color: {{ $badgeCfg['color'] }}; font-size: 0.8rem; font-weight: 700; padding: 3px 12px; border-radius: 9999px;">
                         • {{ $badgeCfg['text'] }}
                     </span>
                 </div>
@@ -253,50 +233,17 @@
             {{-- Metadata Sub-bar --}}
             <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px 18px; margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
                 <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
-                    <span style="font-size: 0.78rem;"><strong>ID:</strong> <span style="font-weight: 800;">{{ $crCode }}</span></span>
-                    <span style="background: {{ $badgeCfg['bg'] }}; color: {{ $badgeCfg['color'] }}; font-size: 0.74rem; font-weight: 700; padding: 3px 12px; border-radius: 9999px;">
+                    <span style="font-size: 0.8rem;"><strong>ID:</strong> <span style="font-weight: 800;">{{ $crCode }}</span></span>
+                    <span style="background: {{ $badgeCfg['bg'] }}; color: {{ $badgeCfg['color'] }}; font-size: 0.8rem; font-weight: 700; padding: 3px 12px; border-radius: 9999px;">
                         {{ $badgeCfg['text'] }}
                     </span>
                 </div>
-                <div style="font-size: 0.78rem; color: #64748B;">
+                <div style="font-size: 0.8rem; color: #64748B;">
                     Tanggal Pengajuan: <strong style="color: #0F172A;">{{ $headerTanggalPengajuan }}</strong>
                 </div>
             </div>
 
-            {{-- STATUS ALUR CR Card Utama --}}
-            <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px 20px; margin-bottom: 18px;">
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span style="font-size: 0.74rem; font-weight: 800; color: #334155; text-transform: uppercase;">STATUS ALUR CR</span>
-                    <span style="font-size: 0.72rem; color: #64748B;">Total Progres Alur: {{ $progressPct }}%</span>
-                </div>
-                <div style="height: 5px; background: #E2E8F0; border-radius: 9999px; margin: 12px 0 16px; overflow: hidden;">
-                    <div style="height: 100%; width: {{ $progressPct }}%; background: #0098EA; border-radius: 9999px;"></div>
-                </div>
-                <div style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px;">
-                    @foreach($stages as $sNum => $stg)
-                        @php
-                            $isPast = ($sNum < $mainStageNum);
-                            $isCurrent = ($sNum === $mainStageNum);
-                        @endphp
-                        @if($isPast)
-                            <div style="background: #F0FDF4; border: 1.5px solid #86EFAC; border-radius: 8px; padding: 9px 12px; display: flex; align-items: center; gap: 8px;">
-                                <div style="width: 22px; height: 22px; border-radius: 50%; background: #16A34A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 800;"><i class="bi bi-check-lg"></i></div>
-                                <div><div style="font-size: 0.74rem; font-weight: 700;">{{ $stg['name'] }}</div><div style="font-size: 0.68rem; color: #16A34A;">Selesai</div></div>
-                            </div>
-                        @elseif($isCurrent)
-                            <div style="background: #FFFFFF; border: 1.5px solid #0098EA; border-radius: 8px; padding: 9px 12px; display: flex; align-items: center; gap: 8px;">
-                                <div style="width: 22px; height: 22px; border-radius: 50%; background: #0098EA; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 0.74rem; font-weight: 800;">{{ $stg['num'] }}</div>
-                                <div><div style="font-size: 0.74rem; font-weight: 800;">{{ $stg['name'] }}</div><div style="font-size: 0.68rem; color: #0098EA;">Sedang Berjalan</div></div>
-                            </div>
-                        @else
-                            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 9px 12px; display: flex; align-items: center; gap: 8px;">
-                                <div style="width: 22px; height: 22px; border-radius: 50%; background: #E2E8F0; color: #94A3B8; display: flex; align-items: center; justify-content: center; font-size: 0.74rem; font-weight: 700;">{{ $stg['num'] }}</div>
-                                <div><div style="font-size: 0.72rem; font-weight: 600; color: #475569;">{{ $stg['name'] }}</div><div style="font-size: 0.66rem; color: #94A3B8;">Menunggu</div></div>
-                            </div>
-                        @endif
-                    @endforeach
-                </div>
-            </div>
+            <x-cr.stepper :cr="$changeRequest" />
 
             {{-- ── SUB-STATUS / PROGRESS PENGERJAAN TEKNIS (Hanya Tampil Jika Alur CR Sudah Sampai Development) ── --}}
             @if($currentStep >= 5)
@@ -308,12 +255,12 @@
                         </div>
                         <div>
                             <div style="font-size: 0.84rem; font-weight: 800; color: #0F172A; text-transform: uppercase;">PROGRESS PENGERJAAN {{ strtoupper($pmStatusLabel) }}</div>
-                            <div style="font-size: 0.72rem; color: #64748B;">Tahap teknis berjalan: <strong>{{ $pmStatusStep }} dari 5 sub-tahap aktif</strong></div>
+                            <div style="font-size: 0.8rem; color: #64748B;">Tahap teknis berjalan: <strong>{{ $pmStatusStep }} dari 5 sub-tahap aktif</strong></div>
                         </div>
                     </div>
                     <div style="display: flex; align-items: center; gap: 12px;">
-                        <span style="font-size: 0.74rem; color: #64748B;"><i class="bi bi-clock me-1"></i>Est. Selesai: {{ $requestGoLive }}</span>
-                        <span style="background: #0084FF; color: #FFFFFF; font-size: 0.74rem; font-weight: 700; padding: 4px 14px; border-radius: 9999px;">
+                        <span style="font-size: 0.8rem; color: #64748B;"><i class="bi bi-clock me-1"></i>Est. Selesai: {{ $requestGoLive }}</span>
+                        <span style="background: #0084FF; color: #FFFFFF; font-size: 0.8rem; font-weight: 700; padding: 4px 14px; border-radius: 9999px;">
                             {{ $pmStatusPct }} — {{ $pmStatusLabel }}
                         </span>
                     </div>
@@ -335,11 +282,11 @@
                             <div style="display: flex; flex-direction: column; align-items: center; width: 60px;">
                                 <div style="width: 30px; height: 30px; border-radius: 50%; 
                                     @if($isSubPast || $isSubCurrent) background: #0084FF; color: #FFFFFF; font-weight: 700; 
-                                    @else background: #FFFFFF; border: 2px solid #CBD5E1; color: #94A3B8; font-weight: 600; @endif
+                                    @else background: #FFFFFF; border: 2px solid #CBD5E1; color: #64748B; font-weight: 600; @endif
                                     display: flex; align-items: center; justify-content: center; font-size: 0.80rem;">
                                     {{ $i }}
                                 </div>
-                                <span style="margin-top: 8px; font-size: 0.72rem; font-weight: {{ $isSubCurrent ? '800' : '600' }}; color: {{ $isSubCurrent ? '#0084FF' : '#64748B' }}; text-align: center;">
+                                <span style="margin-top: 8px; font-size: 0.8rem; font-weight: {{ $isSubCurrent ? '800' : '600' }}; color: {{ $isSubCurrent ? '#0084FF' : '#64748B' }}; text-align: center;">
                                     {{ $subLabels[$i] }}
                                 </span>
                             </div>
@@ -352,34 +299,31 @@
             {{-- INFORMASI CR & DOKUMEN --}}
             <div class="cr-grid-info-doc">
                 <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px 22px; height: 100%;">
-                    <div style="color: #94A3B8; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; margin-bottom: 18px;">INFORMASI CR</div>
+                    <div style="color: #64748B; font-size: 0.8rem; font-weight: 800; text-transform: uppercase; margin-bottom: 18px;">INFORMASI CR</div>
                     <div style="display: grid; grid-template-columns: repeat(3, 1fr); row-gap: 18px; column-gap: 16px;">
-                        <div><div style="color: #94A3B8; font-size: 0.65rem; font-weight: 700;">NAMA PERUSAHAAN</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $companyName }}</div></div>
-                        <div><div style="color: #94A3B8; font-size: 0.65rem; font-weight: 700;">INISIAL KLIEN</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $clientInitial }}</div></div>
-                        <div><div style="color: #94A3B8; font-size: 0.65rem; font-weight: 700;">NAMA PIC</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $picName }}</div></div>
-                        <div><div style="color: #94A3B8; font-size: 0.65rem; font-weight: 700;">NAMA PROJECT</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $projectName }}</div></div>
-                        <div style="grid-column: span 2;"><div style="color: #94A3B8; font-size: 0.65rem; font-weight: 700;">CR OWNER</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $crOwner }}</div></div>
-                        <div><div style="color: #94A3B8; font-size: 0.65rem; font-weight: 700;">TANGGAL PENGAJUAN</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $tanggalPengajuan }}</div></div>
-                        <div><div style="color: #94A3B8; font-size: 0.65rem; font-weight: 700;">REQUEST GO-LIVE</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $requestGoLive }}</div></div>
-                        <div><div style="color: #94A3B8; font-size: 0.65rem; font-weight: 700;">PRIORITAS CR</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $priorityLabel }}</div></div>
+                        <div><div style="color: #64748B; font-size: 0.8rem; font-weight: 700;">NAMA PERUSAHAAN</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $companyName }}</div></div>
+                        <div><div style="color: #64748B; font-size: 0.8rem; font-weight: 700;">INISIAL KLIEN</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $clientInitial }}</div></div>
+                        <div><div style="color: #64748B; font-size: 0.8rem; font-weight: 700;">NAMA PIC</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $picName }}</div></div>
+                        <div><div style="color: #64748B; font-size: 0.8rem; font-weight: 700;">NAMA PROJECT</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $projectName }}</div></div>
+                        <div style="grid-column: span 2;"><div style="color: #64748B; font-size: 0.8rem; font-weight: 700;">CR OWNER</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $crOwner }}</div></div>
+                        <div><div style="color: #64748B; font-size: 0.8rem; font-weight: 700;">TANGGAL PENGAJUAN</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $tanggalPengajuan }}</div></div>
+                        <div><div style="color: #64748B; font-size: 0.8rem; font-weight: 700;">REQUEST GO-LIVE</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $requestGoLive }}</div></div>
+                        <div><div style="color: #64748B; font-size: 0.8rem; font-weight: 700;">PRIORITAS CR</div><div style="color: #0F172A; font-size: 0.82rem; font-weight: 800;">{{ $priorityLabel }}</div></div>
                     </div>
                 </div>
                 <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px 22px; height: 100%;">
-                    <div style="color: #94A3B8; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; margin-bottom: 18px;">DOKUMEN</div>
+                    <div style="color: #64748B; font-size: 0.8rem; font-weight: 800; text-transform: uppercase; margin-bottom: 18px;">DOKUMEN</div>
                     <div style="margin-bottom: 18px;">
-                        <div style="color: #94A3B8; font-size: 0.65rem; font-weight: 700; margin-bottom: 8px;">DOKUMEN CR</div>
+                        <div style="color: #64748B; font-size: 0.8rem; font-weight: 700; margin-bottom: 8px;">DOKUMEN CR</div>
                         @if($docCrUrl)
-                        <a href="{{ $docCrUrl }}" target="_blank" style="color: #0284C7; font-size: 0.78rem; font-weight: 600;">{{ $docCrUrl }}</a>
-                        @elseif($changeRequest->lampiran_pengajuan)
-                        <a href="{{ route('change-requests.initial-file', $changeRequest) }}" target="_blank" style="color: #0284C7; font-size: 0.78rem; font-weight: 600;">{{ basename($changeRequest->lampiran_pengajuan) }}</a>
-                        @else <span class="text-muted small">-</span> @endif
+                        <a href="{{ $docCrUrl }}" target="_blank" style="color: #0284C7; font-size: 0.8rem; font-weight: 600;">{{ $docCrName }}</a>
+                        @elseif(!$changeRequest->dokumen_link) <span class="text-muted small">-</span> @endif
+                        @include('cr.partials.document-link')
                     </div>
                     <div>
-                        <div style="color: #94A3B8; font-size: 0.65rem; font-weight: 700; margin-bottom: 8px;">SOLUTION PAPER</div>
+                        <div style="color: #64748B; font-size: 0.8rem; font-weight: 700; margin-bottom: 8px;">SOLUTION PAPER</div>
                         @if($solutionPaperUrl)
-                        <a href="{{ $solutionPaperUrl }}" target="_blank" style="color: #0284C7; font-size: 0.78rem; font-weight: 600;">{{ $solutionPaperUrl }}</a>
-                        @elseif($changeRequest->solutionPaper?->solution_paper_file)
-                        <a href="{{ Storage::url($changeRequest->solutionPaper->solution_paper_file) }}" target="_blank" style="color: #0284C7; font-size: 0.78rem; font-weight: 600;">{{ basename($changeRequest->solutionPaper->solution_paper_file) }}</a>
+                        <a href="{{ $solutionPaperUrl }}" target="_blank" style="color: #0284C7; font-size: 0.8rem; font-weight: 600;">{{ $solutionPaperName }}</a>
                         @else <span class="text-muted small">-</span> @endif
                     </div>
                 </div>
@@ -390,39 +334,35 @@
                 <div style="font-weight: 800; font-size: 0.88rem; margin-bottom: 12px; color: #0F172A;">Detail Deskripsi CR</div>
                 @php
                     $rawDesc = (string) ($changeRequest->deskripsi ?: ($changeRequest->alasan ?: ''));
-                    $decodedDesc = html_entity_decode($rawDesc, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                    $hasHtmlDesc = $decodedDesc !== strip_tags($decodedDesc);
-                    if ($hasHtmlDesc) {
-                        $safeDescHtml = strip_tags($decodedDesc, '<p><br><b><strong><i><em><u><s><ul><ol><li><span><div><h1><h2><h3><h4><h5><h6><table><thead><tbody><tr><th><td><a><img><blockquote><pre><code><hr>');
-                        $safeDescHtml = preg_replace('/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $safeDescHtml);
-                        $safeDescHtml = preg_replace('/href\s*=\s*(["\'])\s*javascript:.*?\1/i', 'href="#"', $safeDescHtml);
-                    }
                 @endphp
                 <div style="font-size: 0.80rem; color: #334155; line-height: 1.6; overflow-wrap: anywhere; word-break: break-word;">
                     @if(trim($rawDesc) === '')
                         <span class="text-muted">-</span>
-                    @elseif($hasHtmlDesc)
-                        {!! $safeDescHtml !!}
                     @else
-                        {!! nl2br(e($rawDesc)) !!}
+                        {!! \App\Support\SafeHtml::render($rawDesc) !!}
                     @endif
                 </div>
             </div>
 
             <div class="cr-grid-mandays-notes">
                 <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px 22px;">
-                    <div style="color: #94A3B8; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; margin-bottom: 16px;">ESTIMASI MANDAYS</div>
-                    <div style="display: flex; justify-content: space-between;"><span style="font-size: 0.76rem; color: #64748B;">Analisis</span><strong>{{ $mandaysAnalisis }} hari</strong></div>
-                    <div style="display: flex; justify-content: space-between; margin-top: 10px;"><span style="font-size: 0.76rem; color: #64748B;">Development</span><strong>{{ $mandaysDevelopment }} hari</strong></div>
-                    <div style="display: flex; justify-content: space-between; margin-top: 10px;"><span style="font-size: 0.76rem; color: #64748B;">Testing</span><strong>{{ $mandaysTesting }} hari</strong></div>
+                    <div style="color: #64748B; font-size: 0.8rem; font-weight: 800; text-transform: uppercase; margin-bottom: 16px;">ESTIMASI MANDAYS</div>
+                    <div style="display: flex; justify-content: space-between;"><span style="font-size: 0.8rem; color: #64748B;">Analisis</span><strong>{{ $mandaysAnalisis }} hari</strong></div>
+                    <div style="display: flex; justify-content: space-between; margin-top: 10px;"><span style="font-size: 0.8rem; color: #64748B;">Development</span><strong>{{ $mandaysDevelopment }} hari</strong></div>
+                    <div style="display: flex; justify-content: space-between; margin-top: 10px;"><span style="font-size: 0.8rem; color: #64748B;">Testing</span><strong>{{ $mandaysTesting }} hari</strong></div>
                     <hr style="margin: 12px 0;">
                     <div style="display: flex; justify-content: space-between;"><span>Total</span><strong>{{ $totalMandays }} hari kerja</strong></div>
                 </div>
                 <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px 22px; display: flex; flex-direction: column; min-width: 0; overflow: hidden;">
                     <div style="font-weight: 800; font-size: 0.84rem; margin-bottom: 12px;">CR Notes / Catatan</div>
-                    <div style="flex: 1; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 15px; color: #475569; font-size: 0.78rem; overflow-wrap: anywhere; word-break: break-word;">&ldquo;{{ $catatanPengajuan }}&rdquo;</div>
+                    <div style="flex: 1; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 15px; color: #475569; font-size: 0.8rem; overflow-wrap: anywhere; word-break: break-word;">&ldquo;{{ $catatanPengajuan }}&rdquo;</div>
                 </div>
             </div>
+
+            @include('cr.partials.invoices')
+            @unless($isClientUser || auth()->user()->isPm())
+                @include('cr.partials.status-history')
+            @endunless
 
         </div>
     </div>
@@ -439,10 +379,10 @@
                 @csrf
 
                 <div style="margin-bottom: 20px;">
-                    <label style="font-size: 0.78rem; font-weight: 700; color: #1E293B; margin-bottom: 10px; display: block;">Estimasi Mandays PM <span style="color: #EF4444;">*</span></label>
+                    <label style="font-size: 0.8rem; font-weight: 700; color: #1E293B; margin-bottom: 10px; display: block;">Estimasi Mandays PM <span style="color: #EF4444;">*</span></label>
                     <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;">
                         <div>
-                            <label style="font-size: 0.74rem; font-weight: 700; margin-bottom: 6px; display: block;">Analisis (hari)*</label>
+                            <label style="font-size: 0.8rem; font-weight: 700; margin-bottom: 6px; display: block;">Analisis (hari)*</label>
                             <input type="number" id="v_analisis" name="mindesk_analisis" min="0" step="1"
                                    value="{{ ($changeRequest->mindesk_analisis ?? 0) > 0 ? $changeRequest->mindesk_analisis : '' }}"
                                    placeholder="0"
@@ -452,7 +392,7 @@
                                    style="width: 100%; height: 40px; background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 0 14px;">
                         </div>
                         <div>
-                            <label style="font-size: 0.74rem; font-weight: 700; margin-bottom: 6px; display: block;">Development (hari)*</label>
+                            <label style="font-size: 0.8rem; font-weight: 700; margin-bottom: 6px; display: block;">Development (hari)*</label>
                             <input type="number" id="v_dev" name="mindesk_development" min="0" step="1"
                                    value="{{ ($changeRequest->mindesk_development ?? 0) > 0 ? $changeRequest->mindesk_development : '' }}"
                                    placeholder="0"
@@ -462,7 +402,7 @@
                                    style="width: 100%; height: 40px; background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 0 14px;">
                         </div>
                         <div>
-                            <label style="font-size: 0.74rem; font-weight: 700; margin-bottom: 6px; display: block;">Testing (hari)*</label>
+                            <label style="font-size: 0.8rem; font-weight: 700; margin-bottom: 6px; display: block;">Testing (hari)*</label>
                             <input type="number" id="v_test" name="mindesk_testing" min="0" step="1"
                                    value="{{ ($changeRequest->mindesk_testing ?? 0) > 0 ? $changeRequest->mindesk_testing : '' }}"
                                    placeholder="0"
@@ -472,7 +412,7 @@
                                    style="width: 100%; height: 40px; background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 0 14px;">
                         </div>
                         <div>
-                            <label style="font-size: 0.74rem; font-weight: 700; margin-bottom: 6px; display: block;">Total Mandays</label>
+                            <label style="font-size: 0.8rem; font-weight: 700; margin-bottom: 6px; display: block;">Total Mandays</label>
                             <input type="text" id="v_total" readonly value="{{ (($changeRequest->mindesk_analisis ?? 0) + ($changeRequest->mindesk_development ?? 0) + ($changeRequest->mindesk_testing ?? 0)) }}"
                                    style="width: 100%; height: 40px; background: #EEF2F6; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 0 14px; font-weight: 600;">
                         </div>
@@ -480,15 +420,15 @@
                 </div>
 
                 <div style="margin-bottom: 22px;">
-                    <label style="font-size: 0.78rem; font-weight: 700; margin-bottom: 6px; display: block;">CR Notes</label>
+                    <label style="font-size: 0.8rem; font-weight: 700; margin-bottom: 6px; display: block;">CR Notes</label>
                     <textarea name="catatan_analisis" rows="4" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 12px;">{{ $changeRequest->catatan_analisis }}</textarea>
                 </div>
 
                 {{-- TOGGLE SOLUTION PAPER (MANDATORY FILE KETIKA YA) --}}
-                <div style="display: grid; grid-template-columns: auto 1fr; gap: 32px; align-items: start; margin-bottom: 30px;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 24px; align-items: start; margin-bottom: 30px;">
                     <div>
-                        <label style="font-size: 0.74rem; font-weight: 700; color: #0F172A; margin-bottom: 8px; display: block;">Butuh Solution Paper?*</label>
-                        <input type="hidden" id="input_sp_required" name="solution_paper_required" value="{{ $changeRequest->solution_paper_required ?? 1 }}">
+                        <label style="font-size: 0.8rem; font-weight: 700; color: #0F172A; margin-bottom: 8px; display: block;">Butuh Solution Paper?*</label>
+                        <input type="hidden" id="input_sp_required" name="solution_paper_required" value="{{ (int) ($changeRequest->solution_paper_required ?? true) }}">
                         <div style="display: flex; align-items: center; gap: 10px;">
                             <button type="button" id="btn_sp_ya" onclick="toggleSolutionPaper(1)"
                                     style="background: #E0F2FE; border: 1.5px solid #0098EA; border-radius: 8px; padding: 7px 18px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: #0284C7; font-weight: 700; font-size: 0.82rem;">
@@ -506,14 +446,14 @@
                     </div>
 
                     <div id="upload_sp_container" style="display: {{ ($changeRequest->solution_paper_required ?? 1) == 1 ? 'block' : 'none' }};">
-                        <label style="font-size: 0.74rem; font-weight: 700; color: #0F172A; margin-bottom: 8px; display: block;">Upload Solution Paper (PDF)*</label>
+                        <label style="font-size: 0.8rem; font-weight: 700; color: #0F172A; margin-bottom: 8px; display: block;">Upload Solution Paper (PDF)*</label>
                         <div id="sp_upload_box" style="display: flex; align-items: center; background: #FFFFFF; border: 1.5px solid #38BDF8; border-radius: 8px; height: 40px; overflow: hidden; width: 100%; max-width: 540px; transition: all 0.2s ease;">
                             <input type="file" id="sp_file_input" name="solution_paper_file" accept=".pdf,application/pdf" style="display: none;" onchange="handleSolutionPaperFile(this)">
                             <button type="button" onclick="document.getElementById('sp_file_input').click()"
-                                    style="background: #0B3C70; color: #FFFFFF; font-size: 0.78rem; font-weight: 700; height: 100%; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; border: none; cursor: pointer; flex-shrink: 0;">
+                                    style="background: #0B3C70; color: #FFFFFF; font-size: 0.8rem; font-weight: 700; height: 100%; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; border: none; cursor: pointer; flex-shrink: 0;">
                                 <i class="bi bi-cloud-arrow-up-fill"></i> Pilih File
                             </button>
-                            <span id="sp_file_name" style="padding: 0 16px; color: {{ !empty($changeRequest->solution_paper_file) ? '#0F172A' : '#94A3B8' }}; font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;">
+                            <span id="sp_file_name" style="padding: 0 16px; color: {{ !empty($changeRequest->solution_paper_file) ? '#0F172A' : '#94A3B8' }}; font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;">
                                 @if(!empty($changeRequest->solution_paper_file))
                                     File tersimpan: {{ basename($changeRequest->solution_paper_file) }}
                                 @else
@@ -525,7 +465,10 @@
                 </div>
 
                 <div style="display: flex; justify-content: flex-end; gap: 12px;">
-                    <button type="submit" name="action" value="approve" style="background: #10B981; color: #FFFFFF; border: none; border-radius: 8px; padding: 10px 24px; font-weight: 700; cursor: pointer;">
+                    @cannot('analyze', $changeRequest)
+                        <span class="text-muted align-self-center" style="font-size: 0.8rem;">Hanya PM penanggung jawab yang dapat memverifikasi CR ini.</span>
+                    @endcannot
+                    <button type="submit" @disabled(auth()->user()->cannot('analyze', $changeRequest)) name="action" value="approve" style="background: #047857; color: #FFFFFF; border: none; border-radius: 8px; padding: 10px 24px; font-weight: 700; cursor: pointer;">
                         Verifikasi CR
                     </button>
                 </div>
@@ -546,29 +489,20 @@
                     <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 22px 24px;">
                         <div style="font-size: 0.85rem; font-weight: 800; color: #0F172A; text-transform: uppercase; margin-bottom: 16px;">UPDATE STATUS CR</div>
                         <div style="margin-bottom: 18px;">
-                            <label style="font-size: 0.72rem; font-weight: 800; color: #64748B; text-transform: uppercase; margin-bottom: 8px; display: block;">Status Baru</label>
-                            @php
-                                $subStatusOptions = [
-                                    ['value' => 'development', 'label' => 'Develop', 'step' => 1],
-                                    ['value' => 'sit', 'label' => 'SIT', 'step' => 2],
-                                    ['value' => 'uat', 'label' => 'UAT', 'step' => 3],
-                                    ['value' => 'training', 'label' => 'Training', 'step' => 4],
-                                    ['value' => 'golive', 'label' => 'GO-LIVE', 'step' => 5],
-                                ];
-                            @endphp
-                            <select name="status" style="width: 100%; height: 42px; background: #FFFFFF; border: 1.5px solid #0098EA; border-radius: 8px; padding: 0 14px; font-weight: 600;">
-                                @foreach($subStatusOptions as $opt)
-                                    <option value="{{ $opt['value'] }}" 
-                                            @selected($pmStatusStep === $opt['step'])
-                                            @if($opt['step'] < $pmStatusStep) disabled style="color: #94A3B8; background: #F1F5F9;" @endif>
-                                        {{ $opt['label'] }} @if($opt['step'] < $pmStatusStep) (Selesai - Tidak dapat mundur) @elseif($opt['step'] === $pmStatusStep) (Status Saat Ini) @endif
+                            <label style="font-size: 0.8rem; font-weight: 800; color: #64748B; text-transform: uppercase; margin-bottom: 8px; display: block;">Status Baru</label>
+                            <select name="status" id="status_baru" style="width: 100%; height: 42px; background: #FFFFFF; border: 1.5px solid #0098EA; border-radius: 8px; padding: 0 14px; font-weight: 600;">
+                                @foreach($changeRequest->allowedStatuses() as $option)
+                                    <option value="{{ $option }}" @selected($changeRequest->canMoveTo($option) && $option !== $statusKey && $loop->iteration === 2)>
+                                        {{ $changeRequest->statusLabel($option) }}{{ $option === $statusKey ? ' (Status Saat Ini)' : '' }}
                                     </option>
                                 @endforeach
                             </select>
-                            <div style="font-size: 0.73rem; color: #64748B; margin-top: 6px;">
-                                <i class="bi bi-info-circle me-1 text-primary"></i>Alur status pengerjaan bersifat progresif maju dan tidak dapat dimundurkan ke tahap sebelumnya.
+                            <div style="font-size: 0.8rem; color: #64748B; margin-top: 6px;">
+                                <i class="bi bi-info-circle me-1 text-primary"></i>Status maju satu tahap setiap kali dan tidak dapat dimundurkan. Training boleh dilewati.
                             </div>
                         </div>
+                        <label for="catatan_status" style="font-size: 0.8rem; font-weight: 800; color: #64748B; text-transform: uppercase; margin-bottom: 8px; display: block;">Catatan Progres</label>
+                        <textarea id="catatan_status" name="catatan_status" rows="3" maxlength="5000" class="form-control" placeholder="Catatan ini tersimpan di riwayat status CR.">{{ old('catatan_status') }}</textarea>
                     </div>
 
                     <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 22px 24px; display: flex; flex-direction: column;">
@@ -578,14 +512,27 @@
                              style="border: 1.5px dashed #93C5FD; background: #FFFFFF; border-radius: 10px; height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;">
                             <i class="bi bi-cloud-arrow-up fs-4 text-primary mb-1"></i>
                             <span id="ba_file_status_label" style="font-size: 0.80rem; color: #64748B; font-weight: 500;">
-                                {{ $changeRequest->berita_acara_file ? basename($changeRequest->berita_acara_file) : 'Klik untuk upload PDF' }}
+                                {{ $changeRequest->berita_acara_file ? basename($changeRequest->berita_acara_file) : 'Klik untuk upload PDF atau DOC' }}
                             </span>
+                        </div>
+                        <div class="row g-2 mt-2">
+                            <div class="col-sm-6">
+                                <label for="berita_acara_no" class="form-label fw-bold mb-1" style="font-size: 0.8rem;">Nomor BA</label>
+                                <input type="text" id="berita_acara_no" name="berita_acara_no" maxlength="255" class="form-control" value="{{ old('berita_acara_no', $changeRequest->berita_acara_no) }}" placeholder="Contoh: BA/ITPI/2026/001">
+                            </div>
+                            <div class="col-sm-6">
+                                <label for="berita_acara_date" class="form-label fw-bold mb-1" style="font-size: 0.8rem;">Tanggal BA / Go-Live</label>
+                                <input type="date" id="berita_acara_date" name="berita_acara_date" class="form-control" value="{{ old('berita_acara_date', $changeRequest->berita_acara_date?->format('Y-m-d')) }}">
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <div style="display: flex; justify-content: flex-end;">
-                    <button type="submit" style="background: #10B981; color: #FFFFFF; border: none; border-radius: 8px; padding: 10px 24px; font-weight: 700; cursor: pointer;">
+                <div style="display: flex; justify-content: flex-end; gap: 12px;">
+                    @cannot('updateStatus', $changeRequest)
+                        <span class="text-muted align-self-center" style="font-size: 0.8rem;">Hanya PM penanggung jawab yang dapat mengubah status CR ini.</span>
+                    @endcannot
+                    <button type="submit" @disabled(auth()->user()->cannot('updateStatus', $changeRequest)) style="background: #047857; color: #FFFFFF; border: none; border-radius: 8px; padding: 10px 24px; font-weight: 700; cursor: pointer;">
                         Update Status CR
                     </button>
                 </div>
@@ -705,7 +652,7 @@
                 input.value = '';
                 if (fileNameSpan) {
                     fileNameSpan.textContent = 'Tidak ada file yang dipilih';
-                    fileNameSpan.style.color = '#94A3B8';
+                    fileNameSpan.style.color = '#64748B';
                 }
                 if (uploadBox) uploadBox.style.borderColor = '#EF4444';
                 return;
@@ -715,7 +662,7 @@
                 input.value = '';
                 if (fileNameSpan) {
                     fileNameSpan.textContent = 'Tidak ada file yang dipilih';
-                    fileNameSpan.style.color = '#94A3B8';
+                    fileNameSpan.style.color = '#64748B';
                 }
                 if (uploadBox) uploadBox.style.borderColor = '#EF4444';
                 return;
@@ -747,7 +694,7 @@
 
         var isSpRequired = document.getElementById('input_sp_required')?.value === '1';
         var fileInput = document.getElementById('sp_file_input');
-        var hasExistingFile = {{ (!empty($changeRequest->solution_paper_file) || !empty($changeRequest->solution_paper_url)) ? 'true' : 'false' }};
+        var hasExistingFile = {{ !empty($changeRequest->solution_paper_file) ? 'true' : 'false' }};
         var uploadBox = document.getElementById('sp_upload_box');
 
         if (isSpRequired && !hasExistingFile && (!fileInput || !fileInput.files || fileInput.files.length === 0)) {

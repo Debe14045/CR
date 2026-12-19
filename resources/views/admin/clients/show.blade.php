@@ -12,9 +12,9 @@
                 <a href="{{ route('admin.clients.index') }}" class="text-decoration-none text-muted fw-semibold hover-primary" style="font-size: 0.82rem;">
                     Master Klien
                 </a>
-                <i class="bi bi-chevron-right text-muted" style="font-size: 0.7rem;"></i>
+                <i class="bi bi-chevron-right text-muted" style="font-size: 0.8rem;"></i>
                 <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 text-uppercase px-2 py-1"
-                      style="font-size: 0.72rem; letter-spacing: 0.05em; border-radius: 6px; font-weight: 700;">
+                      style="font-size: 0.8rem; letter-spacing: 0.05em; border-radius: 6px; font-weight: 700;">
                     Detail Klien
                 </span>
             </div>
@@ -109,7 +109,7 @@
                         <div class="d-flex align-items-start justify-content-between gap-3">
                             <div>
                                 <div class="text-uppercase fw-bold"
-                                     style="font-size: 0.74rem; letter-spacing: 0.05em; color: #64748B; margin-bottom: 0.6rem;">
+                                     style="font-size: 0.8rem; letter-spacing: 0.05em; color: #64748B; margin-bottom: 0.6rem;">
                                     {{ $card['label'] }}
                                 </div>
                                 <div class="fw-bold"
@@ -170,12 +170,12 @@
                              style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 14px;">
                             <div class="d-flex align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom">
                                 <span class="badge d-inline-flex align-items-center gap-1"
-                                      style="background: {{ $roleColor['bg'] }}; color: {{ $roleColor['text'] }}; border: 1px solid {{ $roleColor['border'] }}; font-size: 0.74rem; font-weight: 700; padding: 0.4rem 0.75rem; border-radius: 8px;">
+                                      style="background: {{ $roleColor['bg'] }}; color: {{ $roleColor['text'] }}; border: 1px solid {{ $roleColor['border'] }}; font-size: 0.8rem; font-weight: 700; padding: 0.4rem 0.75rem; border-radius: 8px;">
                                     <i class="bi {{ $roleColor['icon'] }}"></i>
                                     <span>{{ $roleColor['badge'] }}</span>
                                 </span>
                                 <span class="badge d-inline-flex align-items-center gap-1"
-                                      style="background: #DCFCE7; color: #16A34A; font-size: 0.72rem; font-weight: 700; padding: 0.35rem 0.7rem; border-radius: 999px;">
+                                      style="background: #DCFCE7; color: #16A34A; font-size: 0.8rem; font-weight: 700; padding: 0.35rem 0.7rem; border-radius: 999px;">
                                     <i class="bi bi-check-circle-fill"></i>
                                     <span>Aktif</span>
                                 </span>
@@ -196,7 +196,7 @@
                                 </div>
                             </div>
 
-                            <div class="mt-auto pt-3 border-top d-flex justify-content-between align-items-center text-muted" style="font-size: 0.78rem;">
+                            <div class="mt-auto pt-3 border-top d-flex justify-content-between align-items-center text-muted" style="font-size: 0.8rem;">
                                 <span>Role Sistem: <strong class="text-dark">Client</strong></span>
                                 <span>User ID: <strong class="text-dark">#{{ $pic->user_id ?: '-' }}</strong></span>
                             </div>
@@ -238,17 +238,17 @@
             <table class="table mb-0 align-middle" style="border-collapse: separate; border-spacing: 0; font-size: 0.86rem;">
                 <thead style="background-color: #ECF1F9 !important; --bs-table-bg: #ECF1F9 !important; border-bottom: 1px solid #E2E8F0;">
                     <tr>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 170px; border-bottom: 1px solid #E2E8F0;">Kode Proyek</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; border-bottom: 1px solid #E2E8F0;">Nama Proyek &amp; Ruang Lingkup</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 130px; border-bottom: 1px solid #E2E8F0;">Jumlah CR</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 130px; border-bottom: 1px solid #E2E8F0;">Aksi</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 170px; border-bottom: 1px solid #E2E8F0;">Kode Proyek</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; border-bottom: 1px solid #E2E8F0;">Nama Proyek &amp; Ruang Lingkup</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 130px; border-bottom: 1px solid #E2E8F0;">Jumlah CR</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 130px; border-bottom: 1px solid #E2E8F0;">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($client->projects as $project)
                         <tr style="border-bottom: 1px solid #F1F5F9; transition: background 0.15s ease;" onmouseover="this.style.background='#F8FAFC';" onmouseout="this.style.background='#FFFFFF';">
                             <td class="py-3 px-4" style="white-space: nowrap;">
-                                <span class="badge bg-light text-primary border font-monospace px-3 py-2" style="font-size: 0.78rem; border-radius: 8px;">
+                                <span class="badge bg-light text-primary border font-monospace px-3 py-2" style="font-size: 0.8rem; border-radius: 8px;">
                                     {{ $project->kode_proyek }}
                                 </span>
                             </td>
@@ -261,8 +261,8 @@
                                 @endif
                             </td>
                             <td class="py-3 px-4 text-center">
-                                <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary fw-bold px-3 py-2" style="font-size: 0.76rem;">
-                                    {{ $project->changeRequests->count() }} CR
+                                <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary fw-bold px-3 py-2" style="font-size: 0.8rem;">
+                                    {{ $project->change_requests_count }} CR
                                 </span>
                             </td>
                             <td class="py-3 px-4 text-center">
@@ -271,7 +271,7 @@
                                         <i class="bi bi-pencil"></i>
                                     </a>
                                     <form action="{{ route('admin.projects.destroy', $project) }}" method="POST" class="m-0"
-                                          onsubmit="return confirm('Apakah Anda yakin ingin menghapus proyek {{ $project->nama_proyek }}?')">
+                                          onsubmit="return confirm({{ \Illuminate\Support\Js::from('Apakah Anda yakin ingin menghapus proyek ' . $project->nama_proyek . '?') }})">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-outline-danger px-2 py-1" title="Hapus Proyek" style="border-radius: 8px;">
@@ -321,11 +321,11 @@
             <table class="table mb-0 align-middle" style="border-collapse: separate; border-spacing: 0; font-size: 0.86rem;">
                 <thead style="background-color: #ECF1F9 !important; --bs-table-bg: #ECF1F9 !important; border-bottom: 1px solid #E2E8F0;">
                     <tr>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 150px; border-bottom: 1px solid #E2E8F0;">Kode CR</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; border-bottom: 1px solid #E2E8F0;">Judul Permintaan Perubahan</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 180px; border-bottom: 1px solid #E2E8F0;">Proyek Terkait</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 160px; border-bottom: 1px solid #E2E8F0;">Tahapan Status</th>
-                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.72rem; letter-spacing: 0.05em; color: #1E293B; width: 120px; border-bottom: 1px solid #E2E8F0;">Aksi</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 150px; border-bottom: 1px solid #E2E8F0;">Kode CR</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; border-bottom: 1px solid #E2E8F0;">Judul Permintaan Perubahan</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 180px; border-bottom: 1px solid #E2E8F0;">Proyek Terkait</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 160px; border-bottom: 1px solid #E2E8F0;">Tahapan Status</th>
+                        <th class="py-3 px-4 fw-bold text-uppercase text-center" style="background-color: #ECF1F9 !important; font-size: 0.8rem; letter-spacing: 0.05em; color: #1E293B; width: 120px; border-bottom: 1px solid #E2E8F0;">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -338,7 +338,7 @@
                         @endphp
                         <tr style="border-bottom: 1px solid #F1F5F9; transition: background 0.15s ease;" onmouseover="this.style.background='#F8FAFC';" onmouseout="this.style.background='#FFFFFF';">
                             <td class="py-3 px-4" style="white-space: nowrap;">
-                                <span class="badge bg-light text-dark border font-monospace px-3 py-2" style="font-size: 0.78rem; border-radius: 8px;">
+                                <span class="badge bg-light text-dark border font-monospace px-3 py-2" style="font-size: 0.8rem; border-radius: 8px;">
                                     {{ $cr->kode_cr ?: '-' }}
                                 </span>
                             </td>
@@ -348,7 +348,7 @@
                             </td>
                             <td class="py-3 px-4">
                                 @if($cr->project)
-                                    <span class="badge bg-light text-secondary border font-monospace px-2 py-1" style="font-size: 0.76rem; border-radius: 6px;">
+                                    <span class="badge bg-light text-secondary border font-monospace px-2 py-1" style="font-size: 0.8rem; border-radius: 6px;">
                                         {{ $cr->project->kode_proyek }}
                                     </span>
                                 @else
@@ -357,17 +357,17 @@
                             </td>
                             <td class="py-3 px-4 text-center" style="white-space: nowrap;">
                                 <span class="d-inline-flex align-items-center gap-1 fw-bold"
-                                      style="background: {{ $badgeCfg['bg'] }}; color: {{ $badgeCfg['color'] }}; border-radius: 9999px; font-size: 0.74rem; padding: 0.35rem 0.85rem;">
-                                    <span style="font-size: 0.6rem;">●</span>
+                                      style="background: {{ $badgeCfg['bg'] }}; color: {{ $badgeCfg['color'] }}; border-radius: 9999px; font-size: 0.8rem; padding: 0.35rem 0.85rem;">
+                                    <span style="font-size: 0.8rem;">●</span>
                                     <span>{{ $badgeCfg['text'] }}</span>
                                 </span>
                             </td>
                             <td class="py-3 px-4 text-center">
                                 <a href="{{ route('change-requests.show', $cr) }}"
                                    class="btn btn-sm text-white fw-bold d-inline-flex align-items-center gap-1 px-3 py-1"
-                                   style="background: #155DFC; border-radius: 6px; font-size: 0.76rem; border: none;">
+                                   style="background: #155DFC; border-radius: 6px; font-size: 0.8rem; border: none;">
                                     <span>Detail</span>
-                                    <i class="bi bi-chevron-right" style="font-size: 0.65rem;"></i>
+                                    <i class="bi bi-chevron-right" style="font-size: 0.8rem;"></i>
                                 </a>
                             </td>
                         </tr>

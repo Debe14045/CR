@@ -15,9 +15,9 @@
     <div class="d-flex justify-content-between align-items-start mb-2 flex-wrap gap-2">
         <div>
             <h5 class="fw-bold mb-1" style="color: #0F172A; font-size: 0.98rem; font-weight: 800;">Tren CR Bulanan (Diagram Batang)</h5>
-            <p class="text-muted small mb-0" style="font-size: 0.78rem; color: #64748B;">Jumlah CR Masuk, Keluar, dan Dibatalkan ({{ $periodText }})</p>
+            <p class="text-muted small mb-0" style="font-size: 0.8rem; color: #64748B;">Jumlah CR Masuk, Keluar, dan Dibatalkan ({{ $periodText }})</p>
         </div>
-        <div class="d-flex align-items-center gap-3 ms-auto" style="font-size: 0.75rem; font-weight: 600;">
+        <div class="d-flex align-items-center gap-3 ms-auto" style="font-size: 0.8rem; font-weight: 600;">
             <div class="d-flex align-items-center gap-1.5">
                 <span style="width: 11px; height: 11px; background: #3B7CE7; border-radius: 2px; display: inline-block;"></span>
                 <span style="color: #334155;">CR Masuk</span>
@@ -77,7 +77,7 @@
     </div>
 
     <div class="mt-2 py-1.5 px-3 rounded-2 text-end" style="background: #E3E6ED;">
-        <span style="font-size: 0.72rem; color: #64748B; font-weight: 500;">Sumber Data: Data Real-Time Change Request ({{ $periodText }})</span>
+        <span style="font-size: 0.8rem; color: #64748B; font-weight: 500;">Sumber Data: Data Real-Time Change Request ({{ $periodText }})</span>
     </div>
 </div>
 

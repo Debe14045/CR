@@ -3,309 +3,187 @@
 namespace Tests\Feature;
 
 use App\Models\ChangeRequest;
-use App\Models\Client;
+use App\Models\Project;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Tests\Concerns\CreatesCrFixtures;
 use Tests\TestCase;
 
 class ClientRoleFullTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, CreatesCrFixtures;
 
     private User $client;
+    private Project $project;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        // Find or create primary demo client
-        $this->client = User::firstOrCreate(
-            ['email' => 'client@itpi.test'],
-            [
-                'name' => 'Totok Antok',
-                'password' => Hash::make('password'),
-                'role' => 'client',
-                'is_active' => true,
-            ]
-        );
+        $company = $this->makeClient('PT Klien Utama');
+        $this->client = $this->makeClientUser($company, ['name' => 'Klien Utama', 'password' => Hash::make('rahasia123')]);
+        $this->project = $this->makeProject($company, $this->makeUser('pm'), ['nama_proyek' => 'Sistem E-Procurement']);
     }
 
-    /**
-     * 1. Dashboard redirect to change-requests
-     */
-    public function test_client_dashboard_redirects_to_change_requests(): void
+    public function test_client_dashboard_route_resolves(): void
     {
-        $response = $this->actingAs($this->client)->get('/dashboard');
-        $response->assertRedirect(route('change-requests.index'));
+        $this->actingAs($this->client)->get('/dashboard')->assertRedirect(route('client.dashboard'));
+        $this->actingAs($this->client)->get(route('client.dashboard'))->assertOk();
     }
 
-    /**
-     * 2. View Semua CR and tabs
-     */
     public function test_client_can_view_all_cr_and_filter_tabs(): void
     {
-        \App\Models\ChangeRequest::create([
-            'kode_cr' => 'CR-2026-001',
-            'judul' => 'Integrasi Payment Gateway',
-            'deskripsi' => 'Deskripsi CR',
-            'proyek_terkait' => 'E-Commerce',
-            'klien' => 'PT Maju Bersama',
-            'user_id' => $this->client->id,
-            'status' => 'diajukan',
+        $this->makeCr(['judul' => 'Integrasi Payment Gateway', 'status' => 'development'], $this->project, $this->client);
+        $this->makeCr(['judul' => 'Laporan Keuangan Bulanan', 'status' => 'diajukan'], $this->project, $this->client);
+
+        $this->actingAs($this->client)->get(route('change-requests.index'))->assertOk();
+        $this->actingAs($this->client)->get(route('change-requests.index', ['view' => 'total']))
+            ->assertOk()
+            ->assertSee('Integrasi Payment Gateway')
+            ->assertSee('Laporan Keuangan Bulanan');
+
+        $this->actingAs($this->client)->get(route('change-requests.index', ['view' => 'total', 'status' => 'development']))
+            ->assertOk()
+            ->assertSee('Integrasi Payment Gateway')
+            ->assertDontSee('Laporan Keuangan Bulanan');
+
+        $this->actingAs($this->client)->get(route('change-requests.index', ['search' => 'Integrasi']))
+            ->assertOk()
+            ->assertSee('Integrasi Payment Gateway')
+            ->assertDontSee('Laporan Keuangan Bulanan');
+    }
+
+    public function test_client_can_view_create_form_and_submit_new_cr(): void
+    {
+        $this->actingAs($this->client)->get(route('change-requests.create'))
+            ->assertOk()
+            ->assertSee('Sistem E-Procurement');
+
+        $this->actingAs($this->client)->post(route('change-requests.store'), [
+            'project_id' => $this->project->id,
+            'judul' => 'CR Dashboard Vendor',
             'prioritas' => 'normal',
-            'tanggal_pengajuan' => now(),
-        ]);
+            'deskripsi' => 'Penambahan dashboard vendor',
+            'cr_owner' => 'Klien Utama',
+            'request_date' => now()->addMonth()->toDateString(),
+        ])->assertRedirect(route('change-requests.index'));
 
-        // Default index
-        $res = $this->actingAs($this->client)->get(route('change-requests.index'));
-        $res->assertOk();
-        $res->assertSee('Semua CR');
-        $res->assertSee('Review');
-
-        // Total CR view
-        $resTotal = $this->actingAs($this->client)->get(route('change-requests.index', ['view' => 'total']));
-        $resTotal->assertOk();
-        $resTotal->assertSee('Semua CR');
-
-        // Category filter tabs
-        foreach (['pending', 'progress', 'payment', 'history'] as $tab) {
-            $resTab = $this->actingAs($this->client)->get(route('change-requests.index', ['tab' => $tab]));
-            $resTab->assertOk();
-        }
-
-        // Search feature
-        $resSearch = $this->actingAs($this->client)->get(route('change-requests.index', ['search' => 'Integrasi']));
-        $resSearch->assertOk();
+        $cr = ChangeRequest::where('judul', 'CR Dashboard Vendor')->firstOrFail();
+        $this->assertSame('diajukan', $cr->status);
+        $this->assertSame($this->client->id, (int) $cr->user_id);
+        $this->assertSame('Klien Utama', $cr->cr_owner);
+        $this->assertDatabaseHas('notifications', ['change_request_id' => $cr->id, 'category' => 'Pengajuan']);
     }
 
-    /**
-     * 3. View Draft CR page
-     */
-    public function test_client_can_view_draft_cr_page_with_actions(): void
+    public function test_client_can_save_edit_and_submit_draft(): void
     {
-        \App\Models\ChangeRequest::create([
-            'kode_cr' => 'CR-DRAFT-001',
-            'judul' => 'Fitur SSO Login Karyawan',
-            'deskripsi' => 'Draft description',
-            'proyek_terkait' => 'Authentication',
-            'klien' => 'PT Maju Bersama',
-            'user_id' => $this->client->id,
-            'status' => 'draft',
-            'prioritas' => 'normal',
-            'tanggal_pengajuan' => now(),
-        ]);
+        $this->actingAs($this->client)->post(route('change-requests.store'), [
+            'project_id' => $this->project->id,
+            'judul' => 'Draft Modul Gudang',
+            'action' => 'draft',
+        ])->assertRedirect(route('change-requests.index', ['view' => 'draft']));
 
-        $res = $this->actingAs($this->client)->get(route('change-requests.index', ['view' => 'draft']));
-        $res->assertOk();
-        $res->assertSee('DRAFT CR');
-        $res->assertSee('Edit');
-        $res->assertSee('Review');
-        $res->assertSee('Hapus');
+        $draft = ChangeRequest::where('judul', 'Draft Modul Gudang')->firstOrFail();
+        $this->assertSame('draft', $draft->status);
+
+        $this->actingAs($this->client)->get(route('change-requests.edit', $draft))->assertOk();
+
+        $this->actingAs($this->client)->put(route('change-requests.update', $draft), [
+            'project_id' => $this->project->id,
+            'judul' => 'Draft Modul Gudang Revisi',
+            'deskripsi' => 'Deskripsi lengkap',
+            'cr_owner' => 'Klien Utama',
+            'request_date' => now()->addMonth()->toDateString(),
+        ])->assertRedirect(route('change-requests.index'));
+
+        $draft->refresh();
+        $this->assertSame('Draft Modul Gudang Revisi', $draft->judul);
+        $this->assertSame('diajukan', $draft->status);
     }
 
-    /**
-     * 4. View Create CR form and submit new CR
-     */
-    public function test_client_can_view_and_submit_new_cr(): void
+    public function test_client_can_view_detail_of_own_cr(): void
     {
-        // View create form
-        $resCreate = $this->actingAs($this->client)->get(route('change-requests.create'));
-        $resCreate->assertOk();
-        $resCreate->assertSee('Ajukan Change Request Baru');
-        $resCreate->assertSee('PT Maju Bersama');
-        $resCreate->assertSee('Submit CR');
+        $cr = $this->makeCr(['judul' => 'CR Detail Klien', 'status' => 'awaiting_pmh'], $this->project, $this->client);
 
-        // Submit form
-        $payload = [
-            'nama_perusahaan' => 'PT Maju Bersama',
-            'inisial_klien'   => 'MB',
-            'nama_pic'        => 'Totok Antok',
-            'date'            => '04 Sep 2026',
-            'request_date'    => '18 Sep 2026',
-            'nama_project'    => 'Sistem E-commerce',
-            'cr_owner'        => 'Andik Virmansyah',
-            'cr_name'         => 'Test CR Baru Dari Client Automated Test',
-            'deskripsi_cr'    => 'Deskripsi lengkap perubahan modul pembayaran e-wallet.',
-            'prioritas'       => 'urgent',
-            'cr_notes'        => 'Catatan khusus untuk QA dan Developer.',
-        ];
-
-        $resSubmit = $this->actingAs($this->client)->post(route('change-requests.store'), $payload);
-        $resSubmit->assertRedirect(route('change-requests.index'));
-
-        // Verify stored in DB
-        $this->assertDatabaseHas('change_requests', [
-            'judul' => 'Test CR Baru Dari Client Automated Test',
-            'user_id' => $this->client->id,
-            'status' => 'diajukan',
-        ]);
+        $this->actingAs($this->client)->get(route('change-requests.show', $cr))
+            ->assertOk()
+            ->assertSee('CR Detail Klien')
+            ->assertSee('Sistem E-Procurement');
     }
 
-    /**
-     * 5. Review Change Request Detail page (Figma pixel-perfect view)
-     */
-    public function test_client_can_view_review_detail_page_without_internal_verification(): void
+    public function test_client_can_delete_draft(): void
     {
-        $cr = ChangeRequest::where('user_id', $this->client->id)->first();
-        if (!$cr) {
-            $cr = ChangeRequest::create([
-                'kode_cr' => 'CR-2026-09-0042',
-                'judul' => 'Integrasi API Pembayaran OVO',
-                'klien' => 'PT Maju Bersama',
-                'proyek_terkait' => 'Sistem E-commerce',
-                'deskripsi' => 'Deskripsi integrasi API OVO',
-                'tanggal_pengajuan' => now(),
-                'user_id' => $this->client->id,
-                'status' => 'diajukan',
-            ]);
-        }
+        $draft = $this->makeCr(['status' => 'draft'], $this->project, $this->client);
 
-        $response = $this->actingAs($this->client)->get(route('change-requests.show', $cr));
-        $response->assertOk();
-
-        // Assert header and core structure
-        $response->assertSee('Detail Change Request');
-        $response->assertSee('Melihat Data Lengkap CR');
-        $response->assertSee('• Analisa');
-        $response->assertSee('Menunggu Review');
-        $response->assertSee('STATUS ALUR CR');
-        $response->assertSee('Total Progres Alur: 17%');
-        $response->assertSee('Sedang Berjalan');
-        $response->assertSee('INFORMASI CR');
-        $response->assertSee('DOKUMEN');
-        $response->assertSee('Detail Deskripsi CR');
-        $response->assertSee('ESTIMASI MANDAYS');
-        $response->assertSee('CR Notes / Catatan');
-
-        // Strictly assert internal verification and extra tabs are NOT present for client
-        $response->assertDontSee('Panel Verifikasi Change Request');
-        $response->assertDontSee('tabPanel-verifikasi');
+        $this->actingAs($this->client)->delete(route('change-requests.destroy', $draft))
+            ->assertRedirect(route('change-requests.index', ['view' => 'draft']));
+        $this->assertDatabaseMissing('change_requests', ['id' => $draft->id]);
     }
 
-    /**
-     * 6. Edit Draft Change Request
-     */
-    public function test_client_can_edit_and_update_draft_cr(): void
-    {
-        $draft = ChangeRequest::where('status', 'draft')->where('user_id', $this->client->id)->first();
-        if (!$draft) {
-            $draft = ChangeRequest::create([
-                'kode_cr' => 'CR-DRAFT-TEST',
-                'judul' => 'Draft Original Title',
-                'klien' => 'PT Maju Bersama',
-                'proyek_terkait' => 'Sistem E-commerce',
-                'deskripsi' => 'Deskripsi draft',
-                'tanggal_pengajuan' => now(),
-                'user_id' => $this->client->id,
-                'status' => 'draft',
-            ]);
-        }
-
-        // View edit page
-        $resEdit = $this->actingAs($this->client)->get(route('change-requests.edit', $draft));
-        $resEdit->assertOk();
-        $resEdit->assertSee('Edit Draft Change Request');
-
-        // Submit update
-        $resUpdate = $this->actingAs($this->client)->put(route('change-requests.update', $draft), [
-            'cr_name' => 'Draft Updated Title Automated',
-            'deskripsi_cr' => 'Updated draft description.',
-            'prioritas' => 'normal',
-        ]);
-
-        $resUpdate->assertRedirect();
-        $this->assertDatabaseHas('change_requests', [
-            'id' => $draft->id,
-            'judul' => 'Draft Updated Title Automated',
-        ]);
-    }
-
-    /**
-     * 7. Delete Draft Change Request
-     */
-    public function test_client_can_delete_draft_cr(): void
-    {
-        $draft = ChangeRequest::create([
-            'kode_cr' => 'CR-DRAFT-DELETE-TEST',
-            'judul' => 'Draft To Be Deleted',
-            'klien' => 'PT Maju Bersama',
-            'proyek_terkait' => 'Sistem E-commerce',
-            'deskripsi' => 'Deskripsi untuk dihapus',
-            'tanggal_pengajuan' => now(),
-            'user_id' => $this->client->id,
-            'status' => 'draft',
-        ]);
-
-        $resDelete = $this->actingAs($this->client)->delete(route('change-requests.destroy', $draft));
-        $resDelete->assertRedirect(route('change-requests.index', ['view' => 'draft']));
-
-        $this->assertDatabaseMissing('change_requests', [
-            'id' => $draft->id,
-        ]);
-    }
-
-    /**
-     * 8. Client Profile and Password Update
-     */
     public function test_client_can_view_profile_and_update_password(): void
     {
-        // View profile
-        $resProfile = $this->actingAs($this->client)->get(route('client.profile'));
-        $resProfile->assertOk();
-        $resProfile->assertSee('Profile');
-        $resProfile->assertSee('KEAMANAN');
+        $this->actingAs($this->client)->get(route('profile'))
+            ->assertOk()
+            ->assertSee('PT Klien Utama')
+            ->assertSee('action="' . route('profile.password') . '"', false);
 
-        // Update password with valid credentials
-        $resPassword = $this->actingAs($this->client)->post(route('client.profile.password'), [
-            'old_password' => 'password',
-            'password' => 'newpassword123',
-        ]);
+        $this->actingAs($this->client)->post(route('profile.password'), [
+            'old_password' => 'rahasia123',
+            'password' => 'passwordBaru99',
+        ])->assertRedirect(route('profile'))
+          ->assertSessionHas('success');
 
-        $resPassword->assertRedirect();
-        $this->client->refresh();
-        $this->assertTrue(Hash::check('newpassword123', $this->client->password));
+        $this->assertTrue(Hash::check('passwordBaru99', $this->client->fresh()->password));
 
-        // Revert back to 'password' for demo consistency
-        $this->client->update(['password' => Hash::make('password')]);
+        // Login ulang dengan password baru
+        $this->post('/logout');
+        $this->post('/login', ['email' => $this->client->email, 'password' => 'passwordBaru99'])
+            ->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($this->client->fresh());
     }
 
-    /**
-     * 9. Client can logout
-     */
+    public function test_password_update_rejects_wrong_current_password(): void
+    {
+        $this->actingAs($this->client)->from(route('profile'))->post(route('profile.password'), [
+            'old_password' => 'salah',
+            'password' => 'passwordBaru99',
+        ])->assertRedirect(route('profile'))
+          ->assertSessionHasErrors('old_password');
+
+        $this->assertTrue(Hash::check('rahasia123', $this->client->fresh()->password));
+    }
+
+    public function test_password_update_validates_new_password(): void
+    {
+        $this->actingAs($this->client)->post(route('profile.password'), [
+            'old_password' => 'rahasia123',
+            'password' => '123',
+        ])->assertSessionHasErrors('password');
+
+        $this->actingAs($this->client)->post(route('profile.password'), [
+            'old_password' => 'rahasia123',
+            'password' => 'rahasia123',
+        ])->assertSessionHasErrors('password');
+
+        $this->assertTrue(Hash::check('rahasia123', $this->client->fresh()->password));
+    }
+
+    public function test_internal_user_can_also_change_password(): void
+    {
+        $pm = $this->makeUser('pm', ['password' => Hash::make('lamaLama1')]);
+
+        $this->actingAs($pm)->post(route('profile.password'), [
+            'old_password' => 'lamaLama1',
+            'password' => 'baruBaru2',
+        ])->assertSessionHas('success');
+
+        $this->assertTrue(Hash::check('baruBaru2', $pm->fresh()->password));
+    }
+
     public function test_client_can_logout(): void
     {
-        $resLogout = $this->actingAs($this->client)->post(route('logout'));
-        $resLogout->assertRedirect(route('login'));
+        $this->actingAs($this->client)->post(route('logout'))->assertRedirect(route('login'));
         $this->assertGuest();
-    }
-
-    /**
-     * 10. Client can register new account with Get Started button and data is saved to DB
-     */
-    public function test_client_can_register_new_account_with_get_started(): void
-    {
-        $uniqueEmail = 'bambang_' . uniqid() . '@perusahaan.test';
-        $payload = [
-            'name'     => 'Bambang Sudirman',
-            'email'    => $uniqueEmail,
-            'password' => 'secret123',
-        ];
-
-        $response = $this->post(route('register'), $payload);
-
-        $response->assertRedirect(route('change-requests.index'));
-        $this->assertAuthenticated();
-
-        $this->assertDatabaseHas('users', [
-            'email' => $uniqueEmail,
-            'name'  => 'Bambang Sudirman',
-            'role'  => 'client',
-        ]);
-
-        $this->assertDatabaseHas('clients', [
-            'email'   => $uniqueEmail,
-            'company' => 'PT Bambang Sudirman',
-        ]);
     }
 }

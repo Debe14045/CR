@@ -2,15 +2,16 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class User extends Authenticatable
 {
     use HasFactory, Notifiable;
-
-    public const DEFAULT_PASSWORD = '123456';
 
     public const ROLE_ADMIN = 'admin';
     public const ROLE_CLIENT = 'client';
@@ -34,6 +35,42 @@ class User extends Authenticatable
         'remember_token',
     ];
 
+    protected static function booted(): void
+    {
+        // Ganti password (oleh siapa pun) memutus "ingat saya" dan sesi lain milik akun ini.
+        static::updating(function (User $user) {
+            if ($user->isDirty('password')) {
+                $user->setRememberToken(Str::random(60));
+            }
+        });
+
+        static::updated(function (User $user) {
+            if ($user->wasChanged('password') && config('session.driver') === 'database') {
+                DB::table(config('session.table', 'sessions'))
+                    ->where('user_id', $user->id)
+                    ->where('id', '!=', session()->getId())
+                    ->delete();
+            }
+        });
+
+        // Hapus CR lewat model (bukan cascade database) agar penghapusannya tercatat di riwayat status.
+        static::deleting(fn (User $user) => $user->changeRequests()->get()->each->delete());
+    }
+
+    /** Password awal akun PIC klien yang dibuat admin. */
+    public const DEFAULT_PIC_PASSWORD = '12345678';
+
+    /** Password acak untuk akun baru, ditampilkan sekali ke admin. */
+    public static function generatePassword(): string
+    {
+        return Str::password(12, symbols: false);
+    }
+
+    public function isDeactivated(): bool
+    {
+        return $this->pegawai !== null && !$this->pegawai->is_active;
+    }
+
     protected function casts(): array
     {
         return [
@@ -41,6 +78,40 @@ class User extends Authenticatable
             'password' => 'hashed',
             'can_act_as_pm' => 'boolean',
         ];
+    }
+
+    /**
+     * Email selalu disimpan dalam bentuk huruf kecil tanpa spasi, sehingga email yang
+     * dimasukkan admin (mis. "Budi@ITPI.co.id ") bisa langsung dipakai login apa pun kapitalisasinya.
+     */
+    protected function email(): Attribute
+    {
+        return Attribute::make(set: fn (?string $value) => static::normalizeEmail($value));
+    }
+
+    public static function normalizeEmail(?string $email): ?string
+    {
+        return $email === null ? null : Str::lower(trim($email));
+    }
+
+    /** Cari akun berdasarkan email tanpa membedakan huruf besar/kecil (termasuk data lama). */
+    public static function findByEmail(?string $email): ?self
+    {
+        $email = static::normalizeEmail($email);
+
+        return $email ? static::whereRaw('LOWER(TRIM(email)) = ?', [$email])->first() : null;
+    }
+
+    public static function emailTaken(?string $email, ?int $ignoreUserId = null): bool
+    {
+        $email = static::normalizeEmail($email);
+        if (!$email) {
+            return false;
+        }
+
+        return static::whereRaw('LOWER(TRIM(email)) = ?', [$email])
+            ->when($ignoreUserId, fn ($q) => $q->where('id', '!=', $ignoreUserId))
+            ->exists();
     }
 
     // ── RELASI ──
@@ -162,12 +233,12 @@ class User extends Authenticatable
 
     public function isPm(): bool
     {
-        return $this->role === 'pm' || ($this->role === 'pmh' && session('active_role') === 'pm');
+        return $this->activeRole() === self::ROLE_PM;
     }
 
     public function isPmh(): bool
     {
-        return $this->role === 'pmh' && session('active_role', 'pmh') !== 'pm';
+        return $this->activeRole() === self::ROLE_PMH;
     }
 
     public function isPresales(): bool
@@ -183,5 +254,43 @@ class User extends Authenticatable
     public function canSwitchToPm(): bool
     {
         return $this->role === 'pmh' && (bool) $this->can_act_as_pm;
+    }
+
+    /**
+     * Peran yang sedang berlaku dan menjadi dasar semua hak akses. Pilihan di sesi hanya dihiraukan
+     * bila akun memang PM Head yang diizinkan merangkap PM.
+     */
+    public function activeRole(): string
+    {
+        if ($this->canSwitchToPm() && session('active_role') === self::ROLE_PM) {
+            return self::ROLE_PM;
+        }
+
+        return $this->role === 'pm_head' ? self::ROLE_PMH : (string) $this->role;
+    }
+
+    /** Pengecekan role untuk otorisasi rute (middleware `role:`) dan policy, mengikuti peran aktif. */
+    public function isRole(string $role): bool
+    {
+        $role = strtolower(trim($role));
+
+        return $this->activeRole() === ($role === 'pm_head' ? self::ROLE_PMH : $role);
+    }
+
+    /**
+     * Apakah user ini klien pemilik (perusahaan yang sama / pembuat) dari Change Request tertentu.
+     */
+    public function ownsChangeRequest(ChangeRequest $changeRequest): bool
+    {
+        if (!$this->isClient()) {
+            return false;
+        }
+
+        $clientId = $this->clientPic?->client_id;
+        if ($clientId) {
+            return (int) $changeRequest->client_id === (int) $clientId;
+        }
+
+        return (int) $changeRequest->user_id === (int) $this->id;
     }
 }

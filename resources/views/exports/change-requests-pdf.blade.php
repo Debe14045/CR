@@ -13,6 +13,10 @@
 </head>
 <body>
     <h2>Laporan Change Request</h2>
+    <div style="color:#6b7280;">Dicetak: {{ now()->format('d M Y H:i') }} &middot; Total: {{ $total }} CR</div>
+    @if ($total > $changeRequests->count())
+        <div style="color:#b45309;">Laporan ini memuat {{ $changeRequests->count() }} CR terbaru dari {{ $total }}. Gunakan ekspor Excel untuk data lengkap.</div>
+    @endif
     <table>
         <thead>
             <tr>
@@ -21,8 +25,8 @@
                 <th>Klien</th>
                 <th>Status</th>
                 <th>Tanggal</th>
-                <th>Estimasi Waktu</th>
-                <th>Biaya</th>
+                <th>Estimasi Mandays</th>
+                <th>Harga Penawaran</th>
             </tr>
         </thead>
         <tbody>
@@ -30,13 +34,17 @@
                 <tr>
                     <td>{{ $item->kode_cr }}</td>
                     <td>{{ $item->judul }}</td>
-                    <td>{{ $item->klien }}</td>
-                    <td>{{ $item->status }}</td>
+                    <td>{{ $item->client?->company ?? '-' }}</td>
+                    <td>{{ $item->statusLabel() }}</td>
                     <td>{{ $item->tanggal_pengajuan?->format('d M Y') }}</td>
-                    <td>{{ $item->estimasi_waktu ?: '-' }}</td>
-                    <td>{{ $item->biaya_pengerjaan !== null ? 'Rp ' . number_format($item->biaya_pengerjaan, 0, ',', '.') : '-' }}</td>
+                    @php $md = (int) $item->mindesk_analisis + (int) $item->mindesk_development + (int) $item->mindesk_testing; @endphp
+                    <td>{{ $md > 0 ? $md . ' MD' : '-' }}</td>
+                    <td>{{ (float) $item->harga_penawaran > 0 ? 'Rp ' . number_format((float) $item->harga_penawaran, 0, ',', '.') : '-' }}</td>
                 </tr>
             @endforeach
+            @if ($changeRequests->isEmpty())
+                <tr><td colspan="7" style="text-align:center;">Tidak ada data Change Request.</td></tr>
+            @endif
         </tbody>
     </table>
 </body>

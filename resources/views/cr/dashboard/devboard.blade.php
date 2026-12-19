@@ -15,7 +15,7 @@
             <a href="{{ route('change-requests.index') }}" class="btn btn-outline-secondary btn-sm px-3" style="border-radius: 8px;">
                 <i class="bi bi-table me-1"></i> Tabel Utama CR
             </a>
-            <a href="{{ route('change-requests.create') }}" class="btn btn-sm text-white px-3" style="background: #10B981; border-radius: 8px;">
+            <a href="{{ route('change-requests.create') }}" class="btn btn-sm text-white px-3" style="background: #047857; border-radius: 8px;">
                 <i class="bi bi-plus-lg me-1"></i> Ajukan CR Baru
             </a>
         </div>
@@ -84,12 +84,12 @@
                         <div>
                             <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
                                 <span class="fw-bold text-dark" style="font-size: 1rem;">{{ $cr->judul }}</span>
-                                <span class="badge" style="background: #EFF6FF; color: #0284C7; font-size: 0.75rem; padding: 3px 8px; border-radius: 6px; font-weight: 600;">
+                                <span class="badge" style="background: #EFF6FF; color: #0284C7; font-size: 0.8rem; padding: 3px 8px; border-radius: 6px; font-weight: 600;">
                                     {{ $cr->kode_cr }}
                                 </span>
                             </div>
                             <div class="text-muted small" style="font-size: 0.8rem;">
-                                <span>{{ $cr->klien }}</span> &bull;
+                                <span>{{ $cr->client?->company ?? '-' }}</span> &bull;
                                 <span>{{ $totalMD }} MD</span> &bull;
                                 <span>Target: {{ $cr->target_selesai?->format('d M Y') ?? '-' }}</span>
                             </div>
@@ -98,7 +98,7 @@
 
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <span class="badge rounded-pill fw-semibold text-uppercase"
-                              style="background: #EFF6FF; color: #0284C7; border: 1px solid #BFDBFE; font-size: 0.75rem; padding: 0.35rem 0.85rem;">
+                              style="background: #EFF6FF; color: #0284C7; border: 1px solid #BFDBFE; font-size: 0.8rem; padding: 0.35rem 0.85rem;">
                             {{ $cr->statusLabel() }}
                         </span>
 
@@ -111,7 +111,7 @@
 
                         <a href="{{ route('change-requests.show', $cr) }}" class="btn btn-sm btn-outline-secondary px-3"
                            style="border-radius: 8px; font-size: 0.8rem; font-weight: 600;">
-                            Detail <i class="bi bi-chevron-right ms-1" style="font-size: 0.65rem;"></i>
+                            Detail <i class="bi bi-chevron-right ms-1" style="font-size: 0.8rem;"></i>
                         </a>
                     </div>
                 </div>
@@ -145,7 +145,7 @@
                             @endphp
                             <div class="d-flex flex-column align-items-center" style="width: 60px;">
                                 <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold"
-                                     style="width: 26px; height: 26px; font-size: 0.72rem;
+                                     style="width: 26px; height: 26px; font-size: 0.8rem;
                                             background: {{ $isActive ? '#0284C7' : ($isDone ? '#0284C7' : '#FFFFFF') }};
                                             color: {{ $isActive || $isDone ? '#FFFFFF' : '#94A3B8' }};
                                             border: 2px solid {{ $isActive || $isDone ? '#0284C7' : '#CBD5E1' }};">
@@ -156,7 +156,7 @@
                                     @endif
                                 </div>
                                 <span class="small mt-1 text-center"
-                                      style="font-size: 0.74rem; font-weight: {{ $isActive ? '700' : '500' }}; color: {{ $isActive ? '#0284C7' : '#64748B' }}; white-space: nowrap;">
+                                      style="font-size: 0.8rem; font-weight: {{ $isActive ? '700' : '500' }}; color: {{ $isActive ? '#0284C7' : '#64748B' }}; white-space: nowrap;">
                                     {{ $stepLabel }}
                                 </span>
                             </div>
@@ -182,7 +182,7 @@
                                 <div class="p-3 bg-light rounded-3 mb-3 border">
                                     <div class="small text-muted mb-1">Judul Change Request:</div>
                                     <div class="fw-bold text-dark">{{ $cr->judul }}</div>
-                                    <div class="small text-muted mt-1">Klien: <strong>{{ $cr->klien }}</strong> &bull; Status Saat Ini: <span class="badge bg-primary-subtle text-primary">{{ $cr->statusLabel() }}</span></div>
+                                    <div class="small text-muted mt-1">Klien: <strong>{{ $cr->client?->company ?? '-' }}</strong> &bull; Status Saat Ini: <span class="badge bg-primary-subtle text-primary">{{ $cr->statusLabel() }}</span></div>
                                 </div>
 
                                 <div class="row g-3">
@@ -192,21 +192,8 @@
                                             Pilih Status Baru <span class="text-danger">*</span>
                                         </label>
                                         <select name="status" id="statusSelect{{ $cr->id }}" class="form-select" required onchange="toggleBaFields(this.value, '{{ $cr->id }}')">
-                                            @foreach($stageOrder as $sKey)
-                                                @php
-                                                    $sLabel = match($sKey) {
-                                                        'analisa' => '1. Analisis',
-                                                        'development' => '2. Development',
-                                                        'sit' => '3. SIT (System Integration Testing)',
-                                                        'uat' => '4. UAT (User Acceptance Testing)',
-                                                        'training' => '5. Training',
-                                                        'golive' => '6. Go-Live',
-                                                        default => ucfirst($sKey)
-                                                    };
-                                                @endphp
-                                                <option value="{{ $sKey }}" @selected($cr->status === $sKey)>
-                                                    {{ $sLabel }}
-                                                </option>
+                                            @foreach(array_diff($cr->allowedStatuses(), ['ditolak']) as $option)
+                                                <option value="{{ $option }}">{{ $cr->statusLabel($option) }}{{ $option === strtolower($cr->status) ? ' (Status Saat Ini)' : '' }}</option>
                                             @endforeach
                                         </select>
                                     </div>
@@ -218,7 +205,7 @@
                                         </label>
                                         <textarea name="catatan_status" class="form-control" rows="3"
                                                   placeholder="Jelaskan progres yang telah tercapai, kendala, atau justifikasi perpindahan status ini..." required></textarea>
-                                        <div class="form-text small" style="font-size: 0.72rem;">Catatan ini akan otomatis diarsipkan dalam riwayat audit log CR.</div>
+                                        <div class="form-text small" style="font-size: 0.8rem;">Catatan ini akan otomatis diarsipkan dalam riwayat audit log CR.</div>
                                     </div>
 
                                     {{-- Area Berita Acara (BA): Ditampilkan dinamis (SIT opsional, UAT & Go-Live mandatory) --}}
@@ -227,14 +214,14 @@
                                             <div class="fw-bold small text-dark mb-2 d-flex align-items-center gap-2">
                                                 <i class="bi bi-file-earmark-text text-primary"></i>
                                                 <span id="baSectionTitle{{ $cr->id }}">Kelengkapan Berita Acara (BA)</span>
-                                                <span class="badge bg-danger-subtle text-danger" id="baMandatoryBadge{{ $cr->id }}" style="display: none;">Wajib untuk UAT / Go-Live</span>
+                                                <span class="badge bg-danger-subtle text-danger" id="baMandatoryBadge{{ $cr->id }}" style="display: none;">Tanggal BA wajib diisi</span>
                                                 <span class="badge bg-secondary-subtle text-secondary" id="baOptionalBadge{{ $cr->id }}">Opsional untuk SIT</span>
                                             </div>
 
                                             <div class="row g-3">
                                                 <div class="col-md-6">
                                                     <label class="form-label small fw-semibold text-dark mb-1">Upload Berita Acara (PDF/DOC)</label>
-                                                    <input type="file" name="berita_acara_file" id="baFile{{ $cr->id }}" class="form-control form-control-sm" accept=".pdf,.doc,.docx,.zip">
+                                                    <input type="file" name="berita_acara_file" id="baFile{{ $cr->id }}" class="form-control form-control-sm" accept=".pdf,.doc,.docx">
                                                     @if($cr->berita_acara_file)
                                                         <div class="small text-success mt-1"><i class="bi bi-check-circle me-1"></i> File BA telah terunggah</div>
                                                     @endif
@@ -258,7 +245,7 @@
                             </div>
                             <div class="modal-footer border-0 px-4 pb-4 pt-0">
                                 <button type="button" class="btn btn-sm btn-outline-secondary px-3" data-bs-dismiss="modal">Batal</button>
-                                <button type="submit" class="btn btn-sm text-white px-4 fw-semibold" style="background: #10B981;">
+                                <button type="submit" class="btn btn-sm text-white px-4 fw-semibold" style="background: #047857;">
                                     ✓ Simpan Pembaruan Status
                                 </button>
                             </div>

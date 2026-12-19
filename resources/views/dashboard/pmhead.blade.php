@@ -9,6 +9,7 @@
         $roleMetrics = $roleMetrics ?? [
             'total' => 0,
             'pending_pmh' => 0,
+            'pending_pm' => 0,
             'pending_golive' => 0,
             'approved' => 0,
             'rejected' => 0,
@@ -44,7 +45,7 @@
                     <div class="fw-bold mb-3" style="font-size: 3.5rem; line-height: 1; letter-spacing: -0.02em;">
                         {{ $roleMetrics['total'] ?? 0 }}
                     </div>
-                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.76rem; font-weight: 500;">
+                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.8rem; font-weight: 500;">
                         <i class="bi bi-bar-chart-line-fill" style="font-size: 0.85rem;"></i>
                         <span>Aktif Bulan Ini</span>
                     </div>
@@ -68,7 +69,7 @@
                     <div class="fw-bold mb-3" style="font-size: 3.5rem; line-height: 1; letter-spacing: -0.02em;">
                         {{ $roleMetrics['in_dev'] ?? 0 }}
                     </div>
-                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.76rem; font-weight: 500;">
+                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.8rem; font-weight: 500;">
                         <i class="bi bi-bar-chart-line-fill" style="font-size: 0.85rem;"></i>
                         <span>Aktif Bulan Ini</span>
                     </div>
@@ -83,16 +84,16 @@
                      onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 12px 24px rgba(19,75,138,0.35)';"
                      onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 6px rgba(0,0,0,0.06)';">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="fw-bold" style="font-size: 0.95rem;">UAT</span>
+                        <span class="fw-bold" style="font-size: 0.95rem;">SIT & UAT</span>
                         <div class="rounded-circle d-flex align-items-center justify-content-center"
                              style="width: 32px; height: 32px; border: 1.5px solid rgba(255,255,255,0.7); background: transparent;">
                             <i class="bi bi-arrow-up-right text-white" style="font-size: 0.82rem; font-weight: bold;"></i>
                         </div>
                     </div>
                     <div class="fw-bold mb-3" style="font-size: 3.5rem; line-height: 1; letter-spacing: -0.02em;">
-                        {{ $roleMetrics['pending_golive'] ?? 0 }}
+                        {{ $figmaUatCr ?? 0 }}
                     </div>
-                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.76rem; font-weight: 500;">
+                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.8rem; font-weight: 500;">
                         <i class="bi bi-bar-chart-line-fill" style="font-size: 0.85rem;"></i>
                         <span>Aktif Bulan Ini</span>
                     </div>
@@ -116,7 +117,7 @@
                     <div class="fw-bold mb-3" style="font-size: 3.5rem; line-height: 1; letter-spacing: -0.02em;">
                         {{ $cGoLive }}
                     </div>
-                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.76rem; font-weight: 500;">
+                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.8rem; font-weight: 500;">
                         <i class="bi bi-bar-chart-line-fill" style="font-size: 0.85rem;"></i>
                         <span>Aktif Bulan Ini</span>
                     </div>
@@ -136,7 +137,7 @@
                     </div>
                     <a href="{{ route('notifications.index') }}" class="text-decoration-none fw-semibold" style="color: #0063D7; font-size: 0.8rem;">Lihat Semua</a>
                 </div>
-                <p class="text-muted small mb-0" style="font-size: 0.74rem; line-height: 1.45; color: #64748B;">
+                <p class="text-muted small mb-0" style="font-size: 0.8rem; line-height: 1.45; color: #64748B;">
                     Pemberitahuan persetujuan penting, batas waktu tinjauan dokumen, dan tindak lanjut status tahapan proyek.
                 </p>
                 <div style="height: 1px; background: #E2E8F0; margin: 0.85rem 0 1.25rem;"></div>
@@ -144,8 +145,9 @@
                 <div class="d-flex flex-column gap-3">
                     @php
                         $notifPmhCount = $roleMetrics['pending_pmh'] ?? 0;
+                        $notifPmCount = $roleMetrics['pending_pm'] ?? 0;
                         $notifGoliveCount = $roleMetrics['pending_golive'] ?? 0;
-                        $hasPmhNotifs = ($notifPmhCount > 0 || $notifGoliveCount > 0);
+                        $hasPmhNotifs = ($notifPmhCount + $notifPmCount + $notifGoliveCount > 0);
                     @endphp
 
                     @if ($hasPmhNotifs)
@@ -159,7 +161,7 @@
                                             <div class="fw-bold" style="color: #9F1239; font-size: 0.82rem;">
                                                 {{ $notifPmhCount }} Perubahan Ruang Lingkup CR menunggu persetujuan
                                             </div>
-                                            <div style="color: #E11D48; font-size: 0.74rem; font-weight: 500; margin-top: 3px;">
+                                            <div style="color: #E11D48; font-size: 0.8rem; font-weight: 500; margin-top: 3px;">
                                                 Status : Menunggu Persetujuan PM Head
                                             </div>
                                         </div>
@@ -167,6 +169,9 @@
                                 </div>
                             </a>
 
+                        @endif
+
+                        @if ($notifPmCount > 0)
                             <a href="{{ route('pmh.change-requests', ['status' => 'analisa']) }}" class="text-decoration-none">
                                 <div class="p-3" style="background: #FEFCE8; border: 1px solid #FEF08A; border-radius: 14px; transition: transform 0.15s ease;"
                                      onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
@@ -174,9 +179,9 @@
                                         <i class="bi bi-exclamation-triangle-fill mt-1" style="color: #D97706; font-size: 1.05rem; flex-shrink: 0;"></i>
                                         <div style="line-height: 1.35;">
                                             <div class="fw-bold" style="color: #854D0E; font-size: 0.82rem;">
-                                                {{ $notifPmhCount }} CR Baru Menunggu Verifikasi Kebutuhan
+                                                {{ $notifPmCount }} CR Baru Menunggu Verifikasi Kebutuhan
                                             </div>
-                                            <div style="color: #B45309; font-size: 0.74rem; font-weight: 500; margin-top: 3px;">
+                                            <div style="color: #B45309; font-size: 0.8rem; font-weight: 500; margin-top: 3px;">
                                                 Tahapan : 1. Analisis Kebutuhan
                                             </div>
                                         </div>
@@ -193,10 +198,10 @@
                                         <i class="bi bi-info-circle-fill mt-1" style="color: #2563EB; font-size: 1.05rem; flex-shrink: 0;"></i>
                                         <div style="line-height: 1.35;">
                                             <div class="fw-bold" style="color: #1E40AF; font-size: 0.82rem;">
-                                                {{ $notifGoliveCount }} Masukan Pengguna UAT butuh tindak lanjut
+                                                {{ $notifGoliveCount }} CR dalam tahap pengujian menuju go-live
                                             </div>
-                                            <div style="color: #2563EB; font-size: 0.74rem; font-weight: 500; margin-top: 3px;">
-                                                Tahapan : 4. UAT &amp; Pengujian
+                                            <div style="color: #2563EB; font-size: 0.8rem; font-weight: 500; margin-top: 3px;">
+                                                Tahapan : SIT, UAT & Training
                                             </div>
                                         </div>
                                     </div>
@@ -207,7 +212,7 @@
                         <div class="text-center py-4 text-muted">
                             <i class="bi bi-bell-slash fs-3 d-block mb-2 text-secondary opacity-50"></i>
                             <div class="fw-bold text-dark" style="font-size: 0.88rem;">Tidak ada notifikasi saat ini</div>
-                            <div class="small text-muted mt-1" style="font-size: 0.76rem;">Semua antrean persetujuan dan aktivitas telah diproses.</div>
+                            <div class="small text-muted mt-1" style="font-size: 0.8rem;">Semua antrean persetujuan dan aktivitas telah diproses.</div>
                         </div>
                     @endif
                 </div>
@@ -229,7 +234,7 @@
         <div class="d-flex justify-content-between align-items-center mb-3">
             <div>
                 <h5 class="fw-bold text-dark mb-1" style="font-size: 1.05rem;">Antrean CR Perlu Keputusan PM Head</h5>
-                <p class="text-muted small mb-0" style="font-size: 0.8rem;">Daftar CR yang telah diverifikasi PM dan menunggu validasi kelayakan atau go-live.</p>
+                <p class="text-muted small mb-0" style="font-size: 0.8rem;">CR yang telah diverifikasi PM dan menunggu keputusan Anda.</p>
             </div>
             <a href="{{ route('pmh.persetujuan') }}" class="btn btn-sm btn-outline-primary fw-semibold" style="border-radius: 8px;">
                 Lihat Semua Antrean <i class="bi bi-arrow-right"></i>
@@ -258,15 +263,15 @@
                                 {{ $cr->client?->company ?? ($cr->klien ?: '-') }}
                             </td>
                             <td class="py-3 px-3 small text-secondary">
-                                {{ $cr->nama_pm ?? $cr->user?->name ?? 'PM Internal' }}
+                                {{ $cr->project?->pm?->name ?? '-' }}
                             </td>
                             <td class="py-3 px-3 text-center">
-                                <span class="badge bg-warning-subtle text-warning fw-semibold px-2 py-1" style="border-radius: 999px;">
-                                    {{ ucfirst(str_replace('_', ' ', $cr->status)) }}
+                                <span class="badge fw-semibold px-2 py-1" style="border-radius: 999px; background: #FEF3C7; color: #92400E;">
+                                    {{ $cr->statusLabel() }}
                                 </span>
                             </td>
                             <td class="py-3 px-3 text-center">
-                                <a href="{{ route('pmh.review', $cr) }}" class="btn btn-primary btn-sm px-3 fw-bold" style="border-radius: 6px; font-size: 0.78rem;">
+                                <a href="{{ route('pmh.review', $cr) }}" class="btn btn-primary btn-sm px-3 fw-bold" style="border-radius: 6px; font-size: 0.8rem;">
                                     Review &gt;
                                 </a>
                             </td>

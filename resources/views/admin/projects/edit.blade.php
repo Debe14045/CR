@@ -42,14 +42,14 @@
                     </div>
                     <span class="fw-bold" style="color: #0F172A; font-size: 0.95rem; letter-spacing: -0.01em;">1. Informasi &amp; Lingkup Proyek</span>
                 </div>
-                <div class="d-none d-sm-block" style="font-size: 0.78rem; color: #64748B; font-weight: 400;">
+                <div class="d-none d-sm-block" style="font-size: 0.8rem; color: #64748B; font-weight: 400;">
                     Perbarui data spesifikasi master proyek klien
                 </div>
             </div>
             <div class="p-4" style="background: #FFFFFF;">
                 <div class="row g-3">
                     <div class="col-md-4 col-12">
-                        <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
+                        <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">
                             Pilih Klien Pemilik Proyek <span style="color: #EF4444;">*</span>
                         </label>
                         <select name="client_id" class="form-select @error('client_id') is-invalid @enderror" required
@@ -67,7 +67,7 @@
                     </div>
 
                     <div class="col-md-3 col-12">
-                        <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
+                        <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">
                             Kode Proyek <span style="color: #EF4444;">*</span>
                         </label>
                         <input type="text" name="kode_proyek" maxlength="50" class="form-control font-monospace text-uppercase @error('kode_proyek') is-invalid @enderror"
@@ -79,7 +79,7 @@
                     </div>
 
                     <div class="col-md-5 col-12">
-                        <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
+                        <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">
                             Nama Proyek / Sistem <span style="color: #EF4444;">*</span>
                         </label>
                         <input type="text" name="nama_proyek" maxlength="150" class="form-control @error('nama_proyek') is-invalid @enderror"
@@ -92,8 +92,23 @@
 
                     @include('admin.projects._pm-fields', ['pm1Value' => $pm1Id ?? $project->pm_id, 'pm2Value' => $pm2Id ?? null])
 
+                    <div class="col-md-4 col-12">
+                        <label for="status" class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">
+                            Status Proyek <span style="color: #EF4444;">*</span>
+                        </label>
+                        <select name="status" id="status" class="form-select @error('status') is-invalid @enderror" required
+                                style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
+                            <option value="aktif" @selected(old('status', $project->status) === 'aktif')>Aktif</option>
+                            <option value="selesai" @selected(old('status', $project->status) === 'selesai')>Selesai</option>
+                        </select>
+                        <div class="form-text" style="font-size: 0.8rem;">Proyek selesai tidak menerima CR baru. CR yang sudah ada tetap berjalan.</div>
+                        @error('status')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
                     <div class="col-12">
-                        <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">
+                        <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">
                             Deskripsi Lingkup Pekerjaan <span class="text-muted fw-normal small">(Opsional)</span>
                         </label>
                         <textarea name="deskripsi" rows="3" maxlength="250" class="form-control @error('deskripsi') is-invalid @enderror"
@@ -113,7 +128,7 @@
                 Batal
             </a>
             <button type="submit" class="btn fw-bold d-inline-flex align-items-center gap-2"
-                    style="background: #10B981; border: none; border-radius: 8px; padding: 0.6rem 1.8rem; font-size: 0.86rem; font-weight: 700; color: #FFFFFF; box-shadow: 0 2px 6px rgba(16,185,129,0.3);">
+                    style="background: #047857; border: none; border-radius: 8px; padding: 0.6rem 1.8rem; font-size: 0.86rem; font-weight: 700; color: #FFFFFF; box-shadow: 0 2px 6px rgba(16,185,129,0.3);">
                 <i class="bi bi-check-lg" style="font-size: 1rem;"></i>
                 <span>Perbarui Proyek</span>
             </button>

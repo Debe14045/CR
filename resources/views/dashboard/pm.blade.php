@@ -13,7 +13,7 @@
         </div>
         <div>
             <a href="{{ route('change-requests.create') }}" class="btn text-white fw-bold d-inline-flex align-items-center gap-2"
-               style="background: #50CD89; border-radius: 9999px; padding: 0.62rem 1.6rem; font-size: 0.88rem; border: none; box-shadow: 0 4px 14px rgba(80,205,137,0.35); transition: transform 0.15s ease;"
+               style="background: #047857; border-radius: 9999px; padding: 0.62rem 1.6rem; font-size: 0.88rem; border: none; box-shadow: 0 4px 14px rgba(80,205,137,0.35); transition: transform 0.15s ease;"
                onmouseover="this.style.transform='translateY(-1px)';" onmouseout="this.style.transform='translateY(0)';">
                 <i class="bi bi-plus-lg" style="font-size: 0.95rem;"></i>
                 <span>Ajukan CR Baru</span>
@@ -43,7 +43,7 @@
                     <div class="fw-bold mb-3" style="font-size: 3.5rem; line-height: 1; letter-spacing: -0.02em;">
                         {{ $figmaTotalCr ?? 0 }}
                     </div>
-                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.76rem; font-weight: 500;">
+                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.8rem; font-weight: 500;">
                         <i class="bi bi-bar-chart-line-fill" style="font-size: 0.85rem;"></i>
                         <span>Aktif Bulan Ini</span>
                     </div>
@@ -68,7 +68,7 @@
                     <div class="fw-bold mb-3" style="font-size: 3.5rem; line-height: 1; letter-spacing: -0.02em;">
                         {{ $figmaNeedApprovalCr ?? 0 }}
                     </div>
-                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.76rem; font-weight: 500;">
+                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.8rem; font-weight: 500;">
                         <i class="bi bi-bar-chart-line-fill" style="font-size: 0.85rem;"></i>
                         <span>Aktif Bulan Ini</span>
                     </div>
@@ -93,7 +93,7 @@
                     <div class="fw-bold mb-3" style="font-size: 3.5rem; line-height: 1; letter-spacing: -0.02em;">
                         {{ $figmaDevCr ?? 0 }}
                     </div>
-                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.76rem; font-weight: 500;">
+                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.8rem; font-weight: 500;">
                         <i class="bi bi-bar-chart-line-fill" style="font-size: 0.85rem;"></i>
                         <span>Aktif Bulan Ini</span>
                     </div>
@@ -118,7 +118,7 @@
                     <div class="fw-bold mb-3" style="font-size: 3.5rem; line-height: 1; letter-spacing: -0.02em;">
                         {{ $figmaGoLiveCr ?? 0 }}
                     </div>
-                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.76rem; font-weight: 500;">
+                    <div class="d-flex align-items-center gap-2 text-white text-opacity-80" style="font-size: 0.8rem; font-weight: 500;">
                         <i class="bi bi-bar-chart-line-fill" style="font-size: 0.85rem;"></i>
                         <span>Aktif Bulan Ini</span>
                     </div>

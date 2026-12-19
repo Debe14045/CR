@@ -52,7 +52,7 @@
 
             {{-- Button 2: Simpan Pegawai (Emerald Green Pill with Checkmark) --}}
             <button type="submit" class="btn text-white fw-semibold d-inline-flex align-items-center justify-content-center gap-2"
-                    style="background: #10B981; border-radius: 8px; font-size: 0.875rem; font-weight: 600; border: none; height: 42px; min-height: 42px; max-height: 42px; line-height: 1; padding: 0 22px; width: auto; white-space: nowrap; transition: transform 0.15s ease, opacity 0.15s ease; box-sizing: border-box;"
+                    style="background: #047857; border-radius: 8px; font-size: 0.875rem; font-weight: 600; border: none; height: 42px; min-height: 42px; max-height: 42px; line-height: 1; padding: 0 22px; width: auto; white-space: nowrap; transition: transform 0.15s ease, opacity 0.15s ease; box-sizing: border-box;"
                     onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
                 <i class="bi bi-check-lg" style="font-size: 1.05rem;"></i>
                 <span>Simpan Pegawai</span>

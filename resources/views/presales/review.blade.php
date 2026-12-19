@@ -21,9 +21,9 @@
         default => $statusBadgeCfg['text'],
     };
 
-    $tglPengajuan = $changeRequest->tanggal_pengajuan ? $changeRequest->tanggal_pengajuan->format('d M Y') : ($changeRequest->created_at ? $changeRequest->created_at->format('d M Y') : '-');
-    $tglHeader = $changeRequest->created_at ? $changeRequest->created_at->format('d M Y') : $tglPengajuan;
-    $targetSelesai = $changeRequest->target_selesai ? $changeRequest->target_selesai->format('d M Y') : '-';
+    $tglPengajuan = $changeRequest->tanggal_pengajuan ? $changeRequest->tanggal_pengajuan->translatedFormat('d M Y') : ($changeRequest->created_at ? $changeRequest->created_at->translatedFormat('d M Y') : '-');
+    $tglHeader = $changeRequest->created_at ? $changeRequest->created_at->translatedFormat('d M Y') : $tglPengajuan;
+    $targetSelesai = $changeRequest->target_selesai ? $changeRequest->target_selesai->translatedFormat('d M Y') : '-';
 
     // Ambil nama perusahaan secara konsisten
     $companyName = $changeRequest->klien ?: ($changeRequest->client?->company ?: '-');
@@ -42,24 +42,19 @@
     $firstPic = $changeRequest->client?->pics?->first();
     $clientEmail = $changeRequest->user?->email ?: ($firstPic?->email ?: ($changeRequest->client?->email ?: ''));
     $clientPhone = $changeRequest->user?->phone ?: ($firstPic?->phone ?: ($changeRequest->client?->phone ?: ''));
-    $picName = $changeRequest->user?->name ?: ($changeRequest->owner_cr ?: '-');
-    $projectName = $changeRequest->proyek_terkait ?: '-';
-    $crOwner = $changeRequest->pic_sales ?: ($changeRequest->main_desk ?: ($changeRequest->nama_pm ?: '-'));
+    $picName = $changeRequest->user?->name ?: '-';
+    $projectName = $changeRequest->project?->nama_proyek ?: '-';
+    $crOwner = $changeRequest->cr_owner ?: '-';
     $priority = $changeRequest->prioritas ? ucfirst($changeRequest->prioritas) : '-';
 
-    $docUrl = $changeRequest->google_drive_url ?: null;
-    if ($changeRequest->lampiran_pengajuan) {
-        $initialFileUrl = route('change-requests.initial-file', $changeRequest);
-        $initialFileName = basename($changeRequest->lampiran_pengajuan);
-    } else {
-        $initialFileUrl = null;
-        $initialFileName = null;
-    }
-    $docName = $changeRequest->dokumen_cr_name ?: ($initialFileName ?: ($docUrl ? basename($docUrl) : null));
-    $spFile = $changeRequest->solutionPaper?->solution_paper_file ?: null;
-    $spFileUrl = $spFile && Storage::disk('public')->exists($spFile) ? Storage::url($spFile) : null;
-    $solutionPaperUrl = $changeRequest->solution_paper_url ?: null;
-    $spName = $changeRequest->solution_paper_name ?: ($spFile ? basename($spFile) : ($solutionPaperUrl ? basename($solutionPaperUrl) : null));
+    $docUrl = $changeRequest->dokumen_cr ? route('change-requests.file', [$changeRequest, 'dokumen_cr']) : null;
+    $initialFileUrl = null;
+    $initialFileName = null;
+    $docName = $changeRequest->dokumen_cr ? basename($changeRequest->dokumen_cr) : null;
+    $spFile = $changeRequest->solution_paper_file ?: null;
+    $spFileUrl = $spFile ? route('change-requests.file', [$changeRequest, 'solution_paper_file']) : null;
+    $solutionPaperUrl = null;
+    $spName = $spFile ? basename($spFile) : null;
 
     $mandaysAnalisis = (float)($changeRequest->mindesk_analisis ?? 0);
     $mandaysDev = (float)($changeRequest->mindesk_development ?? 0);
@@ -71,34 +66,14 @@
     $catatanCR = $changeRequest->catatan_pengajuan ?: ($changeRequest->pesan_client ?: null);
     $alasanBg = $changeRequest->alasan ?: null;
     $deskripsiFull = $changeRequest->deskripsi ?: null;
-    $dependensiNote = $changeRequest->solution_paper_note ?: ($changeRequest->solutionPaper?->notes ?: ($changeRequest->pesan_client ?: null));
+    $dependensiNote = $changeRequest->catatan_analisis ?: null;
 
-    $currentStep = match($statusKey) {
-        'diajukan' => 1,
-        'awaiting_pm', 'analisa', 'dianalisis' => 2,
-        'awaiting_pmh' => 3,
-        'validated', 'disetujui', 'quotation' => 4,
-        'development', 'dikerjakan', 'sit', 'uat', 'training' => 5,
-        'golive', 'selesai', 'invoicing', 'awaiting_golive_validation' => 6,
-        default => 2,
-    };
-    $pctProgress = match($currentStep) {
-        1 => 17, 2 => 34, 3 => 50, 4 => 67, 5 => 83, 6 => 100, default => 17,
-    };
-    $stepLabels = [
-        1 => 'Diajukan',
-        2 => 'Review PM',
-        3 => 'Approval PM Head',
-        4 => 'Quotation',
-        5 => 'Development',
-        6 => 'Invoice',
-    ];
 
     // Quotation numbers (derived, not hardcoded)
     $createdYear = $changeRequest->created_at ? $changeRequest->created_at->format('Y') : date('Y');
     $nomorQuotation = 'QT-' . $createdYear . '-' . str_pad($changeRequest->id, 3, '0', STR_PAD_LEFT);
-    $tglDibuat = $changeRequest->created_at ? $changeRequest->created_at->format('d M Y') : '-';
-    $berlakuSampai = $changeRequest->created_at ? $changeRequest->created_at->copy()->addDays(30)->format('d M Y') : '-';
+    $tglDibuat = $changeRequest->created_at ? $changeRequest->created_at->translatedFormat('d M Y') : '-';
+    $berlakuSampai = $changeRequest->created_at ? $changeRequest->created_at->copy()->addDays(30)->translatedFormat('d M Y') : '-';
 
     $hargaPenawaran = $changeRequest->harga_penawaran !== null ? (float)$changeRequest->harga_penawaran : null;
     $totalPenawaranFinal = $hargaPenawaran ?? $estimasiNilai;
@@ -135,7 +110,7 @@
     }
     .flow-bar-item { flex: 1; height: 4px; background: #E2E8F0; }
     .flow-bar-item.active { background: #0284C7; }
-    .flow-bar-item.completed { background: #10B981; }
+    .flow-bar-item.completed { background: #047857; }
     .flow-step-box {
         border-radius: 10px;
         padding: 0.65rem 0.85rem;
@@ -174,7 +149,7 @@
     .pm-filter-tab:not(.active):not(.is-locked):hover { background: rgba(11,110,189,0.08) !important; }
     .pm-filter-tab.is-locked {
         background: #E2E8F0 !important;
-        color: #94A3B8 !important;
+        color: #64748B !important;
         cursor: not-allowed !important;
     }
     .pm-filter-tab.is-locked:hover {
@@ -192,13 +167,13 @@
         width: 18px; height: 18px; border-radius: 4px;
         background: #0084FF; color: #FFFFFF;
         display: inline-flex; align-items: center; justify-content: center;
-        font-size: 0.7rem; font-weight: 800; flex-shrink: 0;
+        font-size: 0.8rem; font-weight: 800; flex-shrink: 0;
     }
     .section-title-label {
-        font-size: 0.76rem; letter-spacing: 0.05em; color: #334155; font-weight: 800; text-transform: uppercase;
+        font-size: 0.8rem; letter-spacing: 0.05em; color: #334155; font-weight: 800; text-transform: uppercase;
     }
     .field-label-sm {
-        font-size: 0.75rem; font-weight: 600; color: #334155; margin-bottom: 0.35rem; display: block;
+        font-size: 0.8rem; font-weight: 600; color: #334155; margin-bottom: 0.35rem; display: block;
     }
     .form-control-disabled-gray {
         background-color: #CBD5E1 !important; border: 1.5px solid #CBD5E1 !important;
@@ -215,7 +190,7 @@
         font-size: 0.85rem !important; color: #1E293B !important; height: 42px !important;
     }
     .termin-table th {
-        background: #F8FAFC !important; font-size: 0.72rem !important; text-transform: uppercase !important;
+        background: #F8FAFC !important; font-size: 0.8rem !important; text-transform: uppercase !important;
         letter-spacing: 0.04em !important; color: #64748B !important; padding: 0.85rem 1rem !important;
         border-bottom: 1.5px solid #E2E8F0 !important; vertical-align: middle;
     }
@@ -277,118 +252,73 @@
                     {{ $crTitle }}
                 </h3>
                 <span class="badge px-3 py-1 fw-bold text-white d-inline-flex align-items-center gap-1"
-                      style="background: #00A3FF; border-radius: 999px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em;">
+                      style="background: #00A3FF; border-radius: 999px; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.02em;">
                     <span style="width: 4px; height: 4px; border-radius: 50%; background: #FFFFFF;"></span>
-                    {{ ucfirst(str_replace('_', ' ', $changeRequest->status ?: '-')) }}
+                    {{ $statusText }}
                 </span>
             </div>
         </div>
 
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pb-3 mb-3">
             <div class="d-flex align-items-center gap-3 flex-wrap">
-                <span style="font-size: 0.78rem; font-weight: 700; color: #475569; font-family: 'SF Mono', Monaco, Consolas, monospace;">
+                <span style="font-size: 0.8rem; font-weight: 700; color: #475569; font-family: 'SF Mono', Monaco, Consolas, monospace;">
                     ID: &nbsp;<strong style="color: #0F172A;">{{ $crCode }}</strong>
                 </span>
                 <span class="px-3 py-1 fw-bold d-inline-flex align-items-center gap-1.5"
-                      style="border: 1px solid {{ $statusBadgeCfg['bg'] }}; background: {{ $statusBadgeCfg['bg'] }}; color: {{ $statusBadgeCfg['color'] }}; border-radius: 9999px; font-size: 0.74rem;">
+                      style="border: 1px solid {{ $statusBadgeCfg['bg'] }}; background: {{ $statusBadgeCfg['bg'] }}; color: {{ $statusBadgeCfg['color'] }}; border-radius: 9999px; font-size: 0.8rem;">
                     <span style="width: 6px; height: 6px; border-radius: 50%; background: {{ $statusBadgeCfg['color'] }}; flex-shrink: 0;"></span>
                     <span>{{ $statusBadgeCfg['text'] }}</span>
                 </span>
                 <span class="px-3 py-1 fw-semibold d-inline-flex align-items-center gap-2"
-                      style="border: 1px solid #E2E8F0; background: #F8FAFC; color: #475569; border-radius: 6px; font-size: 0.76rem; font-weight: 700;">
+                      style="border: 1px solid #E2E8F0; background: #F8FAFC; color: #475569; border-radius: 6px; font-size: 0.8rem; font-weight: 700;">
                     Prioritas: {{ $priority }}
                 </span>
             </div>
             <div class="text-muted small d-flex align-items-center gap-1.5" style="font-size: 0.8rem; color: #64748B;">
-                <i class="bi bi-calendar3" style="font-size: 0.82rem; color: #94A3B8;"></i>
+                <i class="bi bi-calendar3" style="font-size: 0.82rem; color: #64748B;"></i>
                 <span>Tanggal Pengajuan: <strong style="color: #0F172A; font-weight: 800;">{{ $tglHeader }}</strong></span>
             </div>
         </div>
 
-        <div class="mb-4">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="fw-bold text-uppercase" style="font-size: 0.75rem; letter-spacing: 0.05em; color: #334155; font-weight: 800;">
-                    STATUS ALUR CR
-                </span>
-                <span class="text-muted small" style="font-size: 0.74rem; font-weight: 600; color: #64748B;">
-                    Total Progres Alur: <strong style="font-weight: 800; color: #1E293B;">{{ $pctProgress }}%</strong>
-                </span>
-            </div>
-            {{-- Continuous Track Bar --}}
-            <div class="position-relative mb-3" style="height: 5px; background: #E2E8F0; border-radius: 9999px; overflow: hidden;">
-                <div style="height: 100%; width: {{ $pctProgress }}%; background: #007DFF; border-radius: 9999px; transition: width 0.35s ease;"></div>
-            </div>
-            <div class="row g-2">
-                @for ($step = 1; $step <= 6; $step++)
-                    @php $isCompleted = $step < $currentStep; $isActive = $step === $currentStep; $title = $stepLabels[$step]; @endphp
-                    <div class="col-lg-2 col-md-4 col-6">
-                        @if ($isCompleted)
-                            <div class="flow-step-box h-100" style="background: #F0FDF4; border: 1.5px solid #86EFAC;">
-                                <i class="bi bi-check-circle-fill text-success" style="font-size: 1rem; flex-shrink: 0;"></i>
-                                <div style="line-height: 1.2;">
-                                    <div class="fw-bold" style="font-size: 0.74rem; color: #0F172A;">{{ $title }}</div>
-                                    <div class="text-success small fw-semibold" style="font-size: 0.65rem;">Selesai</div>
-                                </div>
-                            </div>
-                        @elseif ($isActive)
-                            <div class="flow-step-box h-100" style="background: #FFFFFF; border: 2px solid #0284C7; box-shadow: 0 1px 3px rgba(2,132,199,0.15);">
-                                <span class="rounded-circle d-flex align-items-center justify-content-center fw-bold text-white" style="width: 18px; height: 18px; background: #0284C7; font-size: 0.65rem; flex-shrink: 0;">{{ $step }}</span>
-                                <div style="line-height: 1.2;">
-                                    <div class="fw-bold" style="font-size: 0.74rem; color: #0284C7;">{{ $title }}</div>
-                                    <div class="small fw-semibold" style="font-size: 0.65rem; color: #0284C7;">Sedang Berjalan</div>
-                                </div>
-                            </div>
-                        @else
-                            <div class="flow-step-box h-100" style="background: #FAFAFA; border: 1.5px solid #E2E8F0;">
-                                <span class="rounded-circle d-flex align-items-center justify-content-center fw-bold" style="width: 18px; height: 18px; background: #E2E8F0; font-size: 0.65rem; flex-shrink: 0; color: #94A3B8;">{{ $step }}</span>
-                                <div style="line-height: 1.2;">
-                                    <div class="fw-semibold" style="font-size: 0.74rem; color: #64748B;">{{ $title }}</div>
-                                    <div class="text-muted small" style="font-size: 0.65rem;">Menunggu</div>
-                                </div>
-                            </div>
-                        @endif
-                    </div>
-                @endfor
-            </div>
-        </div>
+        <x-cr.stepper :cr="$changeRequest" />
 
         <div class="row g-4 mb-4">
             <div class="col-lg-6 col-12">
                 <div class="cr-subcard p-4 h-100">
-                    <div class="fw-bold mb-3 text-uppercase" style="font-size: 0.76rem; letter-spacing: 0.05em; color: #64748B; font-weight: 700;">
+                    <div class="fw-bold mb-3 text-uppercase" style="font-size: 0.8rem; letter-spacing: 0.05em; color: #64748B; font-weight: 700;">
                         INFORMASI CR
                     </div>
                     <div class="row g-3">
                         <div class="col-4">
-                            <div class="text-uppercase" style="font-size: 0.68rem; font-weight: 700; color: #64748B;">NAMA PERUSAHAAN</div>
+                            <div class="text-uppercase" style="font-size: 0.8rem; font-weight: 700; color: #64748B;">NAMA PERUSAHAAN</div>
                             <div class="fw-bold mt-1" style="font-size: 0.9rem; color: #0C4A6E; font-weight: 800;">{{ $companyName }}</div>
                         </div>
                         <div class="col-4">
-                            <div class="text-uppercase" style="font-size: 0.68rem; font-weight: 700; color: #64748B;">INISIAL KLIEN</div>
+                            <div class="text-uppercase" style="font-size: 0.8rem; font-weight: 700; color: #64748B;">INISIAL KLIEN</div>
                             <div class="fw-bold mt-1" style="font-size: 0.9rem; color: #0C4A6E; font-weight: 800;">{{ $clientInitial }}</div>
                         </div>
                         <div class="col-4">
-                            <div class="text-uppercase" style="font-size: 0.68rem; font-weight: 700; color: #64748B;">NAMA PIC</div>
+                            <div class="text-uppercase" style="font-size: 0.8rem; font-weight: 700; color: #64748B;">NAMA PIC</div>
                             <div class="fw-bold mt-1" style="font-size: 0.9rem; color: #0C4A6E; font-weight: 800;">{{ $picName }}</div>
                         </div>
                         <div class="col-4">
-                            <div class="text-uppercase" style="font-size: 0.68rem; font-weight: 700; color: #64748B;">NAMA PROJECT</div>
+                            <div class="text-uppercase" style="font-size: 0.8rem; font-weight: 700; color: #64748B;">NAMA PROJECT</div>
                             <div class="fw-bold mt-1" style="font-size: 0.9rem; color: #0C4A6E; font-weight: 800;">{{ $projectName }}</div>
                         </div>
                         <div class="col-8">
-                            <div class="text-uppercase" style="font-size: 0.68rem; font-weight: 700; color: #64748B;">CR OWNER</div>
+                            <div class="text-uppercase" style="font-size: 0.8rem; font-weight: 700; color: #64748B;">CR OWNER</div>
                             <div class="fw-bold mt-1" style="font-size: 0.9rem; color: #0C4A6E; font-weight: 800;">{{ $crOwner }}</div>
                         </div>
                         <div class="col-4">
-                            <div class="text-uppercase" style="font-size: 0.68rem; font-weight: 700; color: #64748B;">TANGGAL PENGAJUAN</div>
+                            <div class="text-uppercase" style="font-size: 0.8rem; font-weight: 700; color: #64748B;">TANGGAL PENGAJUAN</div>
                             <div class="fw-bold mt-1" style="font-size: 0.9rem; color: #0C4A6E; font-weight: 800;">{{ $tglPengajuan }}</div>
                         </div>
                         <div class="col-4">
-                            <div class="text-uppercase" style="font-size: 0.68rem; font-weight: 700; color: #64748B;">REQUEST GO-LIVE</div>
+                            <div class="text-uppercase" style="font-size: 0.8rem; font-weight: 700; color: #64748B;">REQUEST GO-LIVE</div>
                             <div class="fw-bold mt-1" style="font-size: 0.9rem; color: #0C4A6E; font-weight: 800;">{{ $targetSelesai }}</div>
                         </div>
                         <div class="col-4">
-                            <div class="text-uppercase" style="font-size: 0.68rem; font-weight: 700; color: #64748B;">PRIORITAS CR</div>
+                            <div class="text-uppercase" style="font-size: 0.8rem; font-weight: 700; color: #64748B;">PRIORITAS CR</div>
                             <div class="fw-bold mt-1" style="font-size: 0.9rem; color: #0C4A6E; font-weight: 800;">{{ $priority }}</div>
                         </div>
                     </div>
@@ -403,12 +333,12 @@
             </div>
             <div class="col-lg-6 col-12">
                 <div class="cr-subcard p-4 h-100">
-                    <div class="fw-bold mb-3 text-uppercase" style="font-size: 0.76rem; letter-spacing: 0.05em; color: #64748B; font-weight: 700;">
+                    <div class="fw-bold mb-3 text-uppercase" style="font-size: 0.8rem; letter-spacing: 0.05em; color: #64748B; font-weight: 700;">
                         DOKUMEN
                     </div>
                     <div class="d-flex flex-column gap-3">
                         <div>
-                            <div class="text-uppercase mb-1" style="font-size: 0.68rem; font-weight: 700; color: #64748B;">DOKUMEN CR</div>
+                            <div class="text-uppercase mb-1" style="font-size: 0.8rem; font-weight: 700; color: #64748B;">DOKUMEN CR</div>
                             @if($docUrl)
                                 <a href="{{ $docUrl }}" target="_blank" rel="noopener" class="doc-pill-box">
                                     <i class="bi bi-file-earmark-text"></i>
@@ -419,12 +349,13 @@
                                     <i class="bi bi-paperclip"></i>
                                     <span class="text-truncate">{{ $initialFileName }}</span>
                                 </a>
-                            @else
+                            @elseif(!$changeRequest->dokumen_link)
                                 <div class="fw-bold mt-1" style="font-size: 0.95rem; color: #64748B;">-</div>
                             @endif
+                            @include('cr.partials.document-link')
                         </div>
                         <div>
-                            <div class="text-uppercase mb-1" style="font-size: 0.68rem; font-weight: 700; color: #64748B;">SOLUTION PAPER</div>
+                            <div class="text-uppercase mb-1" style="font-size: 0.8rem; font-weight: 700; color: #64748B;">SOLUTION PAPER</div>
                             @if($spFileUrl)
                                 <a href="{{ $spFileUrl }}" target="_blank" rel="noopener" class="doc-pill-box">
                                     <i class="bi bi-file-earmark-code"></i>
@@ -441,10 +372,10 @@
                         </div>
                         @if($changeRequest->berita_acara_file)
                             <div>
-                                <div class="text-uppercase mb-1" style="font-size: 0.68rem; font-weight: 700; color: #64748B;">BERITA ACARA (BA)</div>
+                                <div class="text-uppercase mb-1" style="font-size: 0.8rem; font-weight: 700; color: #64748B;">BERITA ACARA (BA)</div>
                                 <div class="text-muted small" style="font-size: 0.82rem;">
                                     No: <strong>{{ $changeRequest->berita_acara_no ?: '-' }}</strong>
-                                    &bull; Tgl: <strong>{{ $changeRequest->berita_acara_date ? $changeRequest->berita_acara_date->format('d M Y') : '-' }}</strong>
+                                    &bull; Tgl: <strong>{{ $changeRequest->berita_acara_date ? $changeRequest->berita_acara_date->translatedFormat('d M Y') : '-' }}</strong>
                                 </div>
                             </div>
                         @endif
@@ -463,20 +394,9 @@
             <div class="text-secondary" style="font-size: 0.84rem; line-height: 1.65; color: #334155 !important; overflow-wrap: anywhere; word-break: break-word;">
                 @php
                     $deskripsiKonten = (string) ($changeRequest->deskripsi ?: ($changeRequest->alasan ?: ''));
-                    $decodedKonten = html_entity_decode($deskripsiKonten, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                    $hasHtmlKonten = $decodedKonten !== strip_tags($decodedKonten);
-                    if ($hasHtmlKonten) {
-                        $safeKontenHtml = strip_tags($decodedKonten, '<p><br><b><strong><i><em><u><s><ul><ol><li><span><div><h1><h2><h3><h4><h5><h6><table><thead><tbody><tr><th><td><a><img><blockquote><pre><code><hr>');
-                        $safeKontenHtml = preg_replace('/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $safeKontenHtml);
-                        $safeKontenHtml = preg_replace('/href\s*=\s*(["\'])\s*javascript:.*?\1/i', 'href="#"', $safeKontenHtml);
-                    }
                 @endphp
                 @if (trim($deskripsiKonten))
-                    @if ($hasHtmlKonten)
-                        {!! $safeKontenHtml !!}
-                    @else
-                        {!! nl2br(e($deskripsiKonten)) !!}
-                    @endif
+                    {!! \App\Support\SafeHtml::render($deskripsiKonten) !!}
                 @else
                     <div class="fw-bold text-muted" style="font-size: 0.95rem; color: #64748B;">-</div>
                 @endif
@@ -488,7 +408,7 @@
             <div class="col-lg-6 col-12">
                 <div class="cr-subcard p-4 h-100 d-flex flex-column justify-content-between">
                     <div>
-                        <div class="fw-bold mb-3 text-uppercase" style="font-size: 0.76rem; letter-spacing: 0.05em; color: #64748B; font-weight: 700;">
+                        <div class="fw-bold mb-3 text-uppercase" style="font-size: 0.8rem; letter-spacing: 0.05em; color: #64748B; font-weight: 700;">
                             ESTIMASI MANDAYS
                         </div>
                         <div class="d-flex flex-column gap-3">
@@ -530,7 +450,7 @@
                         <span style="font-size: 1rem; color: #16A34A; font-weight: 800;">{{ $fmtIdr($estimasiNilai) }}</span>
                     </div>
                     @if($totalMandays == 0)
-                        <div class="text-muted small mt-2" style="font-size: 0.76rem;">Belum ada estimasi man-days yang diinput PM.</div>
+                        <div class="text-muted small mt-2" style="font-size: 0.8rem;">Belum ada estimasi man-days yang diinput PM.</div>
                     @endif
                 </div>
             </div>
@@ -538,7 +458,7 @@
                 <div class="cr-subcard p-4 h-100 d-flex flex-column">
                     <div class="d-flex align-items-center gap-2 mb-3">
                         <i class="bi bi-chat-square-text" style="color: #0C4A6E; font-size: 0.95rem;"></i>
-                        <span class="fw-bold text-uppercase" style="font-size: 0.76rem; letter-spacing: 0.05em; color: #0C4A6E; font-weight: 800;">
+                        <span class="fw-bold text-uppercase" style="font-size: 0.8rem; letter-spacing: 0.05em; color: #0C4A6E; font-weight: 800;">
                             CR Notes / Catatan
                         </span>
                     </div>
@@ -563,7 +483,15 @@
             </div>
         </div>
 
+        @include('cr.partials.status-history')
+
     </div>
+
+    @if ($errors->any())
+        <div class="alert alert-danger mb-3" role="alert" style="border-radius: 10px;">
+            @foreach ($errors->all() as $message)<div>{{ $message }}</div>@endforeach
+        </div>
+    @endif
 
     {{-- ============ TAB 2: QUOTATION ============ --}}
     <div id="tabContentQuotation" class="cr-detail-container p-4 p-md-5 mb-4">
@@ -571,7 +499,6 @@
         <form method="POST" action="{{ route('change-requests.quotation.save', $changeRequest->id ?: 1) }}" enctype="multipart/form-data" id="presalesQuotationForm">
             @csrf
             <input type="hidden" name="harga_penawaran" id="formHargaPenawaran" value="{{ $hargaPenawaran }}">
-            <input type="hidden" name="biaya_pengerjaan" id="formBiayaPengerjaan" value="0">
             <input type="hidden" name="termins_json" id="formTerminsJson" value="">
 
             <div class="d-flex align-items-center justify-content-between gap-3 mb-4 flex-wrap">
@@ -594,24 +521,24 @@
                 <div class="col-lg-6 col-12">
                     <div class="p-3 p-md-4 h-100" style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 14px;">
                         <div class="d-flex align-items-center justify-content-between mb-3">
-                            <span class="text-uppercase fw-bold" style="font-size: 0.72rem; letter-spacing: 0.06em; color: #64748B;">
+                            <span class="text-uppercase fw-bold" style="font-size: 0.8rem; letter-spacing: 0.06em; color: #64748B;">
                                 <i class="bi bi-file-earmark-text me-1 text-primary"></i>Informasi Quotation &amp; Klien
                             </span>
-                            <span class="badge font-monospace" style="background: #E0F2FE; color: #0369A1; border: 1px solid #BAE6FD; font-size: 0.76rem; font-weight: 800; padding: 0.38rem 0.65rem; border-radius: 8px;">
+                            <span class="badge font-monospace" style="background: #E0F2FE; color: #0369A1; border: 1px solid #BAE6FD; font-size: 0.8rem; font-weight: 800; padding: 0.38rem 0.65rem; border-radius: 8px;">
                                 {{ $nomorQuotation }}
                             </span>
                         </div>
                         <div class="row g-3">
                             <div class="col-sm-4 col-12">
-                                <div class="text-uppercase" style="font-size: 0.66rem; font-weight: 700; color: #94A3B8; letter-spacing: 0.04em;">Nomor Quotation</div>
+                                <div class="text-uppercase" style="font-size: 0.8rem; font-weight: 700; color: #64748B; letter-spacing: 0.04em;">Nomor Quotation</div>
                                 <div class="fw-bold mt-1 font-monospace" style="font-size: 0.88rem; color: #0F172A;">{{ $nomorQuotation }}</div>
                             </div>
                             <div class="col-sm-4 col-6">
-                                <div class="text-uppercase" style="font-size: 0.66rem; font-weight: 700; color: #94A3B8; letter-spacing: 0.04em;">Nama Perusahaan (PT)</div>
+                                <div class="text-uppercase" style="font-size: 0.8rem; font-weight: 700; color: #64748B; letter-spacing: 0.04em;">Nama Perusahaan (PT)</div>
                                 <div class="fw-bold mt-1 text-truncate" style="font-size: 0.88rem; color: #0F172A;" title="{{ $companyName }}">{{ $companyName }}</div>
                             </div>
                             <div class="col-sm-4 col-6">
-                                <div class="text-uppercase" style="font-size: 0.66rem; font-weight: 700; color: #94A3B8; letter-spacing: 0.04em;">Nama PIC</div>
+                                <div class="text-uppercase" style="font-size: 0.8rem; font-weight: 700; color: #64748B; letter-spacing: 0.04em;">Nama PIC</div>
                                 <div class="fw-bold mt-1 text-truncate" style="font-size: 0.88rem; color: #0F172A;" title="{{ $picName }}">{{ $picName }}</div>
                             </div>
                         </div>
@@ -622,36 +549,36 @@
                 <div class="col-lg-6 col-12">
                     <div class="p-3 p-md-4 h-100" style="background: #F0F9FF; border: 1px solid #BAE6FD; border-radius: 14px;">
                         <div class="d-flex align-items-center justify-content-between mb-3">
-                            <span class="text-uppercase fw-bold" style="font-size: 0.72rem; letter-spacing: 0.06em; color: #0369A1;">
+                            <span class="text-uppercase fw-bold" style="font-size: 0.8rem; letter-spacing: 0.06em; color: #0369A1;">
                                 <i class="bi bi-clock-history me-1"></i>Estimasi Mandays
                             </span>
-                            <span class="badge" style="background: #0284C7; color: #FFFFFF; font-size: 0.75rem; font-weight: 800; padding: 0.38rem 0.7rem; border-radius: 8px;">
+                            <span class="badge" style="background: #0284C7; color: #FFFFFF; font-size: 0.8rem; font-weight: 800; padding: 0.38rem 0.7rem; border-radius: 8px;">
                                 Total: {{ rtrim(rtrim(number_format($totalMandays, 2, ',', '.'), '0'), ',') }} MD
                             </span>
                         </div>
                         <div class="row g-2">
                             <div class="col-3">
                                 <div class="p-2 text-center" style="background: #FFFFFF; border: 1px solid #E0F2FE; border-radius: 10px;">
-                                    <div class="text-uppercase" style="font-size: 0.64rem; font-weight: 700; color: #64748B;">Analisis</div>
-                                    <div class="fw-bold mt-1" style="font-size: 0.92rem; color: #0F172A;">{{ rtrim(rtrim(number_format($mandaysAnalisis, 2, ',', '.'), '0'), ',') }} <span style="font-size: 0.72rem; font-weight: 600; color: #64748B;">hari</span></div>
+                                    <div class="text-uppercase" style="font-size: 0.8rem; font-weight: 700; color: #64748B;">Analisis</div>
+                                    <div class="fw-bold mt-1" style="font-size: 0.92rem; color: #0F172A;">{{ rtrim(rtrim(number_format($mandaysAnalisis, 2, ',', '.'), '0'), ',') }} <span style="font-size: 0.8rem; font-weight: 600; color: #64748B;">hari</span></div>
                                 </div>
                             </div>
                             <div class="col-3">
                                 <div class="p-2 text-center" style="background: #FFFFFF; border: 1px solid #E0F2FE; border-radius: 10px;">
-                                    <div class="text-uppercase" style="font-size: 0.64rem; font-weight: 700; color: #64748B;">Development</div>
-                                    <div class="fw-bold mt-1" style="font-size: 0.92rem; color: #0F172A;">{{ rtrim(rtrim(number_format($mandaysDev, 2, ',', '.'), '0'), ',') }} <span style="font-size: 0.72rem; font-weight: 600; color: #64748B;">hari</span></div>
+                                    <div class="text-uppercase" style="font-size: 0.8rem; font-weight: 700; color: #64748B;">Development</div>
+                                    <div class="fw-bold mt-1" style="font-size: 0.92rem; color: #0F172A;">{{ rtrim(rtrim(number_format($mandaysDev, 2, ',', '.'), '0'), ',') }} <span style="font-size: 0.8rem; font-weight: 600; color: #64748B;">hari</span></div>
                                 </div>
                             </div>
                             <div class="col-3">
                                 <div class="p-2 text-center" style="background: #FFFFFF; border: 1px solid #E0F2FE; border-radius: 10px;">
-                                    <div class="text-uppercase" style="font-size: 0.64rem; font-weight: 700; color: #64748B;">Testing</div>
-                                    <div class="fw-bold mt-1" style="font-size: 0.92rem; color: #0F172A;">{{ rtrim(rtrim(number_format($mandaysTest, 2, ',', '.'), '0'), ',') }} <span style="font-size: 0.72rem; font-weight: 600; color: #64748B;">hari</span></div>
+                                    <div class="text-uppercase" style="font-size: 0.8rem; font-weight: 700; color: #64748B;">Testing</div>
+                                    <div class="fw-bold mt-1" style="font-size: 0.92rem; color: #0F172A;">{{ rtrim(rtrim(number_format($mandaysTest, 2, ',', '.'), '0'), ',') }} <span style="font-size: 0.8rem; font-weight: 600; color: #64748B;">hari</span></div>
                                 </div>
                             </div>
                             <div class="col-3">
                                 <div class="p-2 text-center" style="background: #E0F2FE; border: 1px solid #7DD3FC; border-radius: 10px;">
-                                    <div class="text-uppercase" style="font-size: 0.64rem; font-weight: 800; color: #0369A1;">Total</div>
-                                    <div class="fw-bold mt-1" style="font-size: 0.92rem; color: #0369A1;">{{ rtrim(rtrim(number_format($totalMandays, 2, ',', '.'), '0'), ',') }} <span style="font-size: 0.72rem; font-weight: 700;">hari</span></div>
+                                    <div class="text-uppercase" style="font-size: 0.8rem; font-weight: 800; color: #0369A1;">Total</div>
+                                    <div class="fw-bold mt-1" style="font-size: 0.92rem; color: #0369A1;">{{ rtrim(rtrim(number_format($totalMandays, 2, ',', '.'), '0'), ',') }} <span style="font-size: 0.8rem; font-weight: 700;">hari</span></div>
                                 </div>
                             </div>
                         </div>
@@ -663,6 +590,10 @@
             @php
                 $todayWib = \Carbon\Carbon::now('Asia/Jakarta')->format('Y-m-d');
                 $validUntilDefaultWib = \Carbon\Carbon::now('Asia/Jakarta')->addDays(30)->format('Y-m-d');
+                $savedQuotationDate = old('quotation_date', $changeRequest->quotation_date?->format('Y-m-d'));
+                $savedQuotationValid = old('quotation_valid_until', $changeRequest->quotation_valid_until?->format('Y-m-d'));
+                $savedDeliveryMethod = old('quotation_delivery_method', $changeRequest->quotation_delivery_method ?: 'email');
+                $savedDeliveryTarget = old('quotation_delivery_target', $changeRequest->quotation_delivery_target ?: '');
             @endphp
             <div class="mb-4">
                 <div class="d-flex align-items-center gap-2 mb-3">
@@ -672,28 +603,28 @@
                 <div class="row g-3 align-items-start">
                     <div class="col-lg-3 col-md-6 col-12">
                         <label class="field-label-sm">Tanggal Dibuat</label>
-                        <input type="date" id="quotationCreatedDate" class="form-control form-control-white"
-                               value="{{ $todayWib }}" min="{{ $todayWib }}"
+                        <input type="date" id="quotationCreatedDate" name="quotation_date" class="form-control form-control-white"
+                               value="{{ $savedQuotationDate ?: $todayWib }}" min="{{ $todayWib }}"
                                onchange="syncQuotationDates(this)" oninput="syncQuotationDates(this)">
                     </div>
                     <div class="col-lg-3 col-md-6 col-12">
                         <label class="field-label-sm">Berlaku Sampai</label>
-                        <input type="date" id="quotationValidUntilDate" class="form-control form-control-white"
-                               value="{{ $validUntilDefaultWib }}" min="{{ $todayWib }}"
+                        <input type="date" id="quotationValidUntilDate" name="quotation_valid_until" class="form-control form-control-white"
+                               value="{{ $savedQuotationValid ?: $validUntilDefaultWib }}" min="{{ $todayWib }}"
                                onchange="syncQuotationDates(this)" oninput="syncQuotationDates(this)">
                     </div>
                     <div class="col-lg-3 col-md-6 col-12">
                         <label class="field-label-sm">Metode Pengiriman<span class="text-danger">*</span></label>
-                        <select class="form-select form-select-custom bg-white" id="metodePengirimanSelect" onchange="onDeliveryMethodChange(this.value)">
-                            <option value="email" selected>Email</option>
-                            <option value="whatsapp">WhatsApp Business</option>
-                            <option value="portal">Client Portal</option>
+                        <select class="form-select form-select-custom bg-white" id="metodePengirimanSelect" name="quotation_delivery_method" onchange="onDeliveryMethodChange(this.value)">
+                            <option value="email" {{ $savedDeliveryMethod === 'email' ? 'selected' : '' }}>Email</option>
+                            <option value="whatsapp" {{ $savedDeliveryMethod === 'whatsapp' ? 'selected' : '' }}>WhatsApp Business</option>
+                            <option value="portal" {{ $savedDeliveryMethod === 'portal' ? 'selected' : '' }}>Client Portal</option>
                         </select>
                     </div>
                     <div class="col-lg-3 col-md-6 col-12">
                         <label class="field-label-sm" id="tujuanPengirimanLabel">Alamat Email Tujuan</label>
-                        <input type="email" id="tujuanPengirimanInput" class="form-control form-control-white"
-                               value=""
+                        <input type="email" id="tujuanPengirimanInput" name="quotation_delivery_target" class="form-control form-control-white"
+                               value="{{ $savedDeliveryMethod === 'whatsapp' ? '' : $savedDeliveryTarget }}"
                                maxlength="255"
                                placeholder="{{ $clientEmail ?: 'contoh@perusahaan.com' }}"
                                data-default-email="{{ $clientEmail }}"
@@ -701,7 +632,7 @@
                                onkeydown="handleTujuanKeydown(event)"
                                oninput="handleTujuanInput(this)"
                                onblur="validateTujuanPengirimanInput()">
-                        <div class="text-danger small mt-1" id="tujuanPengirimanError" style="display: none; font-size: 0.74rem;">
+                        <div class="text-danger small mt-1" id="tujuanPengirimanError" style="display: none; font-size: 0.8rem;">
                             Format alamat email tidak valid (contoh: nama@perusahaan.com).
                         </div>
                     </div>
@@ -728,13 +659,13 @@
                                oninput="onTotalHargaChange(this)"
                                placeholder="Contoh: 200000000"
                                style="font-size: 1.1rem; color: #0072D2; height: 50px !important; padding: 0 1rem; border: 2px solid #0072D2 !important; border-radius: 10px !important;">
-                        <div class="form-text text-muted small mt-1" style="font-size: 0.76rem;">
-                            <i class="bi bi-info-circle me-1 text-primary"></i>Ketik total penawaran (misal: <strong>200000000</strong>). Nominal ini menjadi batas maksimal dan acuan persentase termin.
+                        <div class="form-text text-muted small mt-1" style="font-size: 0.8rem;">
+                            <i class="bi bi-info-circle me-1 text-primary"></i>Ketik total penawaran (misal: <strong>200000000</strong>). Jumlah seluruh termin harus sama dengan nilai ini.
                         </div>
                     </div>
                     <div class="col-lg-6 col-12">
                         <label class="field-label-sm fw-bold" style="font-size: 0.85rem; color: #0F172A;">
-                            Dokumen Quotation <span class="text-danger">*</span>
+                            Dokumen Quotation <span class="text-muted fw-normal">(Opsional)</span>
                         </label>
                         <div class="d-flex align-items-center gap-2 px-2" style="border: 1.5px solid #CBD5E1; border-radius: 10px; background: #FFFFFF; height: 50px;">
                             <button type="button" class="btn text-white d-flex align-items-center gap-1 px-3 py-1.5 flex-shrink-0"
@@ -745,7 +676,7 @@
                             <input type="file" id="dokumenFileInput" name="quotation_file" accept=".pdf" style="display: none;" onchange="onFileSelected(this)">
                             <span id="dokumenFileName" class="text-muted small ms-1 text-truncate" style="font-size: 0.82rem;">Tidak ada file yang dipilih</span>
                         </div>
-                        <div class="form-text text-muted small mt-1" style="font-size: 0.76rem;">
+                        <div class="form-text text-muted small mt-1" style="font-size: 0.8rem;">
                             <i class="bi bi-file-earmark-pdf me-1 text-danger"></i>Unggah dokumen quotation resmi berformat PDF (maks. 5 MB).
                         </div>
                     </div>
@@ -759,7 +690,7 @@
                         <span class="section-num-badge">3</span>
                         <span class="section-title-label">TERMIN OF PAYMENT (SKEMA TAHAPAN PEMBAYARAN)</span>
                     </div>
-                    <button type="button" class="btn text-white fw-bold px-3 py-1.5 shadow-sm" style="background: #22C55E; border-radius: 8px; font-size: 0.82rem; border: none;" onclick="openAddTerminModal()">
+                    <button type="button" class="btn text-white fw-bold px-3 py-1.5 shadow-sm" style="background: #047857; border-radius: 8px; font-size: 0.82rem; border: none;" onclick="openAddTerminModal()">
                         <i class="bi bi-plus-lg"></i> Tambah Termin
                     </button>
                 </div>
@@ -804,7 +735,7 @@
                         <div class="d-flex justify-content-between align-items-center pt-1">
                             <div>
                                 <div class="fw-bold" style="font-size: 0.95rem; color: #0F172A;">Total Penawaran Final</div>
-                                <div class="text-muted small" style="font-size: 0.72rem;">Nett Termasuk Pajak</div>
+                                <div class="text-muted small" style="font-size: 0.8rem;">Nett Termasuk Pajak</div>
                             </div>
                             <div class="fw-bold" id="totalPenawaranFinalText" style="font-size: 1.35rem; color: #0072D2;">
                                 {{ $totalPenawaranFinal ? $fmtIdr($totalPenawaranFinal) : 'Rp 0' }}
@@ -816,7 +747,7 @@
 
             <div class="d-flex justify-content-end">
                 <button type="button" class="btn text-white fw-bold px-4 py-2.5 d-inline-flex align-items-center gap-2"
-                        style="background: #22C55E; border-radius: 8px; font-size: 0.88rem; border: none;"
+                        style="background: #047857; border-radius: 8px; font-size: 0.88rem; border: none;"
                         onclick="simpanDanSubmitQuotation()">
                     <i class="bi bi-check2" style="font-size: 1.15rem;"></i> Simpan Quotation
                 </button>
@@ -844,15 +775,15 @@
             </div>
             <div class="d-flex align-items-center gap-2 flex-wrap">
                 <div class="px-3 py-2" style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px;">
-                    <div style="font-size: 0.68rem; font-weight: 700; color: #64748B; text-transform: uppercase;">Total Tagihan</div>
+                    <div style="font-size: 0.8rem; font-weight: 700; color: #64748B; text-transform: uppercase;">Total Tagihan</div>
                     <div class="fw-bold" style="font-size: 0.92rem; color: #0F172A;">{{ $fmtIdr($totalInvoiced) }}</div>
                 </div>
                 <div class="px-3 py-2" style="background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 10px;">
-                    <div style="font-size: 0.68rem; font-weight: 700; color: #059669; text-transform: uppercase;">Sudah Dibayar</div>
+                    <div style="font-size: 0.8rem; font-weight: 700; color: #059669; text-transform: uppercase;">Sudah Dibayar</div>
                     <div class="fw-bold" style="font-size: 0.92rem; color: #047857;">{{ $fmtIdr($totalPaid) }}</div>
                 </div>
                 <div class="px-3 py-2" style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 10px;">
-                    <div style="font-size: 0.68rem; font-weight: 700; color: #D97706; text-transform: uppercase;">Sisa Tagihan</div>
+                    <div style="font-size: 0.8rem; font-weight: 700; color: #D97706; text-transform: uppercase;">Sisa Tagihan</div>
                     <div class="fw-bold" style="font-size: 0.92rem; color: #B45309;">{{ $fmtIdr($sisaTagihan) }}</div>
                 </div>
             </div>
@@ -877,7 +808,7 @@
                         $isCancelled = $inv->payment_status === 'cancelled';
                         $statusBadgeBg = $isPaid ? '#DCFCE7' : ($isCancelled ? '#FEE2E2' : '#FEF3C7');
                         $statusBadgeColor = $isPaid ? '#15803D' : ($isCancelled ? '#B91C1C' : '#B45309');
-                        $statusBadgeLabel = $isPaid ? 'Lunas (Paid)' : ($isCancelled ? 'Dibatalkan' : 'Menunggu Pembayaran');
+                        $statusBadgeLabel = $isPaid ? 'Lunas' : ($isCancelled ? 'Dibatalkan' : 'Menunggu Pembayaran');
                         $termLabel = 'Termin ' . ($idx + 1);
                     @endphp
                     <div style="background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 14px; overflow: hidden;">
@@ -885,11 +816,11 @@
                         <div class="px-4 py-3 d-flex align-items-center justify-content-between flex-wrap gap-2"
                              style="background: #F8FAFC; border-bottom: 1px solid #E2E8F0;">
                             <div class="d-flex align-items-center gap-2 flex-wrap">
-                                <span class="badge fw-bold" style="background: #0284C7; color: #FFFFFF; font-size: 0.78rem; padding: 0.4rem 0.7rem; border-radius: 7px;">
+                                <span class="badge fw-bold" style="background: #0284C7; color: #FFFFFF; font-size: 0.8rem; padding: 0.4rem 0.7rem; border-radius: 7px;">
                                     {{ $termLabel }}
                                 </span>
                                 @if((float)$inv->percentage > 0)
-                                    <span class="badge fw-bold" style="background: #DBEAFE; color: #1D4ED8; font-size: 0.76rem; padding: 0.38rem 0.6rem; border-radius: 6px;">
+                                    <span class="badge fw-bold" style="background: #DBEAFE; color: #1D4ED8; font-size: 0.8rem; padding: 0.38rem 0.6rem; border-radius: 6px;">
                                         {{ rtrim(rtrim(number_format((float)$inv->percentage, 2, ',', '.'), '0'), ',') }}%
                                     </span>
                                 @endif
@@ -902,10 +833,26 @@
                             </div>
                             <div class="d-flex align-items-center gap-3">
                                 <span class="fw-bold" style="color: #0F172A; font-size: 0.98rem;">{{ $fmtIdr($inv->nominal) }}</span>
-                                <span class="badge fw-bold" style="background: {{ $statusBadgeBg }}; color: {{ $statusBadgeColor }}; font-size: 0.74rem; padding: 0.4rem 0.7rem; border-radius: 999px;">
+                                <span class="badge fw-bold" style="background: {{ $statusBadgeBg }}; color: {{ $statusBadgeColor }}; font-size: 0.8rem; padding: 0.4rem 0.7rem; border-radius: 999px;">
                                     {{ $statusBadgeLabel }}
                                 </span>
                             </div>
+                        </div>
+
+                        {{-- Penerbitan invoice --}}
+                        <div class="px-4 py-3 d-flex align-items-center justify-content-between flex-wrap gap-3" style="border-bottom: 1px solid #E2E8F0;">
+                            @if($inv->isIssued())
+                                <div style="font-size: 0.84rem; color: #334155;">
+                                    <i class="bi bi-check-circle-fill me-1" style="color: #15803D;"></i><span>Diterbitkan</span> <strong>{{ $inv->invoice_date->translatedFormat('d M Y') }}</strong>,
+                                    <span>jatuh tempo</span> <strong>{{ $inv->planned_payment_date?->translatedFormat('d M Y') ?? '-' }}</strong>
+                                </div>
+                                <a href="{{ route('invoices.pdf', $inv) }}" class="btn btn-sm fw-bold" style="color: #0B3C70; border: 1.5px solid #0B3C70; border-radius: 8px;"><i class="bi bi-download me-1"></i><span>Unduh PDF</span></a>
+                            @elseif($inv->payment_status === 'pending')
+                                <div style="font-size: 0.84rem; color: #334155;">Invoice belum diterbitkan ke klien.</div>
+                                @include('cr.partials.issue-invoice-form', ['invoice' => $inv])
+                            @else
+                                <div style="font-size: 0.84rem; color: #334155;">Invoice tidak pernah diterbitkan lewat sistem.</div>
+                            @endif
                         </div>
 
                         {{-- Upload Form --}}
@@ -921,28 +868,28 @@
                                                     <i class="bi bi-cash-coin me-1 text-success"></i>Bukti Pembayaran Termin
                                                 </label>
                                                 @if($inv->journal_file)
-                                                    <span class="badge" style="background: #DCFCE7; color: #15803D; font-size: 0.66rem;">Terunggah</span>
+                                                    <span class="badge" style="background: #DCFCE7; color: #15803D; font-size: 0.8rem;">Terunggah</span>
                                                 @endif
                                             </div>
                                             <div class="d-flex align-items-center gap-2 px-2" style="border: 1.5px solid #CBD5E1; border-radius: 8px; background: #FFFFFF; height: 44px;">
                                                 <button type="button" class="btn text-white btn-sm fw-bold flex-shrink-0"
-                                                        style="background: #0B2545; border-radius: 6px; font-size: 0.76rem; border: none;"
+                                                        style="background: #0B2545; border-radius: 6px; font-size: 0.8rem; border: none;"
                                                         onclick="document.getElementById('proofFile_{{ $inv->id }}').click();">
                                                     <i class="bi bi-upload me-1"></i>Pilih File
                                                 </button>
                                                 <input type="file" id="proofFile_{{ $inv->id }}" name="payment_proof_file"
                                                        accept=".pdf,.jpg,.jpeg,.png" style="display: none;"
                                                        onchange="onPaymentDocSelected(this, 'proofLabel_{{ $inv->id }}')">
-                                                <span id="proofLabel_{{ $inv->id }}" class="text-muted small text-truncate" style="font-size: 0.78rem;">
+                                                <span id="proofLabel_{{ $inv->id }}" class="text-muted small text-truncate" style="font-size: 0.8rem;">
                                                     {{ $inv->journal_file ? basename($inv->journal_file) : 'Belum ada file dipilih' }}
                                                 </span>
                                             </div>
                                         </div>
                                         <div class="d-flex align-items-center justify-content-between mt-2">
-                                            <span class="text-muted" style="font-size: 0.71rem;">PDF / JPG / PNG (Maks. 5 MB)</span>
+                                            <span class="text-muted" style="font-size: 0.8rem;">PDF / JPG / PNG (Maks. 5 MB)</span>
                                             @if($inv->journal_file)
                                                 <a href="{{ route('invoices.documents.view', ['invoice' => $inv->id, 'type' => 'payment_proof']) }}"
-                                                   target="_blank" rel="noopener" class="fw-bold text-decoration-none" style="font-size: 0.75rem; color: #0284C7;">
+                                                   target="_blank" rel="noopener" class="fw-bold text-decoration-none" style="font-size: 0.8rem; color: #0284C7;">
                                                     <i class="bi bi-eye me-1"></i>Lihat File
                                                 </a>
                                             @endif
@@ -959,28 +906,28 @@
                                                     <i class="bi bi-file-earmark-text me-1 text-primary"></i>Upload Invoice
                                                 </label>
                                                 @if($inv->ba_file)
-                                                    <span class="badge" style="background: #DCFCE7; color: #15803D; font-size: 0.66rem;">Terunggah</span>
+                                                    <span class="badge" style="background: #DCFCE7; color: #15803D; font-size: 0.8rem;">Terunggah</span>
                                                 @endif
                                             </div>
                                             <div class="d-flex align-items-center gap-2 px-2" style="border: 1.5px solid #CBD5E1; border-radius: 8px; background: #FFFFFF; height: 44px;">
                                                 <button type="button" class="btn text-white btn-sm fw-bold flex-shrink-0"
-                                                        style="background: #0B2545; border-radius: 6px; font-size: 0.76rem; border: none;"
+                                                        style="background: #0B2545; border-radius: 6px; font-size: 0.8rem; border: none;"
                                                         onclick="document.getElementById('invFile_{{ $inv->id }}').click();">
                                                     <i class="bi bi-upload me-1"></i>Pilih File
                                                 </button>
                                                 <input type="file" id="invFile_{{ $inv->id }}" name="invoice_file"
                                                        accept=".pdf,.jpg,.jpeg,.png" style="display: none;"
                                                        onchange="onPaymentDocSelected(this, 'invLabel_{{ $inv->id }}')">
-                                                <span id="invLabel_{{ $inv->id }}" class="text-muted small text-truncate" style="font-size: 0.78rem;">
+                                                <span id="invLabel_{{ $inv->id }}" class="text-muted small text-truncate" style="font-size: 0.8rem;">
                                                     {{ $inv->ba_file ? basename($inv->ba_file) : 'Belum ada file dipilih' }}
                                                 </span>
                                             </div>
                                         </div>
                                         <div class="d-flex align-items-center justify-content-between mt-2">
-                                            <span class="text-muted" style="font-size: 0.71rem;">PDF / JPG / PNG (Maks. 5 MB)</span>
+                                            <span class="text-muted" style="font-size: 0.8rem;">PDF / JPG / PNG (Maks. 5 MB)</span>
                                             @if($inv->ba_file)
                                                 <a href="{{ route('invoices.documents.view', ['invoice' => $inv->id, 'type' => 'invoice']) }}"
-                                                   target="_blank" rel="noopener" class="fw-bold text-decoration-none" style="font-size: 0.75rem; color: #0284C7;">
+                                                   target="_blank" rel="noopener" class="fw-bold text-decoration-none" style="font-size: 0.8rem; color: #0284C7;">
                                                     <i class="bi bi-eye me-1"></i>Lihat File
                                                 </a>
                                             @endif
@@ -997,28 +944,28 @@
                                                     <i class="bi bi-clipboard2-check me-1 text-warning"></i>Upload Data GR
                                                 </label>
                                                 @if($inv->gr_file)
-                                                    <span class="badge" style="background: #DCFCE7; color: #15803D; font-size: 0.66rem;">Terunggah</span>
+                                                    <span class="badge" style="background: #DCFCE7; color: #15803D; font-size: 0.8rem;">Terunggah</span>
                                                 @endif
                                             </div>
                                             <div class="d-flex align-items-center gap-2 px-2" style="border: 1.5px solid #CBD5E1; border-radius: 8px; background: #FFFFFF; height: 44px;">
                                                 <button type="button" class="btn text-white btn-sm fw-bold flex-shrink-0"
-                                                        style="background: #0B2545; border-radius: 6px; font-size: 0.76rem; border: none;"
+                                                        style="background: #0B2545; border-radius: 6px; font-size: 0.8rem; border: none;"
                                                         onclick="document.getElementById('grFile_{{ $inv->id }}').click();">
                                                     <i class="bi bi-upload me-1"></i>Pilih File
                                                 </button>
                                                 <input type="file" id="grFile_{{ $inv->id }}" name="gr_file"
                                                        accept=".pdf,.jpg,.jpeg,.png" style="display: none;"
                                                        onchange="onPaymentDocSelected(this, 'grLabel_{{ $inv->id }}')">
-                                                <span id="grLabel_{{ $inv->id }}" class="text-muted small text-truncate" style="font-size: 0.78rem;">
+                                                <span id="grLabel_{{ $inv->id }}" class="text-muted small text-truncate" style="font-size: 0.8rem;">
                                                     {{ $inv->gr_file ? basename($inv->gr_file) : 'Belum ada file dipilih' }}
                                                 </span>
                                             </div>
                                         </div>
                                         <div class="d-flex align-items-center justify-content-between mt-2">
-                                            <span class="text-muted" style="font-size: 0.71rem;">PDF / JPG / PNG (Maks. 5 MB)</span>
+                                            <span class="text-muted" style="font-size: 0.8rem;">PDF / JPG / PNG (Maks. 5 MB)</span>
                                             @if($inv->gr_file)
                                                 <a href="{{ route('invoices.documents.view', ['invoice' => $inv->id, 'type' => 'gr']) }}"
-                                                   target="_blank" rel="noopener" class="fw-bold text-decoration-none" style="font-size: 0.75rem; color: #0284C7;">
+                                                   target="_blank" rel="noopener" class="fw-bold text-decoration-none" style="font-size: 0.8rem; color: #0284C7;">
                                                     <i class="bi bi-eye me-1"></i>Lihat File
                                                 </a>
                                             @endif
@@ -1037,12 +984,14 @@
                                                value="{{ $inv->gr_number }}"
                                                placeholder="Contoh: GR-2026-001">
                                     </div>
-                                    <div style="min-width: 190px;">
+                                    <div style="min-width: 260px;">
                                         <label class="field-label-sm mb-1">Status Pembayaran</label>
-                                        <select name="payment_status" class="form-select form-select-custom bg-white" style="height: 38px !important;">
-                                            <option value="pending" @selected($inv->payment_status === 'pending')>Pending</option>
-                                            <option value="paid" @selected($inv->payment_status === 'paid')>Lunas (Paid)</option>
+                                        <select name="payment_status" class="form-select form-select-custom bg-white" style="padding-top: 0; padding-bottom: 0;">
+                                            <option value="paid" @selected($isPaid)>Lunas</option>
+                                            @if(!$isPaid || auth()->user()->isAdmin())
+                                            <option value="pending" @selected($inv->payment_status === 'pending')>Menunggu Pembayaran</option>
                                             <option value="cancelled" @selected($inv->payment_status === 'cancelled')>Dibatalkan</option>
+                                            @endif
                                         </select>
                                     </div>
                                 </div>
@@ -1078,12 +1027,12 @@
                     <div class="d-flex align-items-center gap-2.5">
                         <i class="bi bi-info-circle-fill text-primary" style="font-size: 1.3rem;"></i>
                         <div>
-                            <div style="font-size: 0.72rem; text-transform: uppercase; font-weight: 700; color: #3B82F6; letter-spacing: 0.04em;">Total Harga Acuan</div>
+                            <div style="font-size: 0.8rem; text-transform: uppercase; font-weight: 700; color: #3B82F6; letter-spacing: 0.04em;">Total Harga Acuan</div>
                             <div class="fw-bold" style="font-size: 1.1rem; color: #1E3A8A;" id="modalAlertTotalHarga">Rp 0</div>
                         </div>
                     </div>
                     <div class="text-end">
-                        <div style="font-size: 0.72rem; color: #64748B; font-weight: 700; text-transform: uppercase;">Sisa Alokasi</div>
+                        <div style="font-size: 0.8rem; color: #64748B; font-weight: 700; text-transform: uppercase;">Sisa Alokasi</div>
                         <div class="fw-bold" style="font-size: 0.98rem; color: #059669;" id="modalAlertSisaAlokasi">Rp 0</div>
                     </div>
                 </div>
@@ -1091,7 +1040,7 @@
                 <div class="mb-3">
                     <div class="d-flex justify-content-between align-items-center mb-1">
                         <label class="form-label small fw-bold text-dark mb-0">Nama Termin</label>
-                        <span class="badge" style="background: #E2E8F0; color: #475569; font-size: 0.68rem; font-weight: 700; border-radius: 4px;">
+                        <span class="badge" style="background: #E2E8F0; color: #475569; font-size: 0.8rem; font-weight: 700; border-radius: 4px;">
                             <i class="bi bi-lock-fill me-1"></i>Otomatis Urut
                         </span>
                     </div>
@@ -1102,11 +1051,11 @@
                     <div class="d-flex justify-content-between align-items-center mb-1">
                         <label class="form-label small fw-bold text-dark mb-0">Persentase (%) <span class="text-danger">*</span></label>
                         <div class="d-flex gap-1">
-                            <button type="button" class="btn btn-xs py-0 px-2 fw-semibold" style="font-size: 0.72rem; background: #E0F2FE; color: #0369A1; border: 1px solid #BAE6FD; border-radius: 5px;" onclick="applyQuickPercent(20)">20%</button>
-                            <button type="button" class="btn btn-xs py-0 px-2 fw-semibold" style="font-size: 0.72rem; background: #E0F2FE; color: #0369A1; border: 1px solid #BAE6FD; border-radius: 5px;" onclick="applyQuickPercent(30)">30%</button>
-                            <button type="button" class="btn btn-xs py-0 px-2 fw-semibold" style="font-size: 0.72rem; background: #E0F2FE; color: #0369A1; border: 1px solid #BAE6FD; border-radius: 5px;" onclick="applyQuickPercent(50)">50%</button>
-                            <button type="button" class="btn btn-xs py-0 px-2 fw-semibold" style="font-size: 0.72rem; background: #E0F2FE; color: #0369A1; border: 1px solid #BAE6FD; border-radius: 5px;" onclick="applyQuickPercent(100)">100%</button>
-                            <button type="button" class="btn btn-xs py-0 px-2 fw-bold" style="font-size: 0.72rem; background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; border-radius: 5px;" onclick="applyQuickRemainingPercent()">Sisa</button>
+                            <button type="button" class="btn btn-xs py-0 px-2 fw-semibold" style="font-size: 0.8rem; background: #E0F2FE; color: #0369A1; border: 1px solid #BAE6FD; border-radius: 5px;" onclick="applyQuickPercent(20)">20%</button>
+                            <button type="button" class="btn btn-xs py-0 px-2 fw-semibold" style="font-size: 0.8rem; background: #E0F2FE; color: #0369A1; border: 1px solid #BAE6FD; border-radius: 5px;" onclick="applyQuickPercent(30)">30%</button>
+                            <button type="button" class="btn btn-xs py-0 px-2 fw-semibold" style="font-size: 0.8rem; background: #E0F2FE; color: #0369A1; border: 1px solid #BAE6FD; border-radius: 5px;" onclick="applyQuickPercent(50)">50%</button>
+                            <button type="button" class="btn btn-xs py-0 px-2 fw-semibold" style="font-size: 0.8rem; background: #E0F2FE; color: #0369A1; border: 1px solid #BAE6FD; border-radius: 5px;" onclick="applyQuickPercent(100)">100%</button>
+                            <button type="button" class="btn btn-xs py-0 px-2 fw-bold" style="font-size: 0.8rem; background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; border-radius: 5px;" onclick="applyQuickRemainingPercent()">Sisa</button>
                         </div>
                     </div>
                     <div class="input-group">
@@ -1117,7 +1066,7 @@
                                maxlength="5">
                         <span class="input-group-text fw-bold text-primary" style="background: #F1F5F9; border-color: #CBD5E1;">%</span>
                     </div>
-                    <div class="form-text text-muted" style="font-size: 0.74rem;">Ketik angka persentase (hanya angka, misal: <strong>50</strong>), nominal terhitung otomatis dari Total Harga.</div>
+                    <div class="form-text text-muted" style="font-size: 0.8rem;">Ketik angka persentase (hanya angka, misal: <strong>50</strong>), nominal terhitung otomatis dari Total Harga.</div>
                 </div>
                 <div class="mb-3">
                     <label class="form-label small fw-bold text-dark mb-1">Milestone Deliverable <span class="text-danger">*</span></label>
@@ -1132,7 +1081,7 @@
             </div>
             <div class="modal-footer border-0 px-4 pb-4 pt-0">
                 <button type="button" class="btn btn-outline-secondary btn-sm px-3" data-bs-dismiss="modal">Batal</button>
-                <button type="button" class="btn btn-sm px-4 fw-bold text-white shadow-sm" style="background: #22C55E; border: none; border-radius: 8px;" onclick="saveTerminModal()">Simpan Termin</button>
+                <button type="button" class="btn btn-sm px-4 fw-bold text-white shadow-sm" style="background: #047857; border: none; border-radius: 8px;" onclick="saveTerminModal()">Simpan Termin</button>
             </div>
         </div>
     </div>
@@ -1141,19 +1090,27 @@
 <script>
     let terminList = [
         @if(isset($changeRequest->invoices) && $changeRequest->invoices->count() > 0)
-            @foreach($changeRequest->invoices as $inv)
+            @foreach($changeRequest->invoices->where('payment_status', '!=', 'cancelled') as $inv)
             @php
                 $cleanTermName = trim((string) preg_replace('/(\s*\(\s*\d+(?:[.,]\d+)?%\s*\))+$/', '', (string) $inv->term_name));
             @endphp
             {
-                name: "{{ addslashes($cleanTermName !== '' ? $cleanTermName : $inv->term_name) }}",
+                id: {{ $inv->id }},
+                paid: @json($inv->payment_status === 'paid'),
+                locked: @json($inv->isProtected()),
+                name: @json($cleanTermName !== '' ? $cleanTermName : $inv->term_name),
                 badge: "{{ $inv->percentage > 0 ? (float)$inv->percentage . '%' : '' }}",
-                deliverable: "{{ addslashes($inv->job_description ?? '') }}",
+                deliverable: @json($inv->job_description ?? ''),
                 nominal: {{ (int)$inv->nominal }}
             },
             @endforeach
         @endif
     ];
+
+    // Escape teks sebelum dimasukkan ke innerHTML.
+    function escapeHtml(text) {
+        return String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
 
     function formatRupiah(num) {
         return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
@@ -1183,18 +1140,18 @@
             tr.innerHTML = `
                 <td class="text-center"><div class="termin-no-badge">${idx + 1}</div></td>
                 <td>
-                    <div class="fw-bold" style="color: #0F172A; font-size: 0.85rem;">${item.name}</div>
+                    <div class="fw-bold" style="color: #0F172A; font-size: 0.85rem;">${escapeHtml(item.name)}</div>
                     <div class="d-flex align-items-center gap-1.5 mt-1">
-                        <span style="background: #DBEAFE; color: #2563EB; font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;">${item.badge || 'Termin'}</span>
+                        <span style="background: #DBEAFE; color: #2563EB; font-size: 0.8rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;">${escapeHtml(item.badge || 'Termin')}</span>
                     </div>
                 </td>
                 <td>
-                    <div class="fw-semibold text-dark" style="font-size: 0.83rem;">${item.deliverable}</div>
+                    <div class="fw-semibold text-dark" style="font-size: 0.83rem;">${escapeHtml(item.deliverable)}</div>
                 </td>
                 <td class="text-end fw-bold" style="color: #0F172A; font-size: 0.88rem;">${formatRupiah(item.nominal)}</td>
                 <td class="text-center">
-                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 me-1" style="font-size: 0.75rem;" onclick="editTermin(${idx})">Edit</button>
-                    <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size: 0.75rem;" onclick="deleteTermin(${idx})">Hapus</button>
+                    ${item.paid ? '<span class="badge bg-success-subtle text-success">Lunas</span>' : `<button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 me-1" style="font-size: 0.8rem;" onclick="editTermin(${idx})">Edit</button>`}
+                    ${item.paid || item.locked ? '' : `<button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size: 0.8rem;" onclick="deleteTermin(${idx})">Hapus</button>`}
                 </td>
             `;
             tbody.appendChild(tr);
@@ -1466,7 +1423,7 @@
         const dataObj = { name, badge, deliverable, nominal };
 
         if (idx >= 0 && idx < terminList.length) {
-            terminList[idx] = dataObj;
+            terminList[idx] = { ...terminList[idx], ...dataObj };
         } else {
             terminList.push(dataObj);
         }
@@ -1619,8 +1576,8 @@
         return true;
     }
 
-    let savedEmailTujuan = '';
-    let savedPhoneTujuan = '';
+    let savedEmailTujuan = @json(($savedDeliveryMethod ?? 'email') !== 'whatsapp' ? ($savedDeliveryTarget ?? '') : '');
+    let savedPhoneTujuan = @json(($savedDeliveryMethod ?? 'email') === 'whatsapp' ? ($savedDeliveryTarget ?? '') : '');
     let currentDeliveryMode = 'email';
 
     function onDeliveryMethodChange(method) {
@@ -1700,7 +1657,6 @@
 
         const totalHargaInput = document.getElementById('totalHargaField');
         const formHarga = document.getElementById('formHargaPenawaran');
-        const formBiaya = document.getElementById('formBiayaPengerjaan');
         const formTermins = document.getElementById('formTerminsJson');
         const form = document.getElementById('presalesQuotationForm');
 
@@ -1715,23 +1671,19 @@
         }
 
         const totalTermin = terminList.reduce((sum, item) => sum + Number(item.nominal || 0), 0);
-        if (terminList.length > 0 && totalTermin > totalNum) {
-            alert('Total nominal termin pembayaran (' + formatRupiah(totalTermin) + ') melebihi Total Harga Penawaran (' + formatRupiah(totalNum) + '). Mohon sesuaikan kembali nominal termin.');
+        if (terminList.length === 0) {
+            alert('Tambahkan minimal satu termin pembayaran.');
             return;
         }
-
-        if (terminList.length > 0 && totalTermin < totalNum) {
-            const sisa = totalNum - totalTermin;
-            if (!confirm('Total termin pembayaran belum mencapai 100% dari Total Harga Penawaran (masih ada sisa alokasi ' + formatRupiah(sisa) + '). Apakah Anda yakin ingin melanjutkan penyimpanan?')) {
-                return;
-            }
+        if (totalTermin !== totalNum) {
+            const diff = totalNum - totalTermin;
+            alert('Total termin (' + formatRupiah(totalTermin) + ') harus sama dengan Total Harga Penawaran (' + formatRupiah(totalNum) + '). '
+                + (diff > 0 ? 'Masih kurang ' : 'Kelebihan ') + formatRupiah(Math.abs(diff)) + '.');
+            return;
         }
 
         if (totalHargaInput && formHarga) {
             formHarga.value = totalNum.toString();
-            if (formBiaya) {
-                formBiaya.value = Math.round(totalNum / 1.11).toString();
-            }
         }
 
         if (formTermins) {

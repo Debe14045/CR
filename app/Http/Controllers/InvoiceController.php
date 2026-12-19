@@ -2,138 +2,55 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\IssueInvoiceRequest;
+use App\Http\Requests\UploadInvoiceDocumentsRequest;
 use App\Models\Invoice;
-use App\Models\ChangeRequest;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
-use Carbon\Carbon;
+use App\Services\InvoiceService;
+use App\Support\Attachments;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\RedirectResponse;
 
 class InvoiceController extends Controller
 {
-    public function index()
+    /** Terbitkan invoice satu termin: isi tanggal invoice & jatuh tempo, lalu beri tahu klien. */
+    public function issue(IssueInvoiceRequest $request, Invoice $invoice, InvoiceService $invoices)
     {
-        $invoices = Invoice::with('changeRequest.client')->latest()->paginate(10);
-        return view('invoices.index', compact('invoices'));
+        $invoices->issue($invoice, $request->validated());
+
+        return $this->backToPayments($invoice, "Invoice {$invoice->invoice_number} berhasil diterbitkan dan klien sudah diberi tahu.");
     }
 
-    public function create(ChangeRequest $changeRequest)
+    /** Invoice termin dalam bentuk PDF. Klien baru bisa membukanya setelah diterbitkan. */
+    public function pdf(Invoice $invoice)
     {
-        return view('invoices.create', compact('changeRequest'));
+        $this->authorize('view', $invoice->changeRequest);
+        abort_if(auth()->user()->isClient() && !$invoice->isIssued(), 404);
+
+        $invoice->load(['changeRequest.client', 'changeRequest.project', 'changeRequest.user']);
+
+        return Pdf::loadView('exports.change-request-invoice', compact('invoice'))
+            ->setPaper('a4', 'portrait')
+            ->download($invoice->invoice_number . '.pdf');
     }
 
-    public function store(Request $request)
+    /** Unggah bukti pembayaran, dokumen invoice, dan data GR pada tab Pembayaran & GR. */
+    public function uploadDocuments(UploadInvoiceDocumentsRequest $request, Invoice $invoice, InvoiceService $invoices)
     {
-        $request->validate([
-            'change_request_id' => 'required|exists:change_requests,id',
-            'term_name' => 'required|string|max:100',
-            'percentage' => 'required|numeric|min:1|max:100',
-            'nominal' => 'required|numeric|min:0',
-            'job_description' => 'nullable|string',
-            'planned_payment_date' => 'nullable|date',
-            'gr_file' => 'nullable|mimes:pdf|max:5120',
-        ]);
-
-        $invoiceNumber = 'INV-' . date('Y') . '-' . str_pad(Invoice::count() + 1, 4, '0', STR_PAD_LEFT);
-
-        $data = $request->all();
-        $data['invoice_number'] = $invoiceNumber;
-        $data['invoice_date'] = Carbon::now();
-        $data['payment_status'] = 'pending';
-
-        if ($request->hasFile('gr_file')) {
-            $data['gr_file'] = $request->file('gr_file')->store('invoices/gr', 'public');
-        }
-
-        Invoice::create($data);
-
-        return redirect()->route('invoices.index')
-                         ->with('success', 'Data penagihan (Invoice) berhasil dibuat.');
-    }
-
-    public function updateStatus(Request $request, Invoice $invoice)
-    {
-        $request->validate([
-            'payment_status' => 'required|in:pending,paid,cancelled',
-        ]);
-
-        $invoice->update([
-            'payment_status' => $request->payment_status,
-            'actual_payment_date' => $request->payment_status === 'paid' ? Carbon::now() : null,
-        ]);
-
-        return redirect()->back()->with('success', 'Status pembayaran invoice berhasil diperbarui.');
-    }
-
-    /**
-     * Unggah Bukti Pembayaran Termin, Dokumen Invoice, dan Data GR pada tab Pembayaran & GR Presales.
-     */
-    public function uploadDocuments(Request $request, Invoice $invoice)
-    {
-        $request->validate([
-            'payment_proof_file' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
-            'invoice_file' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
-            'gr_file' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
-            'gr_number' => 'nullable|string|max:100',
-            'payment_status' => 'nullable|in:pending,paid,cancelled',
-        ], [
-            'payment_proof_file.mimes' => 'Bukti pembayaran termin wajib berformat PDF, JPG, atau PNG.',
-            'invoice_file.mimes' => 'Dokumen invoice wajib berformat PDF, JPG, atau PNG.',
-            'gr_file.mimes' => 'Data GR wajib berformat PDF, JPG, atau PNG.',
-        ]);
-
-        $updateData = [];
-
-        if ($request->hasFile('payment_proof_file')) {
-            if ($invoice->journal_file && Storage::disk('public')->exists($invoice->journal_file)) {
-                Storage::disk('public')->delete($invoice->journal_file);
-            }
-            $updateData['journal_file'] = $request->file('payment_proof_file')->store('invoices/bukti-pembayaran', 'public');
-        }
-
-        if ($request->hasFile('invoice_file')) {
-            if ($invoice->ba_file && Storage::disk('public')->exists($invoice->ba_file)) {
-                Storage::disk('public')->delete($invoice->ba_file);
-            }
-            $updateData['ba_file'] = $request->file('invoice_file')->store('invoices/dokumen-invoice', 'public');
-        }
-
-        if ($request->hasFile('gr_file')) {
-            if ($invoice->gr_file && Storage::disk('public')->exists($invoice->gr_file)) {
-                Storage::disk('public')->delete($invoice->gr_file);
-            }
-            $updateData['gr_file'] = $request->file('gr_file')->store('invoices/gr', 'public');
-        }
-
+        $values = array_filter(['payment_status' => $request->input('payment_status')]);
         if ($request->has('gr_number')) {
-            $updateData['gr_number'] = $request->filled('gr_number') ? trim((string) $request->gr_number) : null;
+            $values['gr_number'] = $request->input('gr_number');
         }
 
-        if ($request->filled('payment_status')) {
-            $updateData['payment_status'] = $request->payment_status;
-            if ($request->payment_status === 'paid' && !$invoice->actual_payment_date) {
-                $updateData['actual_payment_date'] = Carbon::now();
-            } elseif ($request->payment_status !== 'paid') {
-                $updateData['actual_payment_date'] = null;
-            }
-        } elseif ($request->hasFile('payment_proof_file') && $invoice->payment_status === 'pending') {
-            $updateData['payment_status'] = 'paid';
-            $updateData['actual_payment_date'] = Carbon::now();
-        }
+        $invoices->recordPayment($invoice, $request->user(), $request->documents(), $values);
 
-        if (!empty($updateData)) {
-            $invoice->update($updateData);
-        }
-
-        return redirect()
-            ->route('change-requests.show', ['changeRequest' => $invoice->change_request_id, 'tab' => 'payment'])
-            ->with('success', 'Dokumen pembayaran, invoice, dan GR untuk ' . $invoice->term_name . ' berhasil disimpan.');
+        return $this->backToPayments($invoice, "Dokumen pembayaran, invoice, dan GR untuk {$invoice->term_name} berhasil disimpan.");
     }
 
-    /**
-     * Tampilkan file Bukti Pembayaran Termin, Invoice, atau Data GR yang telah diunggah.
-     */
+    /** Tampilkan bukti pembayaran, dokumen invoice, atau data GR yang telah diunggah. */
     public function viewDocument(Invoice $invoice, string $type)
     {
+        $this->authorize('view', $invoice->changeRequest);
+
         $path = match ($type) {
             'payment_proof' => $invoice->journal_file,
             'invoice' => $invoice->ba_file,
@@ -141,10 +58,13 @@ class InvoiceController extends Controller
             default => null,
         };
 
-        if ($path && Storage::disk('public')->exists($path)) {
-            return Storage::disk('public')->response($path);
-        }
+        return Attachments::response($path) ?? redirect()->back()->with('error', 'Dokumen belum diunggah atau file tidak ditemukan.');
+    }
 
-        return redirect()->back()->with('error', 'Dokumen belum diunggah atau file tidak ditemukan.');
+    private function backToPayments(Invoice $invoice, string $message): RedirectResponse
+    {
+        return redirect()
+            ->route('change-requests.show', ['changeRequest' => $invoice->change_request_id, 'tab' => 'payment'])
+            ->with('success', $message);
     }
 }

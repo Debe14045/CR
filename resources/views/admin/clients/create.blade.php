@@ -41,7 +41,7 @@
                     </div>
                     <span class="fw-bold" style="color: #0F172A; font-size: 0.95rem; letter-spacing: -0.01em;">1. Profil Perusahaan Klien</span>
                 </div>
-                <div class="d-none d-sm-block" style="font-size: 0.78rem; color: #64748B; font-weight: 400;">
+                <div class="d-none d-sm-block" style="font-size: 0.8rem; color: #64748B; font-weight: 400;">
                     Lengkapi informasi resmi badan usaha atau instansi mitra klien
                 </div>
             </div>
@@ -62,7 +62,7 @@
                 <div class="card-client-profile-grid">
                     {{-- 1. Nama Perusahaan / Instansi (Dikecilkan proporsinya) --}}
                     <div>
-                        <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
+                        <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.8rem; color: #0F172A;">
                             Nama Perusahaan / Instansi <span style="color: #EF4444;">*</span>
                         </label>
                         <input type="text" name="company" id="company_input" maxlength="50" class="form-control @error('company') is-invalid @enderror"
@@ -77,7 +77,7 @@
 
                     {{-- 2. Nama Singkat (Dikecilkan, Otomatis 4 Karakter, & Disable) --}}
                     <div>
-                        <label class="form-label fw-bold mb-1 text-truncate" style="font-size: 0.78rem; color: #0F172A;">
+                        <label class="form-label fw-bold mb-1 text-truncate" style="font-size: 0.8rem; color: #0F172A;">
                             Singkatan
                         </label>
                         <input type="text" id="nickname_display" disabled
@@ -93,7 +93,7 @@
 
                     {{-- 3. Alamat Kantor Operasional (Mengisi sisa ruang secara proporsional) --}}
                     <div>
-                        <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.78rem; color: #0F172A;">
+                        <label class="form-label fw-bold mb-1 text-truncate w-100" style="font-size: 0.8rem; color: #0F172A;">
                             Alamat Kantor Operasional <span class="text-muted fw-normal small">(Opsional)</span>
                         </label>
                         <input type="text" name="address" id="address_input" maxlength="255" class="form-control @error('address') is-invalid @enderror"
@@ -118,7 +118,7 @@
                     </div>
                     <span class="fw-bold" style="color: #0F172A; font-size: 0.95rem; letter-spacing: -0.01em;">2. Pembuatan Akun Login PIC Resmi (Client)</span>
                 </div>
-                <div class="d-none d-sm-block" style="font-size: 0.78rem; color: #64748B; font-weight: 400;">
+                <div class="d-none d-sm-block" style="font-size: 0.8rem; color: #64748B; font-weight: 400;">
                     Setiap PIC akan dibuatkan akun pengguna agar bisa login ke sistem CR
                 </div>
             </div>
@@ -129,7 +129,7 @@
                         <div class="p-4 h-100" style="background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 12px;">
                             <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
                                 <div class="d-flex align-items-center gap-2">
-                                    <span class="badge px-2 py-1" style="background: #2563EB; color: #FFFFFF; font-size: 0.72rem; font-weight: 700; border-radius: 6px;">Divisi 1</span>
+                                    <span class="badge px-2 py-1" style="background: #2563EB; color: #FFFFFF; font-size: 0.8rem; font-weight: 700; border-radius: 6px;">Divisi 1</span>
                                     <span class="fw-bold text-dark" style="font-size: 0.92rem;">PIC Marketing</span>
                                 </div>
                                 <i class="bi bi-megaphone fs-5 text-primary"></i>
@@ -137,26 +137,26 @@
                             <input type="hidden" name="pics[0][role_type]" value="marketing">
 
                             <div class="mb-3">
-                                <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">Nama Lengkap <span style="color: #EF4444;">*</span></label>
+                                <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">Nama Lengkap <span style="color: #EF4444;">*</span></label>
                                 <input type="text" name="pics[0][name]" maxlength="50" class="form-control"
                                        placeholder="Nama PIC Marketing"
                                        value="{{ old('pics.0.name') }}" required
                                        style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
                             </div>
                             <div class="mb-3">
-                                <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">Email Login <span style="color: #EF4444;">*</span></label>
+                                <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">Email Login <span style="color: #EF4444;">*</span></label>
                                 <input type="email" name="pics[0][email]" id="pics_0_email" maxlength="255" class="form-control"
                                        placeholder="marketing@klien.com"
                                        value="{{ old('pics.0.email') }}" required
                                        oninput="validateEmailInput(this, 'email_error_0')"
                                        onblur="validateEmailInput(this, 'email_error_0')"
                                        style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
-                                <div class="invalid-email-alert text-danger small mt-1" id="email_error_0" style="display: none; font-size: 0.74rem;">
+                                <div class="invalid-email-alert text-danger small mt-1" id="email_error_0" style="display: none; font-size: 0.8rem;">
                                     <i class="bi bi-exclamation-triangle-fill me-1"></i>Format email tidak valid (wajib menyertakan @ dan domain, contoh: nama@perusahaan.com).
                                 </div>
                             </div>
                             <div>
-                                <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">No. WhatsApp / HP <span style="color: #EF4444;">*</span></label>
+                                <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">No. WhatsApp / HP <span style="color: #EF4444;">*</span></label>
                                 <input type="text" name="pics[0][phone]" maxlength="19" class="form-control"
                                        placeholder="0812-3456-7890"
                                        value="{{ old('pics.0.phone') }}" required
@@ -173,7 +173,7 @@
                         <div class="p-4 h-100" style="background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 12px;">
                             <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
                                 <div class="d-flex align-items-center gap-2">
-                                    <span class="badge px-2 py-1" style="background: #059669; color: #FFFFFF; font-size: 0.72rem; font-weight: 700; border-radius: 6px;">Divisi 2</span>
+                                    <span class="badge px-2 py-1" style="background: #059669; color: #FFFFFF; font-size: 0.8rem; font-weight: 700; border-radius: 6px;">Divisi 2</span>
                                     <span class="fw-bold text-dark" style="font-size: 0.92rem;">PIC Procurement</span>
                                 </div>
                                 <i class="bi bi-cart-check fs-5 text-success"></i>
@@ -181,26 +181,26 @@
                             <input type="hidden" name="pics[1][role_type]" value="procurement">
 
                             <div class="mb-3">
-                                <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">Nama Lengkap <span style="color: #EF4444;">*</span></label>
+                                <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">Nama Lengkap <span style="color: #EF4444;">*</span></label>
                                 <input type="text" name="pics[1][name]" maxlength="50" class="form-control"
                                        placeholder="Nama PIC Procurement"
                                        value="{{ old('pics.1.name') }}" required
                                        style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
                             </div>
                             <div class="mb-3">
-                                <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">Email Login <span style="color: #EF4444;">*</span></label>
+                                <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">Email Login <span style="color: #EF4444;">*</span></label>
                                 <input type="email" name="pics[1][email]" id="pics_1_email" maxlength="255" class="form-control"
                                        placeholder="procurement@klien.com"
                                        value="{{ old('pics.1.email') }}" required
                                        oninput="validateEmailInput(this, 'email_error_1')"
                                        onblur="validateEmailInput(this, 'email_error_1')"
                                        style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
-                                <div class="invalid-email-alert text-danger small mt-1" id="email_error_1" style="display: none; font-size: 0.74rem;">
+                                <div class="invalid-email-alert text-danger small mt-1" id="email_error_1" style="display: none; font-size: 0.8rem;">
                                     <i class="bi bi-exclamation-triangle-fill me-1"></i>Format email tidak valid (wajib menyertakan @ dan domain, contoh: nama@perusahaan.com).
                                 </div>
                             </div>
                             <div>
-                                <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">No. WhatsApp / HP <span style="color: #EF4444;">*</span></label>
+                                <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">No. WhatsApp / HP <span style="color: #EF4444;">*</span></label>
                                 <input type="text" name="pics[1][phone]" maxlength="19" class="form-control"
                                        placeholder="0813-xxxx-xxxx"
                                        value="{{ old('pics.1.phone') }}" required
@@ -217,7 +217,7 @@
                         <div class="p-4 h-100" style="background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 12px;">
                             <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
                                 <div class="d-flex align-items-center gap-2">
-                                    <span class="badge px-2 py-1" style="background: #7C3AED; color: #FFFFFF; font-size: 0.72rem; font-weight: 700; border-radius: 6px;">Divisi 3</span>
+                                    <span class="badge px-2 py-1" style="background: #7C3AED; color: #FFFFFF; font-size: 0.8rem; font-weight: 700; border-radius: 6px;">Divisi 3</span>
                                     <span class="fw-bold text-dark" style="font-size: 0.92rem;">PIC IT / Technical</span>
                                 </div>
                                 <i class="bi bi-cpu fs-5" style="color: #7C3AED;"></i>
@@ -225,26 +225,26 @@
                             <input type="hidden" name="pics[2][role_type]" value="it">
 
                             <div class="mb-3">
-                                <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">Nama Lengkap <span style="color: #EF4444;">*</span></label>
+                                <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">Nama Lengkap <span style="color: #EF4444;">*</span></label>
                                 <input type="text" name="pics[2][name]" maxlength="50" class="form-control"
                                        placeholder="Nama PIC IT"
                                        value="{{ old('pics.2.name') }}" required
                                        style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
                             </div>
                             <div class="mb-3">
-                                <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">Email Login <span style="color: #EF4444;">*</span></label>
+                                <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">Email Login <span style="color: #EF4444;">*</span></label>
                                 <input type="email" name="pics[2][email]" id="pics_2_email" maxlength="255" class="form-control"
                                        placeholder="it@klien.com"
                                        value="{{ old('pics.2.email') }}" required
                                        oninput="validateEmailInput(this, 'email_error_2')"
                                        onblur="validateEmailInput(this, 'email_error_2')"
                                        style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 14px; font-size: 0.84rem; font-weight: 500; color: #1E293B;">
-                                <div class="invalid-email-alert text-danger small mt-1" id="email_error_2" style="display: none; font-size: 0.74rem;">
+                                <div class="invalid-email-alert text-danger small mt-1" id="email_error_2" style="display: none; font-size: 0.8rem;">
                                     <i class="bi bi-exclamation-triangle-fill me-1"></i>Format email tidak valid (wajib menyertakan @ dan domain, contoh: nama@perusahaan.com).
                                 </div>
                             </div>
                             <div>
-                                <label class="form-label fw-bold mb-1" style="font-size: 0.78rem; color: #0F172A;">No. WhatsApp / HP <span style="color: #EF4444;">*</span></label>
+                                <label class="form-label fw-bold mb-1" style="font-size: 0.8rem; color: #0F172A;">No. WhatsApp / HP <span style="color: #EF4444;">*</span></label>
                                 <input type="text" name="pics[2][phone]" maxlength="19" class="form-control"
                                        placeholder="0811-xxxx-xxxx"
                                        value="{{ old('pics.2.phone') }}" required
@@ -271,7 +271,7 @@
 
             {{-- Button 2: Simpan Klien (Emerald Green Pill with Checkmark) --}}
             <button type="submit" class="btn text-white fw-semibold d-inline-flex align-items-center justify-content-center gap-2"
-                    style="background: #10B981; border-radius: 8px; font-size: 0.875rem; font-weight: 600; border: none; height: 42px; min-height: 42px; max-height: 42px; line-height: 1; padding: 0 22px; width: auto; white-space: nowrap; transition: transform 0.15s ease, opacity 0.15s ease; box-sizing: border-box;"
+                    style="background: #047857; border-radius: 8px; font-size: 0.875rem; font-weight: 600; border: none; height: 42px; min-height: 42px; max-height: 42px; line-height: 1; padding: 0 22px; width: auto; white-space: nowrap; transition: transform 0.15s ease, opacity 0.15s ease; box-sizing: border-box;"
                     onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
                 <i class="bi bi-check-lg" style="font-size: 1.05rem;"></i>
                 <span>Simpan Klien</span>

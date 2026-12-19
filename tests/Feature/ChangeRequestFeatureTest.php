@@ -7,583 +7,268 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\CreatesCrFixtures;
 use Tests\TestCase;
 
 class ChangeRequestFeatureTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, CreatesCrFixtures;
 
     public function test_guest_is_redirected_to_login(): void
     {
-        $response = $this->get('/change-requests');
-
-        $response->assertRedirect('/login');
+        $this->get('/change-requests')->assertRedirect(route('login'));
     }
 
-    public function test_user_can_login_and_access_dashboard(): void
+    public function test_each_role_logs_in_and_lands_on_its_dashboard(): void
     {
-        $user = User::factory()->create([
-            'role' => 'pm',
-            'email' => 'pm@itpi.test',
-        ]);
+        $expectations = [
+            'client' => 'client.dashboard',
+            'pm' => 'pm.dashboard',
+            'pmh' => 'pmh.dashboard',
+            'presales' => 'presales.dashboard',
+            'admin' => 'admin.dashboard',
+        ];
 
-        $response = $this->post('/login', [
-            'email' => $user->email,
-            'password' => 'password',
-        ]);
+        foreach ($expectations as $role => $routeName) {
+            $user = $role === 'client' ? $this->makeClientUser() : $this->makeUser($role);
 
-        $response->assertRedirect('/change-requests');
-        $this->assertAuthenticatedAs($user);
-    }
+            $this->post('/login', ['email' => $user->email, 'password' => 'password'])
+                ->assertRedirect(route('dashboard'));
+            $this->get(route('dashboard'))->assertRedirect(route($routeName));
+            $this->get(route($routeName))->assertOk();
 
-    public function test_presales_demo_user_can_login(): void
-    {
-        $user = User::factory()->create([
-            'email' => 'presales@itpi.test',
-            'role' => User::ROLE_PRESALES,
-            'password' => 'password',
-        ]);
-
-        $this->post('/login', [
-            'email' => $user->email,
-            'password' => 'password',
-        ])->assertRedirect(route('presales.dashboard'));
-
-        $this->assertAuthenticatedAs($user);
-    }
-
-    public function test_all_active_roles_can_login(): void
-    {
-        foreach ([
-            User::ROLE_CLIENT,
-            User::ROLE_PM,
-            User::ROLE_PMH,
-            User::ROLE_PRESALES,
-            User::ROLE_ADMIN,
-        ] as $role) {
-            $user = User::factory()->create([
-                'role' => $role,
-                'email' => $role . '@itpi.test',
-            ]);
-
-            $expectedRedirect = match ($role) {
-                User::ROLE_PRESALES => route('presales.dashboard'),
-                User::ROLE_PMH => route('pmh.change-requests'),
-                default => '/change-requests',
-            };
-
-            $this->post('/login', [
-                'email' => $user->email,
-                'password' => 'password',
-            ])->assertRedirect($expectedRedirect);
-
-            $this->assertAuthenticatedAs($user);
             $this->post('/logout');
+            $this->assertGuest();
         }
     }
 
-    public function test_export_excel_is_available_for_authenticated_user(): void
-    {
-        $user = User::factory()->create(['role' => 'pm']);
-
-        $this->actingAs($user)
-            ->get('/change-requests/export/excel')
-            ->assertOk()
-            ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
-    }
-
-    public function test_presales_can_export_pipeline_excel(): void
-    {
-        $presales = User::factory()->create(['role' => 'presales']);
-
-        ChangeRequest::create([
-            'kode_cr' => 'CR-2026-999',
-            'judul' => 'CR Presales Pipeline Test',
-            'klien' => 'Klien Pipeline',
-            'proyek_terkait' => 'Proyek Alpha',
-            'deskripsi' => 'Deskripsi pipeline',
-            'tanggal_pengajuan' => now(),
-            'status' => 'disetujui',
-            'harga_penawaran' => 50000000,
-        ]);
-
-        $response = $this->actingAs($presales)->get(route('change-requests.export.excel'));
-        
-        $response->assertOk();
-        $response->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
-    }
-
-    public function test_presales_can_save_quotation_without_status_field(): void
-    {
-        $presales = User::factory()->create(['role' => 'presales']);
-        $changeRequest = ChangeRequest::create([
-            'kode_cr' => 'CR-2026-107',
-            'judul' => 'CR quotation presales',
-            'klien' => 'Client Presales',
-            'proyek_terkait' => 'Project Presales',
-            'deskripsi' => 'Deskripsi kebutuhan',
-            'tanggal_pengajuan' => now(),
-            'status' => 'disetujui',
-        ]);
-
-        $this->actingAs($presales)->put(route('change-requests.update', $changeRequest), [
-            'harga_penawaran' => 15000000,
-            'potensi_penjualan' => 'Peluang lanjutan',
-        ])->assertRedirect(route('change-requests.index'));
-
-        $this->assertSame('disetujui', $changeRequest->refresh()->status);
-        $this->assertSame('15000000.00', $changeRequest->harga_penawaran);
-    }
-
-    public function test_client_can_leave_a_message_on_own_change_request(): void
-    {
-        $client = User::factory()->create(['role' => 'client']);
-        $changeRequest = ChangeRequest::create([
-            'kode_cr' => 'CR-2026-108',
-            'judul' => 'CR pesan client',
-            'klien' => $client->name,
-            'proyek_terkait' => 'Project Komunikasi',
-            'deskripsi' => 'Deskripsi kebutuhan',
-            'tanggal_pengajuan' => now(),
-            'status' => 'dianalisis',
-            'user_id' => $client->id,
-        ]);
-
-        $this->actingAs($client)->post(route('change-requests.message', $changeRequest), [
-            'pesan_client' => 'Mohon update estimasi pengerjaan CR ini.',
-        ])->assertRedirect();
-
-        $this->assertSame('Mohon update estimasi pengerjaan CR ini.', $changeRequest->refresh()->pesan_client);
-    }
-
-    public function test_pm_can_access_pdf_export_and_client_cannot(): void
-    {
-        $pm = User::factory()->create(['role' => 'pm']);
-        $client = User::factory()->create(['role' => 'client']);
-
-        $this->actingAs($pm)
-            ->get('/change-requests/export/pdf')
-            ->assertOk();
-
-        $this->actingAs($client)
-            ->get('/change-requests/export/pdf')
-            ->assertForbidden();
-    }
-
-    public function test_client_dashboard_only_shows_own_change_requests(): void
-    {
-        $clientOne = User::factory()->create(['role' => 'client', 'name' => 'Client One']);
-        $clientTwo = User::factory()->create(['role' => 'client', 'name' => 'Client Two']);
-
-        ChangeRequest::create([
-            'kode_cr' => 'CR-2026-101',
-            'judul' => 'CR milik client satu',
-            'klien' => 'Client One',
-            'proyek_terkait' => 'Project A',
-            'deskripsi' => 'deskripsi',
-            'tanggal_pengajuan' => now(),
-            'status' => 'diajukan',
-            'user_id' => $clientOne->id,
-        ]);
-
-        ChangeRequest::create([
-            'kode_cr' => 'CR-2026-102',
-            'judul' => 'CR milik client dua',
-            'klien' => 'Client Two',
-            'proyek_terkait' => 'Project B',
-            'deskripsi' => 'deskripsi',
-            'tanggal_pengajuan' => now(),
-            'status' => 'diajukan',
-            'user_id' => $clientTwo->id,
-        ]);
-
-        $response = $this->actingAs($clientOne)->get('/change-requests');
-
-        $response->assertOk();
-        $response->assertSee('CR milik client satu');
-        $response->assertDontSee('CR milik client dua');
-    }
-
-    public function test_client_can_create_change_request_with_pdf_reference(): void
+    public function test_client_can_submit_cr_and_cr_owner_is_persisted(): void
     {
         Storage::fake('public');
-        $client = User::factory()->create(['role' => 'client']);
-
-        $response = $this->actingAs($client)->post(route('change-requests.store'), [
-            'judul' => 'Permintaan Export Laporan',
-            'owner_cr' => $client->name,
-            'klien' => $client->name,
-            'proyek_terkait' => 'Project B',
-            'deskripsi' => 'Mohon pertimbangkan desain terlampir.',
-            'alasan' => 'Kebutuhan operasional baru.',
-            'catatan_pengajuan' => 'Catatan tambahan dari client.',
-            'solution_paper_required' => '0',
-            'tanggal_pengajuan' => now()->toDateString(),
-            'lampiran_pengajuan' => UploadedFile::fake()->create('blueprint-tambahan.pdf', 100, 'application/pdf'),
-        ]);
-
-        $response->assertRedirect(route('change-requests.index'));
-        $changeRequest = ChangeRequest::where('judul', 'Permintaan Export Laporan')->firstOrFail();
-        Storage::disk('public')->assertExists($changeRequest->lampiran_pengajuan);
-    }
-
-    public function test_client_request_without_title_is_visible_on_pm_dashboard(): void
-    {
-        $client = User::factory()->create(['role' => 'client']);
-        $pm = User::factory()->create(['role' => 'pm']);
+        $client = $this->makeClientUser();
+        $project = $this->makeProject($client->clientPic->client, $this->makeUser('pm'));
 
         $this->actingAs($client)->post(route('change-requests.store'), [
-            'judul' => 'Permintaan Perubahan Blueprint Portal',
-            'owner_cr' => $client->name,
-            'klien' => $client->name,
-            'proyek_terkait' => 'Blueprint Portal Baru',
-            'deskripsi' => 'Tambahkan alur approval untuk kebutuhan operasional.',
-            'catatan_pengajuan' => 'Catatan kebutuhan operasional.',
-            'solution_paper_required' => '0',
-            'tanggal_pengajuan' => now()->toDateString(),
+            'project_id' => $project->id,
+            'cr_name' => 'Integrasi SSO Karyawan',
+            'prioritas' => 'Urgent',
+            'detail_cr' => '<p>Detail kebutuhan SSO</p>',
+            'cr_notes' => 'Catatan tambahan',
+            'cr_owner' => 'Andi Pratama',
+            'request_date' => now()->addMonth()->toDateString(),
+            'dokumen_fsd' => UploadedFile::fake()->create('fsd.pdf', 100, 'application/pdf'),
         ])->assertRedirect(route('change-requests.index'));
 
-        $changeRequest = ChangeRequest::where('proyek_terkait', 'Blueprint Portal Baru')->firstOrFail();
-        $this->assertSame('Permintaan Perubahan Blueprint Portal', $changeRequest->judul);
-        $this->assertSame('diajukan', $changeRequest->status);
+        $cr = ChangeRequest::where('judul', 'Integrasi SSO Karyawan')->firstOrFail();
+        $this->assertSame('diajukan', $cr->status);
+        $this->assertSame('urgent', $cr->prioritas);
+        $this->assertSame('Andi Pratama', $cr->cr_owner);
+        $this->assertSame('Catatan tambahan', $cr->catatan_pengajuan);
+        $this->assertSame($project->client_id, $cr->client_id);
+        $this->assertNotNull($cr->dokumen_cr);
+        Storage::disk('local')->assertExists($cr->dokumen_cr);
+    }
 
-        $this->actingAs($pm)
-            ->get(route('change-requests.index'))
+    public function test_cr_owner_is_shown_on_edit_form_and_detail_and_can_be_updated(): void
+    {
+        $client = $this->makeClientUser();
+        $project = $this->makeProject($client->clientPic->client);
+        $cr = $this->makeCr(['status' => 'draft', 'cr_owner' => 'Budi Santoso'], $project, $client);
+
+        $this->actingAs($client)->get(route('change-requests.edit', $cr))
             ->assertOk()
-            ->assertSee($changeRequest->judul)
-            ->assertSee('menunggu review awal');
+            ->assertSee('value="Budi Santoso"', false);
+
+        $this->actingAs($client)->get(route('change-requests.show', $cr))
+            ->assertOk()
+            ->assertSee('Budi Santoso');
+
+        $this->actingAs($client)->put(route('change-requests.update', $cr), [
+            'project_id' => $project->id,
+            'judul' => $cr->judul,
+            'deskripsi' => 'Deskripsi revisi',
+            'cr_owner' => 'Citra Lestari',
+            'action' => 'draft',
+        ])->assertRedirect(route('change-requests.index', ['view' => 'draft']));
+
+        $this->assertSame('Citra Lestari', $cr->fresh()->cr_owner);
     }
 
-    public function test_client_cannot_access_another_clients_change_request(): void
+    public function test_cr_owner_longer_than_50_characters_is_rejected(): void
     {
-        $owner = User::factory()->create(['role' => 'client']);
-        $otherClient = User::factory()->create(['role' => 'client']);
-        $changeRequest = ChangeRequest::create([
-            'kode_cr' => 'CR-2026-104',
-            'judul' => 'CR privat',
-            'klien' => $owner->name,
-            'proyek_terkait' => 'Project A',
-            'deskripsi' => 'Deskripsi kebutuhan',
-            'tanggal_pengajuan' => now(),
-            'status' => 'diajukan',
-            'user_id' => $owner->id,
-        ]);
+        $client = $this->makeClientUser();
+        $project = $this->makeProject($client->clientPic->client);
 
-        $this->actingAs($otherClient)
-            ->get(route('change-requests.show', $changeRequest))
-            ->assertForbidden();
-    }
-
-    public function test_client_can_view_change_request_detail_figma_design(): void
-    {
-        $owner = User::factory()->create(['role' => 'client', 'name' => 'Totok Antok']);
-        $changeRequest = ChangeRequest::create([
-            'kode_cr' => 'CR-2026-09-0042',
-            'judul' => 'Integrasi API Pembayaran OVO',
-            'klien' => 'PT Maju Bersama',
-            'owner_cr' => 'Totok Antok',
-            'proyek_terkait' => 'Sistem E-commerce',
-            'deskripsi' => 'Implementasi penambahan kanal pembayaran digital menggunakan e-wallet OVO',
-            'tanggal_pengajuan' => now(),
-            'status' => 'diajukan',
-            'user_id' => $owner->id,
-            'google_drive_url' => 'https://drive.google.com/drive/folders/abc123',
-            'solution_paper_url' => 'https://drive.google.com/file/sp001',
-        ]);
-
-        $response = $this->actingAs($owner)
-            ->get(route('change-requests.show', $changeRequest))
-            ->assertOk();
-
-        $response->assertSee('Detail Change Request');
-        $response->assertSee('Melihat Data Lengkap CR');
-        $response->assertSee('PROGRESS PENGERJAAN');
-        $response->assertSee('Pelatihan');
-        $response->assertSee('INFORMASI CR');
-        $response->assertSee('DOKUMEN');
-        $response->assertSee('Detail Deskripsi CR');
-        $response->assertSee('Rendered WYSIWYG Content');
-        $response->assertSee('ESTIMASI MANDAYS');
-        $response->assertSee('CR Notes / Catatan');
-        $response->assertSee('data-i18n="detail_cr_title"', false);
-        $response->assertSee('data-i18n="section_info_cr"', false);
-        $response->assertSee('data-i18n="section_documents"', false);
-        $response->assertSee('data-i18n="section_detail_desc"', false);
-        $response->assertSee('data-i18n="section_mandays"', false);
-        $response->assertSee('data-i18n="section_cr_notes"', false);
-        $response->assertSee('PT Maju Bersama');
-        $response->assertSee('Sistem E-commerce');
-        $response->assertSee('Totok Antok');
-        $response->assertSee('Implementasi penambahan kanal pembayaran digital');
-        $response->assertSee('https://drive.google.com/drive/folders/abc123', false);
-        $response->assertSee('https://drive.google.com/file/sp001', false);
-    }
-
-    public function test_only_presales_can_save_estimated_work_cost(): void
-    {
-        $changeRequest = ChangeRequest::create([
-            'kode_cr' => 'CR-2026-105',
-            'judul' => 'CR dengan estimasi biaya',
-            'klien' => 'Client Cost',
-            'proyek_terkait' => 'Project Cost',
-            'deskripsi' => 'Deskripsi kebutuhan',
-            'tanggal_pengajuan' => now(),
-            'status' => 'dianalisis',
-        ]);
-        $pm = User::factory()->create(['role' => 'pm']);
-        $presales = User::factory()->create(['role' => 'presales']);
-
-        $this->actingAs($pm)->put(route('change-requests.update', $changeRequest), [
-            'status' => 'dikerjakan',
-            'biaya_pengerjaan' => 25000000,
-        ])->assertRedirect(route('change-requests.index'));
-        $this->assertSame('dikerjakan', $changeRequest->refresh()->status);
-        $this->assertNull($changeRequest->refresh()->biaya_pengerjaan);
-
-        $this->actingAs($presales)->put(route('change-requests.update', $changeRequest), [
-            'biaya_pengerjaan' => 25000000,
-        ])->assertRedirect(route('change-requests.index'));
-        $this->assertSame('25000000.00', $changeRequest->refresh()->biaya_pengerjaan);
-    }
-
-    public function test_new_client_can_register_and_is_persisted_to_database(): void
-    {
-        $response = $this->post(route('register'), [
-            'name' => 'Bambang Client Baru',
-            'company' => 'PT Makmur Sentosa Jaya',
-            'email' => 'bambang@makmur.test',
-            'password' => 'secret123',
-            'password_confirmation' => 'secret123',
-        ]);
-
-        $response->assertRedirect(route('change-requests.index'));
-
-        $this->assertDatabaseHas('users', [
-            'email' => 'bambang@makmur.test',
-            'name' => 'Bambang Client Baru',
-            'role' => User::ROLE_CLIENT,
-        ]);
-
-        $this->assertDatabaseHas('clients', [
-            'email' => 'bambang@makmur.test',
-            'name' => 'Bambang Client Baru',
-            'company' => 'PT Makmur Sentosa Jaya',
-        ]);
-
-        $this->assertAuthenticated();
-    }
-
-    public function test_presales_cannot_quote_before_pmh_approval_and_receives_validation_error(): void
-    {
-        $presales = User::factory()->create(['role' => 'presales']);
-        $changeRequest = ChangeRequest::create([
-            'kode_cr' => 'CR-2026-110',
-            'judul' => 'CR belum disetujui PMH',
-            'klien' => 'Client Test',
-            'proyek_terkait' => 'Project A',
+        $this->actingAs($client)->post(route('change-requests.store'), [
+            'project_id' => $project->id,
+            'judul' => 'CR Owner Panjang',
             'deskripsi' => 'Deskripsi',
-            'tanggal_pengajuan' => now(),
-            'status' => 'dianalisis',
-            'pmh_approved_at' => null,
-        ]);
-
-        $response = $this->actingAs($presales)
-            ->from(route('change-requests.edit', $changeRequest))
-            ->put(route('change-requests.update', $changeRequest), [
-                'harga_penawaran' => 20000000,
-                'potensi_penjualan' => 'Peluang baru',
-            ]);
-
-        $response->assertRedirect(route('change-requests.edit', $changeRequest));
-        $response->assertSessionHasErrors('harga_penawaran');
-        $this->assertNull($changeRequest->refresh()->harga_penawaran);
+            'cr_owner' => str_repeat('A', 51),
+        ])->assertSessionHasErrors('cr_owner');
     }
 
-    public function test_pmh_can_approve_change_request_and_advance_workflow(): void
+    public function test_detail_pages_use_project_and_uploaded_documents(): void
     {
-        $pmh = User::factory()->create(['role' => 'pmh', 'name' => 'Pak PM Head']);
-        $changeRequest = ChangeRequest::create([
-            'kode_cr' => 'CR-2026-111',
-            'judul' => 'CR review PMH',
-            'klien' => 'Client Test',
-            'proyek_terkait' => 'Project A',
-            'deskripsi' => 'Deskripsi',
-            'tanggal_pengajuan' => now(),
-            'status' => 'dianalisis',
-        ]);
-
-        $response = $this->actingAs($pmh)->put(route('change-requests.update', $changeRequest), [
-            'status' => 'disetujui',
-            'catatan_approval' => 'Kajian teknis sudah matang dan disetujui.',
-        ]);
-
-        $response->assertRedirect(route('change-requests.index'));
-        $changeRequest->refresh();
-        $this->assertSame('disetujui', $changeRequest->status);
-        $this->assertNotNull($changeRequest->pmh_approved_at);
-        $this->assertSame('Pak PM Head', $changeRequest->pmh_approved_by);
-        $this->assertTrue($changeRequest->canBeQuoted());
-    }
-
-    public function test_dual_approval_advances_status_to_development(): void
-    {
-        $client = User::factory()->create(['role' => 'client']);
-        $pm = User::factory()->create(['role' => 'pm']);
-
-        $changeRequest = ChangeRequest::create([
-            'kode_cr' => 'CR-2026-112',
-            'judul' => 'CR dual approval',
-            'klien' => $client->name,
-            'proyek_terkait' => 'Project A',
-            'deskripsi' => 'Deskripsi',
-            'tanggal_pengajuan' => now(),
-            'status' => 'disetujui',
+        $client = $this->makeClientUser();
+        $project = $this->makeProject($client->clientPic->client, null, ['nama_proyek' => 'Portal Core Banking']);
+        $cr = $this->makeCr([
+            'dokumen_cr' => 'change-requests/dokumen-cr/fsd-abc.pdf',
+            'solution_paper_file' => 'change-requests/solution-papers/sp-xyz.pdf',
+            'status' => 'validated',
             'pmh_approved_at' => now(),
-            'harga_penawaran' => 30000000,
-            'user_id' => $client->id,
-        ]);
+        ], $project, $client);
 
-        // Client approval
-        $this->actingAs($client)
-            ->post(route('change-requests.quotation.client', $changeRequest))
-            ->assertRedirect();
-        
-        $changeRequest->refresh();
-        $this->assertNotNull($changeRequest->quotation_approved_client_at);
-        $this->assertSame('disetujui', $changeRequest->status); // Still waiting for TP
+        // Detail CR (klien / PM)
+        $this->actingAs($client)->get(route('change-requests.show', $cr))
+            ->assertOk()
+            ->assertSee('Portal Core Banking')
+            ->assertSee('fsd-abc.pdf')
+            ->assertSee(route('change-requests.file', [$cr, 'dokumen_cr']), false);
 
-        // TP approval
-        $this->actingAs($pm)
-            ->post(route('change-requests.quotation.tp', $changeRequest))
-            ->assertRedirect();
+        $this->actingAs($this->makeUser('pm'))->get(route('change-requests.show', $cr))
+            ->assertOk()
+            ->assertSee('sp-xyz.pdf')
+            ->assertSee(route('change-requests.file', [$cr, 'solution_paper_file']), false);
 
-        $changeRequest->refresh();
-        $this->assertNotNull($changeRequest->quotation_approved_tp_at);
-        $this->assertSame('dikerjakan', $changeRequest->status); // Automatically advanced to development!
+        // Review Presales
+        $this->actingAs($this->makeUser('presales'))->get(route('presales.review', $cr))
+            ->assertOk()
+            ->assertSee('Portal Core Banking')
+            ->assertSee('fsd-abc.pdf')
+            ->assertSee('sp-xyz.pdf');
+
+        // Daftar CR tidak lagi memakai fallback statis 'Authentication'
+        $this->actingAs($client)->get(route('change-requests.index', ['view' => 'total']))
+            ->assertOk()
+            ->assertSee('Portal Core Banking')
+            ->assertDontSee('Authentication');
     }
 
-    public function test_can_view_figma_create_cr_form_with_dropdowns_and_details(): void
+    public function test_client_list_only_shows_own_company_change_requests(): void
     {
-        $client = User::factory()->create(['role' => 'client']);
+        $clientOne = $this->makeClientUser();
+        $clientTwo = $this->makeClientUser();
+        $this->makeCr(['judul' => 'CR Milik Klien Satu'], $this->makeProject($clientOne->clientPic->client), $clientOne);
+        $this->makeCr(['judul' => 'CR Milik Klien Dua'], $this->makeProject($clientTwo->clientPic->client), $clientTwo);
 
-        $response = $this->actingAs($client)->get(route('change-requests.create'));
-
-        $response->assertOk();
-        $response->assertSee('Ajukan Change Request Baru');
-        $response->assertSee('Pembuatan Pengajuan CR');
-        $response->assertSee('Nama Perusahaan');
-        $response->assertSee('Inisial Klien');
-        $response->assertSee('Nama PIC');
-        $response->assertSee('Tanggal');
-        $response->assertSee('Nama Project');
-        $response->assertSee('Sistem E-commerce');
-        $response->assertSee('E-Procurement');
-        $response->assertSee('Sistem Enterprise');
-        $response->assertSee('E-Cooper');
-        $response->assertSee('Data Integration');
-        $response->assertSee('CR Owner');
-        $response->assertSee('Nama CR');
-        $response->assertSee('tinyMCE');
-        $response->assertSee('Klik untuk upload PDF');
-        $response->assertSee('Prioritas CR');
-        $response->assertSee('Normal');
-        $response->assertSee('Urgent');
-        $response->assertSee('CR Notes');
-        $response->assertSee('Kembali');
-        $response->assertSee('Submit CR');
+        $this->actingAs($clientOne)->get(route('change-requests.index', ['view' => 'total']))
+            ->assertOk()
+            ->assertSee('CR Milik Klien Satu')
+            ->assertDontSee('CR Milik Klien Dua');
     }
 
-    public function test_can_submit_new_cr_using_figma_form_inputs(): void
+    public function test_draft_can_be_viewed_edited_and_deleted_by_owner(): void
     {
-        $client = User::factory()->create(['role' => 'client', 'name' => 'Totok Antok']);
+        $client = $this->makeClientUser();
+        $draft = $this->makeCr(['judul' => 'Draft Portal Klien', 'status' => 'draft'], $this->makeProject($client->clientPic->client), $client);
 
-        $payload = [
-            'nama_perusahaan' => 'PT Maju Bersama',
-            'inisial_klien'   => 'MB',
-            'nama_pic'        => 'Totok Antok',
-            'nama_project'    => 'Sistem E-commerce',
-            'cr_owner'        => 'Andik Virmansyah',
-            'date'            => '04 Sep 2026',
-            'cr_name'         => 'Integrasi API Pembayaran OVO',
-            'deskripsi_cr'    => '1. LATAR BELAKANG & TUJUAN: Integrasi sistem pembayaran e-wallet.',
-            'prioritas'       => 'urgent',
-            'cr_notes'        => 'Catatan pengajuan CR prioritas tinggi.',
-        ];
+        $this->actingAs($client)->get(route('change-requests.index', ['view' => 'draft']))
+            ->assertOk()
+            ->assertSee('Draft Portal Klien');
+        $this->actingAs($client)->get(route('change-requests.show', $draft))->assertOk();
+        $this->actingAs($client)->get(route('change-requests.edit', $draft))->assertOk();
 
-        $response = $this->actingAs($client)
-            ->post(route('change-requests.store'), $payload);
-
-        $response->assertRedirect(route('change-requests.index'));
-
-        $this->assertDatabaseHas('change_requests', [
-            'klien' => 'PT Maju Bersama',
-            'proyek_terkait' => 'Sistem E-commerce',
-            'judul' => 'Integrasi API Pembayaran OVO',
-            'owner_cr' => 'Andik Virmansyah',
-            'pic_sales' => 'Totok Antok',
-            'prioritas' => 'kritis',
-            'catatan_pengajuan' => 'Catatan pengajuan CR prioritas tinggi.',
-            'status' => 'diajukan',
-        ]);
-    }
-
-    public function test_draft_cr_view_and_actions(): void
-    {
-        $client = User::factory()->create(['role' => 'client', 'name' => 'Totok Antok']);
-
-        ChangeRequest::create([
-            'kode_cr' => 'CR-DRAFT-001',
-            'judul' => 'Fitur SSO Login Karyawan',
-            'deskripsi' => 'Fitur SSO Login Karyawan — draft.',
-            'proyek_terkait' => 'Authentication',
-            'status' => 'draft',
-            'prioritas' => 'normal',
-            'user_id' => $client->id,
-            'klien' => 'PT Maju Bersama',
-            'tanggal_pengajuan' => '2024-02-01',
-        ]);
-
-        // 1. Visit Draft page
-        $res = $this->actingAs($client)->get(route('change-requests.index', ['view' => 'draft']));
-        $res->assertStatus(200);
-        $res->assertSee('DRAFT CR');
-        $res->assertSee('Pantau seluruh permintaan perubahan Anda');
-
-        // Check seeded demo drafts
-        $this->assertDatabaseHas('change_requests', ['status' => 'draft', 'kode_cr' => 'CR-DRAFT-001']);
-
-        $draft = ChangeRequest::where('status', 'draft')->first();
-
-        // 2. Client can review draft
-        $resReview = $this->actingAs($client)->get(route('change-requests.show', $draft));
-        $resReview->assertStatus(200);
-
-        // 3. Client can open edit draft form
-        $resEdit = $this->actingAs($client)->get(route('change-requests.edit', $draft));
-        $resEdit->assertStatus(200);
-
-        // 4. Client can delete draft
-        $resDelete = $this->actingAs($client)->delete(route('change-requests.destroy', $draft));
-        $resDelete->assertRedirect(route('change-requests.index', ['view' => 'draft']));
+        $this->actingAs($client)->delete(route('change-requests.destroy', $draft))
+            ->assertRedirect(route('change-requests.index', ['view' => 'draft']));
         $this->assertDatabaseMissing('change_requests', ['id' => $draft->id]);
     }
 
-    public function test_pm_dashboard_matches_figma_layout(): void
+    public function test_submitted_cr_can_no_longer_be_edited_by_client(): void
     {
-        $pm = User::factory()->create(['role' => 'pm', 'name' => 'Totok Antok']);
+        $client = $this->makeClientUser();
+        $cr = $this->makeCr(['status' => 'diajukan'], $this->makeProject($client->clientPic->client), $client);
 
-        $res = $this->actingAs($pm)->get(route('change-requests.index'));
-        $res->assertStatus(200);
-        $res->assertSee('DASHBOARD');
-        $res->assertSee('Pantau seluruh permintaan perubahan Anda');
-        $res->assertSee('Ajukan CR Baru');
-        $res->assertSee('Semua CR');
-        $res->assertSee('Butuh Persetujuan');
-        $res->assertSee('Development');
-        $res->assertSee('GO LIVE');
-        $res->assertSee('Tren CR Bulanan (Diagram Batang)');
-        $res->assertSee('NOTIFIKASI');
-        $res->assertSee('Draft CR');
+        $this->actingAs($client)->get(route('change-requests.edit', $cr))->assertForbidden();
+        $this->actingAs($client)->delete(route('change-requests.destroy', $cr))->assertForbidden();
+    }
+
+    public function test_pdf_report_export_for_internal_roles_only(): void
+    {
+        $this->makeCr(['judul' => 'CR Laporan PDF']);
+
+        foreach (['pm', 'pmh', 'presales', 'admin'] as $role) {
+            $res = $this->actingAs($this->makeUser($role))->get(route('change-requests.export.pdf'));
+            $res->assertOk();
+            $res->assertHeader('content-type', 'application/pdf');
+            $this->assertStringStartsWith('%PDF', $res->getContent());
+        }
+
+        $this->actingAs($this->makeClientUser())->get(route('change-requests.export.pdf'))->assertForbidden();
+    }
+
+    public function test_pdf_detail_export_respects_cr_visibility(): void
+    {
+        $owner = $this->makeClientUser();
+        $stranger = $this->makeClientUser();
+        $cr = $this->makeCr(['judul' => 'CR Cetak Detail', 'cr_owner' => 'Dewi'], $this->makeProject($owner->clientPic->client), $owner);
+
+        $res = $this->actingAs($owner)->get(route('change-requests.export.pdf', ['id' => $cr->id]));
+        $res->assertOk();
+        $res->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', $res->getContent());
+
+        $this->actingAs($stranger)->get(route('change-requests.export.pdf', ['id' => $cr->id]))->assertForbidden();
+        $this->actingAs($this->makeUser('pm'))->get(route('change-requests.export.pdf', ['id' => $cr->id]))->assertOk();
+    }
+
+    public function test_excel_export_returns_csv(): void
+    {
+        $this->makeCr(['judul' => 'CR Ekspor Excel']);
+
+        $res = $this->actingAs($this->makeUser('presales'))->get(route('change-requests.export.excel'));
+        $res->assertOk();
+        $res->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+        $this->assertStringContainsString('CR Ekspor Excel', $res->streamedContent());
+    }
+
+    public function test_pm_can_store_analysis_and_cr_moves_to_pmh_approval(): void
+    {
+        Storage::fake('public');
+        $pm = $this->makeUser('pm');
+        $pmh = $this->makeUser('pmh');
+        $cr = $this->makeCr(['status' => 'diajukan'], $this->makeProject($this->makeClient(), $pm));
+
+        $this->actingAs($pm)->post(route('change-requests.analysis', $cr), [
+            'mindesk_analisis' => 2,
+            'mindesk_development' => 5,
+            'mindesk_testing' => 3,
+            'catatan_analisis' => 'Perlu integrasi API',
+            'solution_paper_required' => 1,
+            'solution_paper_file' => UploadedFile::fake()->create('sp.pdf', 50, 'application/pdf'),
+            'status' => 'selesai', // harus diabaikan
+        ])->assertRedirect();
+
+        $fresh = $cr->fresh();
+        $this->assertSame('awaiting_pmh', $fresh->status);
+        $this->assertSame(5, (int) $fresh->mindesk_development);
+        $this->assertNotNull($fresh->solution_paper_file);
+        $this->assertDatabaseHas('notifications', ['change_request_id' => $cr->id, 'category' => 'Approval PM Head']);
+    }
+
+    public function test_update_status_cannot_move_backwards(): void
+    {
+        $pm = $this->makeUser('pm');
+        $cr = $this->makeCr(['status' => 'uat']);
+
+        $this->actingAs($pm)->post(route('change-requests.update-status', $cr), ['status' => 'development'])
+            ->assertSessionHas('error');
+        $this->assertSame('uat', $cr->fresh()->status);
+
+        $this->actingAs($pm)->post(route('change-requests.sequential-status', $cr), ['status' => 'golive'])
+            ->assertSessionHas('success');
+        $this->assertSame('golive', $cr->fresh()->status);
+    }
+
+    public function test_client_accepts_quotation_only_after_pmh_approval(): void
+    {
+        $client = $this->makeClientUser();
+        $cr = $this->makeCr(['status' => 'awaiting_pmh'], $this->makeProject($client->clientPic->client), $client);
+
+        $this->actingAs($client)->post(route('change-requests.quotation.client', $cr))->assertSessionHas('error');
+        $this->assertSame('awaiting_pmh', $cr->fresh()->status);
+
+        $cr->update(['status' => 'quotation', 'pmh_approved_at' => now()]);
+        $this->actingAs($client)->post(route('change-requests.quotation.client', $cr))->assertSessionHas('success');
+        $this->assertSame('development', $cr->fresh()->status);
     }
 }
-
