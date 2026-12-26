@@ -425,20 +425,10 @@
             <div class="text-secondary" style="font-size: 0.84rem; line-height: 1.65; color: #334155 !important; overflow-wrap: anywhere; word-break: break-word;">
                 @php
                     $deskripsiKonten = (string) ($changeRequest->deskripsi ?: ($changeRequest->alasan ?: ''));
-                    $decodedKonten = html_entity_decode($deskripsiKonten, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                    $hasHtmlKonten = $decodedKonten !== strip_tags($decodedKonten);
-                    if ($hasHtmlKonten) {
-                        $safeKontenHtml = strip_tags($decodedKonten, '<p><br><b><strong><i><em><u><s><ul><ol><li><span><div><h1><h2><h3><h4><h5><h6><table><thead><tbody><tr><th><td><a><img><blockquote><pre><code><hr>');
-                        $safeKontenHtml = preg_replace('/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $safeKontenHtml);
-                        $safeKontenHtml = preg_replace('/href\s*=\s*(["\'])\s*javascript:.*?\1/i', 'href="#"', $safeKontenHtml);
-                    }
+                    $safeKontenHtml = \App\Models\ChangeRequest::sanitizeHtml($deskripsiKonten);
                 @endphp
                 @if (trim($deskripsiKonten))
-                    @if ($hasHtmlKonten)
-                        {!! $safeKontenHtml !!}
-                    @else
-                        {!! nl2br(e($deskripsiKonten)) !!}
-                    @endif
+                    {!! $safeKontenHtml !!}
                 @else
                     <div class="fw-bold text-muted" style="font-size: 0.95rem; color: #64748B;">-</div>
                 @endif
@@ -620,13 +610,13 @@
                 <div class="row g-3 align-items-start">
                     <div class="col-lg-3 col-md-6 col-12">
                         <label class="field-label-sm">Tanggal Dibuat</label>
-                        <input type="date" id="quotationCreatedDate" class="form-control form-control-white"
+                        <input type="date" id="quotationCreatedDate" name="quotation_created_date" class="form-control form-control-white"
                                value="{{ $todayWib }}" min="{{ $todayWib }}"
                                onchange="syncQuotationDates(this)" oninput="syncQuotationDates(this)">
                     </div>
                     <div class="col-lg-3 col-md-6 col-12">
                         <label class="field-label-sm">Berlaku Sampai</label>
-                        <input type="date" id="quotationValidUntilDate" class="form-control form-control-white"
+                        <input type="date" id="quotationValidUntilDate" name="quotation_valid_until" class="form-control form-control-white"
                                value="{{ $validUntilDefaultWib }}" min="{{ $todayWib }}"
                                onchange="syncQuotationDates(this)" oninput="syncQuotationDates(this)">
                     </div>
@@ -845,6 +835,7 @@
             }
             $paidTerminIds = $orderedInvoices->filter(fn ($inv) => $inv->hasPaymentProof())->pluck('id')->map(fn ($id) => (int) $id)->all();
             $hasAvailableTerminForNewGr = $orderedInvoices->contains(fn ($inv) => !isset($claimedTerminToGrMap[(int) $inv->id]));
+            $nextAutoGrNumber = \App\Models\ChangeRequestGr::generateGrNumber($changeRequest);
         @endphp
 
         {{-- Header & 3 Kartu Ringkasan Kanan Atas --}}
@@ -933,34 +924,29 @@
                 </div>
 
                 <div class="table-responsive" style="border: 1px solid #E2E8F0; border-radius: 12px; background: #FFFFFF;">
-                    <table class="table mb-0 align-middle termin-table">
+                    <table class="table mb-0 align-middle termin-table" style="table-layout: fixed; min-width: 720px;">
                         <thead>
                             <tr>
-                                <th class="text-center" style="width: 55px;">NO</th>
-                                <th style="width: 190px;">NOMOR GR</th>
-                                <th>CAKUPAN TERMIN</th>
-                                <th style="width: 210px;">FILE GR</th>
-                                <th class="text-center" style="width: 185px;">AKSI</th>
+                                <th class="text-center" style="width: 6%;">NO</th>
+                                <th style="width: 22%;">NOMOR GR</th>
+                                <th style="width: 24%;">CAKUPAN TERMIN</th>
+                                <th class="text-end" style="width: 18%;">TOTAL NILAI</th>
+                                <th class="text-center" style="width: 15%;">TGL UPLOAD</th>
+                                <th class="text-center" style="width: 15%;">FILE GR</th>
                             </tr>
                         </thead>
                         <tbody>
                             @forelse($savedCrGrs as $grIdx => $grRow)
                                 @php
-                                    $linkedIds = $grRow->relationLoaded('invoices')
-                                        ? $grRow->invoices->pluck('id')->map(fn ($id) => (int) $id)->all()
-                                        : $grRow->invoices()->pluck('invoices.id')->map(fn ($id) => (int) $id)->all();
-                                    $hasPaidTermin = !empty(array_intersect($linkedIds, $paidTerminIds ?? []));
+                                    $linkedInvoices = $grRow->relationLoaded('invoices')
+                                        ? $grRow->invoices
+                                        : $grRow->invoices()->get();
+                                    $linkedIds = $linkedInvoices->pluck('id')->map(fn ($id) => (int) $id)->all();
+                                    $grTotalNominal = (float) $linkedInvoices->sum('nominal');
+                                    $grUploadDate = $grRow->created_at ? $grRow->created_at->format('d M Y') : '-';
                                     $grViewUrl = !empty($grRow->gr_file)
                                         ? route('change-requests.grs.view', ['changeRequest' => $changeRequest->id, 'gr' => $grRow->id])
                                         : '';
-                                    $grPayload = [
-                                        'id' => (int) $grRow->id,
-                                        'gr_number' => $grRow->gr_number ?? '',
-                                        'gr_file_name' => !empty($grRow->gr_file) ? basename($grRow->gr_file) : '',
-                                        'gr_view_url' => $grViewUrl,
-                                        'invoice_ids' => $linkedIds,
-                                        'has_paid_termin' => $hasPaidTermin,
-                                    ];
                                 @endphp
                                 <tr>
                                     <td class="text-center fw-bold text-muted" style="font-size: 0.82rem;">{{ $grIdx + 1 }}</td>
@@ -986,63 +972,30 @@
                                             </div>
                                         @endif
                                     </td>
-                                    <td>
-                                        @if($grViewUrl)
-                                            <a href="{{ $grViewUrl }}" target="_blank" rel="noopener"
-                                               class="d-inline-flex align-items-center gap-1 fw-semibold text-decoration-none text-truncate"
-                                               style="max-width: 190px; font-size: 0.78rem; color: #0284C7;">
-                                                <i class="bi bi-file-earmark-check-fill flex-shrink-0"></i>
-                                                <span class="text-truncate">{{ basename($grRow->gr_file) }}</span>
-                                            </a>
-                                        @else
-                                            <span class="badge" style="background: #F1F5F9; color: #64748B; font-size: 0.7rem;">Belum diunggah</span>
-                                        @endif
+                                    <td class="text-end fw-bold" style="color: #0F172A; font-size: 0.86rem;">
+                                        {{ $fmtIdr($grTotalNominal) }}
+                                    </td>
+                                    <td class="text-center text-muted fw-medium" style="font-size: 0.8rem;">
+                                        {{ $grUploadDate }}
                                     </td>
                                     <td class="text-center">
-                                        <div class="d-inline-flex align-items-center justify-content-center gap-2">
-                                            @if($hasPaidTermin)
-                                                <button type="button"
-                                                        class="btn btn-sm fw-semibold d-inline-flex align-items-center gap-1"
-                                                        disabled
-                                                        title="Data GR tidak dapat dihapus karena mencakup termin yang sudah dibayar"
-                                                        style="background: #E2E8F0; color: #64748B; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.65rem; border: none; cursor: not-allowed;">
-                                                    <i class="bi bi-lock-fill" style="font-size: 0.78rem;"></i>
-                                                    <span>Terkunci</span>
-                                                </button>
-                                            @else
-                                                <form method="POST"
-                                                      action="{{ route('change-requests.grs.destroy', ['changeRequest' => $changeRequest->id, 'gr' => $grRow->id]) }}"
-                                                      class="d-inline"
-                                                      data-confirm-title="Hapus Data GR"
-                                                      data-confirm="Apakah Anda yakin ingin menghapus Data GR ini secara permanen?"
-                                                      data-confirm-variant="danger"
-                                                      data-confirm-btn="Ya, Hapus">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit"
-                                                            class="btn btn-sm text-white fw-semibold d-inline-flex align-items-center gap-1"
-                                                            style="background: #DC2626; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.65rem; border: none; box-shadow: 0 1px 2px rgba(220,38,38,0.25); transition: opacity 0.15s ease;"
-                                                            onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
-                                                        <i class="bi bi-trash" style="font-size: 0.78rem;"></i>
-                                                        <span>Hapus</span>
-                                                    </button>
-                                                </form>
-                                            @endif
-                                            <button type="button"
-                                                    class="btn btn-sm text-white fw-semibold d-inline-flex align-items-center gap-1"
-                                                    style="background: #FFC107; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.65rem; border: none; box-shadow: 0 1px 2px rgba(255,193,7,0.25); transition: opacity 0.15s ease;"
-                                                    onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';"
-                                                    onclick='openEditGrModal(@json($grPayload))'>
-                                                <i class="bi bi-pencil-square" style="font-size: 0.78rem;"></i>
-                                                <span>Edit</span>
-                                            </button>
-                                        </div>
+                                        @if($grViewUrl)
+                                            <a href="{{ $grViewUrl }}" target="_blank" rel="noopener"
+                                               title="{{ basename($grRow->gr_file) }}"
+                                               class="badge text-decoration-none fw-bold d-inline-flex align-items-center gap-1"
+                                               style="background: #E0F2FE; color: #0284C7; font-size: 0.72rem; padding: 0.38rem 0.65rem; border-radius: 6px;">
+                                                <i class="bi bi-eye"></i>
+                                                <span>Lihat</span>
+                                            </a>
+                                        @else
+                                            <span class="badge" style="background: #F1F5F9; color: #64748B; font-size: 0.7rem;">Belum ada</span>
+                                        @endif
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="5" class="text-center py-4 text-muted small">
-                                        Belum ada Data GR. Klik <strong>+ Tambah GR</strong> untuk mencatat nomor/file GR dan memilih termin cakupannya.
+                                    <td colspan="6" class="text-center py-4 text-muted small">
+                                        Belum ada Data GR. Klik <strong>+ Tambah GR</strong> untuk mengunggah file GR dan memilih termin cakupannya.
                                     </td>
                                 </tr>
                             @endforelse
@@ -1064,7 +1017,56 @@
                     $allPreviousPaid = true;
                     $lockedTerminNotices = [];
                     $waitingGrNotices = [];
-                    $visibleTerminCount = 0;
+                    $visibleTerminRows = [];
+                    $hasPendingTerminUpload = false;
+
+                    foreach ($orderedInvoices as $idx => $inv) {
+                        $termLabel = 'Termin ' . ($idx + 1);
+                        $hasSavedProof = $inv->hasPaymentProof();
+                        $isUnlocked = ($idx === 0) || $allPreviousPaid;
+                        $allPreviousPaid = $allPreviousPaid && $hasSavedProof;
+                        $pctText = (float) $inv->percentage > 0
+                            ? rtrim(rtrim(number_format((float) $inv->percentage, 2, ',', '.'), '0'), ',') . '%'
+                            : null;
+
+                        $hasUploadedGr = $inv->hasUploadedGr();
+                        $hasAnyUploadedDoc = !empty($inv->ba_file) || $hasSavedProof;
+                        $isFullyUploaded = !empty($inv->ba_file) && $hasSavedProof;
+
+                        if (!$isUnlocked) {
+                            $lockedTerminNotices[] = [
+                                'label' => $termLabel,
+                                'percentage' => $pctText,
+                                'nominal' => $fmtIdr($inv->nominal),
+                                'prev_label' => 'Termin ' . $idx,
+                            ];
+                            continue;
+                        }
+
+                        // Termin hanya tampil di Bagian 2 apabila GR untuk termin ini sudah diunggah
+                        if (!$hasUploadedGr && !$hasAnyUploadedDoc) {
+                            $waitingGrNotices[] = [
+                                'label' => $termLabel,
+                                'percentage' => $pctText,
+                                'nominal' => $fmtIdr($inv->nominal),
+                            ];
+                            continue;
+                        }
+
+                        if (!$isFullyUploaded) {
+                            $hasPendingTerminUpload = true;
+                        }
+
+                        $visibleTerminRows[] = [
+                            'inv' => $inv,
+                            'term_label' => $termLabel,
+                            'pct_text' => $pctText,
+                            'has_saved_proof' => $hasSavedProof,
+                            'has_uploaded_gr' => $hasUploadedGr,
+                            'is_fully_uploaded' => $isFullyUploaded,
+                        ];
+                    }
+                    $visibleTerminCount = count($visibleTerminRows);
                 @endphp
 
                 <div class="table-responsive" style="border: 1px solid #E2E8F0; border-radius: 12px; background: #FFFFFF;">
@@ -1077,44 +1079,21 @@
                                 <th class="text-center" style="width: 130px;">BUKTI BAYAR</th>
                                 <th class="text-end" style="width: 145px;">NOMINAL (IDR)</th>
                                 <th class="text-center" style="width: 165px;">STATUS</th>
-                                <th class="text-center" style="width: 165px;">AKSI</th>
+                                @if($hasPendingTerminUpload)
+                                    <th class="text-center" style="width: 140px;">AKSI</th>
+                                @endif
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach($orderedInvoices as $idx => $inv)
+                            @foreach($visibleTerminRows as $row)
                                 @php
-                                    $termLabel = 'Termin ' . ($idx + 1);
-                                    $hasSavedProof = $inv->hasPaymentProof();
-                                    $isUnlocked = ($idx === 0) || $allPreviousPaid;
-                                    $allPreviousPaid = $allPreviousPaid && $hasSavedProof;
-                                    $pctText = (float) $inv->percentage > 0
-                                        ? rtrim(rtrim(number_format((float) $inv->percentage, 2, ',', '.'), '0'), ',') . '%'
-                                        : null;
+                                    $inv = $row['inv'];
+                                    $termLabel = $row['term_label'];
+                                    $pctText = $row['pct_text'];
+                                    $hasSavedProof = $row['has_saved_proof'];
+                                    $hasUploadedGr = $row['has_uploaded_gr'];
+                                    $isFullyUploaded = $row['is_fully_uploaded'];
 
-                                    $hasUploadedGr = $inv->hasUploadedGr();
-                                    $hasAnyUploadedDoc = !empty($inv->ba_file) || $hasSavedProof;
-
-                                    if (!$isUnlocked) {
-                                        $lockedTerminNotices[] = [
-                                            'label' => $termLabel,
-                                            'percentage' => $pctText,
-                                            'nominal' => $fmtIdr($inv->nominal),
-                                            'prev_label' => 'Termin ' . $idx,
-                                        ];
-                                        continue;
-                                    }
-
-                                    // Termin hanya tampil di Bagian 2 apabila GR untuk termin ini sudah diunggah
-                                    if (!$hasUploadedGr && !$hasAnyUploadedDoc) {
-                                        $waitingGrNotices[] = [
-                                            'label' => $termLabel,
-                                            'percentage' => $pctText,
-                                            'nominal' => $fmtIdr($inv->nominal),
-                                        ];
-                                        continue;
-                                    }
-
-                                    $visibleTerminCount++;
                                     $linkedGrs = $inv->resolvedGrItems();
                                     $invViewUrl = !empty($inv->ba_file)
                                         ? route('invoices.documents.view', ['invoice' => $inv->id, 'type' => 'invoice'])
@@ -1213,42 +1192,32 @@
                                             </span>
                                         @endif
                                     </td>
-                                    <td class="text-center">
-                                        @if(!$hasUploadedGr && !$hasAnyUploadedDoc)
-                                            <button type="button"
-                                                    class="btn btn-sm fw-semibold d-inline-flex align-items-center gap-1"
-                                                    style="background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.65rem;"
-                                                    title="Unggah File GR di Bagian 1 terlebih dahulu"
-                                                    onclick="window.showAppToast ? window.showAppToast('File GR untuk {{ $termLabel }} belum diunggah. Silakan tambah atau edit Data GR pada Bagian 1 di atas dan unggah File GR terlebih dahulu sebelum mengunggah Invoice.', 'warning') : alert('File GR untuk {{ $termLabel }} belum diunggah.');">
-                                                <i class="bi bi-lock-fill" style="font-size: 0.78rem;"></i>
-                                                <span>Upload GR Dulu</span>
-                                            </button>
-                                        @elseif($hasAnyUploadedDoc)
-                                            <button type="button"
-                                                    class="btn btn-sm text-white fw-semibold d-inline-flex align-items-center gap-1"
-                                                    style="background: #FFC107; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.65rem; border: none; box-shadow: 0 1px 2px rgba(255,193,7,0.25); transition: opacity 0.15s ease;"
-                                                    onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';"
-                                                    onclick='openTerminDocModal(@json($terminModalData))'>
-                                                <i class="bi bi-pencil-square" style="font-size: 0.78rem;"></i>
-                                                <span>Edit</span>
-                                            </button>
-                                        @else
-                                            <button type="button"
-                                                    class="btn btn-sm text-white fw-semibold d-inline-flex align-items-center gap-1"
-                                                    style="background: #0284C7; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.65rem; border: none; box-shadow: 0 1px 2px rgba(2,132,199,0.25); transition: opacity 0.15s ease;"
-                                                    onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';"
-                                                    onclick='openTerminDocModal(@json($terminModalData))'>
-                                                <i class="bi bi-upload" style="font-size: 0.78rem;"></i>
-                                                <span>Upload</span>
-                                            </button>
-                                        @endif
-                                    </td>
+                                    @if($hasPendingTerminUpload)
+                                        <td class="text-center">
+                                            @if($isFullyUploaded)
+                                                <span class="badge fw-semibold d-inline-flex align-items-center gap-1"
+                                                      style="background: #F1F5F9; color: #64748B; font-size: 0.72rem; padding: 0.35rem 0.65rem; border-radius: 6px;">
+                                                    <i class="bi bi-lock-fill" style="font-size: 0.72rem;"></i>Terkunci
+                                                </span>
+                                            @else
+                                                <button type="button"
+                                                        class="btn btn-sm text-white fw-semibold d-inline-flex align-items-center gap-1"
+                                                        style="background: #0284C7; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.65rem; border: none; box-shadow: 0 1px 2px rgba(2,132,199,0.25); transition: opacity 0.15s ease;"
+                                                        onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';"
+                                                        data-payload='{{ json_encode($terminModalData, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) }}'
+                                                        onclick="openTerminDocModal(JSON.parse(this.dataset.payload))">
+                                                    <i class="bi bi-upload" style="font-size: 0.78rem;"></i>
+                                                    <span>Upload</span>
+                                                </button>
+                                            @endif
+                                        </td>
+                                    @endif
                                 </tr>
                             @endforeach
 
                             @if($visibleTerminCount === 0)
                                 <tr>
-                                    <td colspan="7" class="text-center py-4 px-3">
+                                    <td colspan="{{ $hasPendingTerminUpload ? 7 : 6 }}" class="text-center py-4 px-3">
                                         <div class="d-inline-flex flex-column align-items-center gap-1" style="max-width: 520px;">
                                             <div class="fw-bold" style="color: #0F172A; font-size: 0.88rem;">
                                                 <i class="bi bi-file-earmark-arrow-up me-1 text-primary"></i>
@@ -1377,13 +1346,13 @@
     </div>
 </div>
 
-{{-- Modal Tambah / Edit Data GR --}}
+{{-- Modal Tambah Data GR (Permanen, Nomor Otomatis) --}}
 <div class="modal fade" id="grDocumentModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
             <form id="grModalForm" method="POST" action="{{ route('change-requests.grs.upsert', $changeRequest) }}" enctype="multipart/form-data"
-                  data-confirm-title="Konfirmasi Simpan Data GR"
-                  data-confirm="Data GR beserta cakupan termin yang dipilih akan disimpan ke database. Lanjutkan?"
+                  data-confirm-title="Konfirmasi Upload Data GR"
+                  data-confirm="Data GR dengan nomor otomatis beserta file dan cakupan termin akan disimpan secara permanen (tidak dapat diubah atau dihapus). Lanjutkan?"
                   data-confirm-variant="primary"
                   data-confirm-btn="Ya, Simpan Data GR"
                   onsubmit="return validateGrModalForm(this)">
@@ -1396,13 +1365,23 @@
                 </div>
                 <div class="modal-body px-4 py-3">
                     <div class="mb-3">
-                        <label class="form-label small fw-bold text-dark mb-1">Nomor GR <span class="text-muted fw-normal">(Opsional)</span></label>
-                        <input type="text" name="gr_number" id="grModalNumber" class="form-control" maxlength="100" placeholder="Contoh: GR-2026-001">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-bold text-dark mb-0">Nomor GR</label>
+                            <span class="badge" style="background: #E2E8F0; color: #475569; font-size: 0.68rem; font-weight: 700; border-radius: 4px;">
+                                <i class="bi bi-lock-fill me-1"></i>Otomatis
+                            </span>
+                        </div>
+                        <input type="text" name="gr_number" id="grModalNumber" class="form-control fw-bold font-monospace" readonly
+                               value="{{ $nextAutoGrNumber }}"
+                               style="background-color: #F1F5F9; color: #334155; cursor: not-allowed;">
+                        <div class="form-text text-muted" style="font-size: 0.72rem;">
+                            Format otomatis: <code>GR-(inisial pt)-(tahun pengajuan)-(nomer urut)</code>
+                        </div>
                     </div>
 
                     <div class="mb-3">
                         <div class="d-flex justify-content-between align-items-center mb-1">
-                            <label class="form-label small fw-bold text-dark mb-0">File GR <span class="text-muted fw-normal">(PDF/JPG/PNG, maks. 5 MB)</span></label>
+                            <label class="form-label small fw-bold text-dark mb-0">File GR <span class="text-danger">*</span> <span class="text-muted fw-normal">(Wajib &bull; PDF/JPG/PNG, maks. 5 MB)</span></label>
                             <a id="grModalViewLink" href="#" target="_blank" rel="noopener" class="small fw-bold text-decoration-none" style="display: none; color: #0284C7;">
                                 <i class="bi bi-eye me-1"></i>Lihat File Saat Ini
                             </a>
@@ -1413,6 +1392,9 @@
                             </button>
                             <input type="file" id="grModalFileInput" name="gr_file" accept=".pdf,.jpg,.jpeg,.png" style="display: none;" onchange="onModalPaymentFileChange(this, 'grModalFileLabel', 'Belum ada file dipilih')">
                             <span id="grModalFileLabel" class="text-muted small text-truncate" style="font-size: 0.8rem;">Belum ada file dipilih</span>
+                        </div>
+                        <div class="form-text text-warning small mt-1" style="font-size: 0.72rem; color: #B45309 !important;">
+                            <i class="bi bi-shield-lock-fill me-1"></i>Data GR yang sudah diunggah tidak dapat diubah atau dihapus.
                         </div>
                     </div>
 
@@ -1470,7 +1452,7 @@
         <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
             <form id="terminDocModalForm" method="POST" action="" enctype="multipart/form-data"
                   data-confirm-title="Konfirmasi Simpan Dokumen Termin"
-                  data-confirm="Dokumen Invoice dan Bukti Pembayaran Termin akan disimpan ke database dan memperbarui status pembayaran secara otomatis. Lanjutkan?"
+                  data-confirm="Dokumen Invoice dan Bukti Pembayaran Termin yang sudah diunggah akan dikunci permanen dan tidak dapat diperbarui kembali. Lanjutkan?"
                   data-confirm-variant="success"
                   data-confirm-btn="Ya, Simpan Dokumen"
                   onsubmit="return validateTerminDocModalForm(this)">
@@ -1565,22 +1547,31 @@
     </div>
 </div>
 
+@php
+    $terminListInit = [];
+    if (isset($changeRequest->invoices) && $changeRequest->invoices->count() > 0) {
+        foreach ($changeRequest->invoices->sortBy('id')->values() as $inv) {
+            $cleanTermName = trim((string) preg_replace('/(\s*\(\s*\d+(?:[.,]\d+)?%\s*\))+$/', '', (string) $inv->term_name));
+            $terminListInit[] = [
+                'name' => $cleanTermName !== '' ? $cleanTermName : $inv->term_name,
+                'badge' => $inv->percentage > 0 ? ((float) $inv->percentage . '%') : '',
+                'deliverable' => (string) ($inv->job_description ?? ''),
+                'nominal' => (int) $inv->nominal,
+            ];
+        }
+    }
+@endphp
 <script>
-    let terminList = [
-        @if(isset($changeRequest->invoices) && $changeRequest->invoices->count() > 0)
-            @foreach($changeRequest->invoices as $inv)
-            @php
-                $cleanTermName = trim((string) preg_replace('/(\s*\(\s*\d+(?:[.,]\d+)?%\s*\))+$/', '', (string) $inv->term_name));
-            @endphp
-            {
-                name: "{{ addslashes($cleanTermName !== '' ? $cleanTermName : $inv->term_name) }}",
-                badge: "{{ $inv->percentage > 0 ? (float)$inv->percentage . '%' : '' }}",
-                deliverable: "{{ addslashes($inv->job_description ?? '') }}",
-                nominal: {{ (int)$inv->nominal }}
-            },
-            @endforeach
-        @endif
-    ];
+    function escapePresalesHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    let terminList = @json($terminListInit);
 
     function formatRupiah(num) {
         return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
@@ -1610,13 +1601,13 @@
             tr.innerHTML = `
                 <td class="text-center"><div class="termin-no-badge">${idx + 1}</div></td>
                 <td>
-                    <div class="fw-bold" style="color: #0F172A; font-size: 0.85rem;">${item.name}</div>
-                    <div class="d-flex align-items-center gap-1.5 mt-1">
-                        <span style="background: #DBEAFE; color: #2563EB; font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;">${item.badge || 'Termin'}</span>
+                    <div class="fw-bold" style="color: #0F172A; font-size: 0.85rem;">${escapePresalesHtml(item.name)}</div>
+                    <div class="d-flex align-items-center mt-1" style="gap: 0.38rem;">
+                        <span style="background: #DBEAFE; color: #2563EB; font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;">${escapePresalesHtml(item.badge || 'Termin')}</span>
                     </div>
                 </td>
                 <td>
-                    <div class="fw-semibold text-dark" style="font-size: 0.83rem;">${item.deliverable}</div>
+                    <div class="fw-semibold text-dark" style="font-size: 0.83rem;">${escapePresalesHtml(item.deliverable)}</div>
                 </td>
                 <td class="text-end fw-bold" style="color: #0F172A; font-size: 0.88rem;">${formatRupiah(item.nominal)}</td>
                 <td class="text-center">
@@ -2081,9 +2072,9 @@
         return true;
     }
 
-    let savedEmailTujuan = "{{ old('metode_pengiriman', 'email') === 'whatsapp' ? '' : old('tujuan_pengiriman', '') }}";
-    let savedPhoneTujuan = "{{ old('metode_pengiriman', 'email') === 'whatsapp' ? old('tujuan_pengiriman', '') : '' }}";
-    let currentDeliveryMode = "{{ old('metode_pengiriman', 'email') }}";
+    let savedEmailTujuan = @json(old('metode_pengiriman', 'email') === 'whatsapp' ? '' : (string) old('tujuan_pengiriman', ''));
+    let savedPhoneTujuan = @json(old('metode_pengiriman', 'email') === 'whatsapp' ? (string) old('tujuan_pengiriman', '') : '');
+    let currentDeliveryMode = @json((string) old('metode_pengiriman', 'email'));
 
     function onDeliveryMethodChange(method) {
         const label = document.getElementById('tujuanPengirimanLabel');
@@ -2133,6 +2124,7 @@
     const PAYMENT_MAX_BYTES = 5 * 1024 * 1024;
     const GR_NUMBER_PATTERN = /^[A-Za-z0-9\/\.\-_ ]+$/;
     const INVOICE_UPLOAD_URL_TEMPLATE = "{{ route('invoices.documents.upload', ['invoice' => '__INVOICE_ID__']) }}";
+    const AUTO_GR_NUMBER = @json($nextAutoGrNumber ?? '');
 
     function validatePaymentFile(file) {
         if (!file) return { valid: true };
@@ -2225,7 +2217,7 @@
     function openAddGrModal() {
         document.getElementById('grModalTitle').innerHTML = '<i class="bi bi-plus-circle text-primary me-2"></i>Tambah Data GR';
         document.getElementById('grModalId').value = '';
-        document.getElementById('grModalNumber').value = '';
+        document.getElementById('grModalNumber').value = AUTO_GR_NUMBER;
         document.getElementById('grModalFileInput').value = '';
         const lbl = document.getElementById('grModalFileLabel');
         lbl.innerText = 'Belum ada file dipilih';
@@ -2236,64 +2228,17 @@
         bootstrap.Modal.getOrCreateInstance(document.getElementById('grDocumentModal')).show();
     }
 
-    function openEditGrModal(grData) {
-        document.getElementById('grModalTitle').innerHTML = '<i class="bi bi-pencil-square text-primary me-2"></i>Edit Data GR';
-        document.getElementById('grModalId').value = grData.id || '';
-        document.getElementById('grModalNumber').value = grData.gr_number || '';
-        document.getElementById('grModalFileInput').value = '';
-
-        const lbl = document.getElementById('grModalFileLabel');
-        if (grData.gr_file_name) {
-            lbl.innerText = grData.gr_file_name;
-            lbl.style.color = '#0F172A';
-            lbl.classList.remove('text-muted');
-        } else {
-            lbl.innerText = 'Belum ada file dipilih';
-            lbl.style.color = '#64748B';
-            lbl.classList.add('text-muted');
-        }
-
-        const viewLink = document.getElementById('grModalViewLink');
-        if (grData.gr_view_url) {
-            viewLink.href = grData.gr_view_url;
-            viewLink.style.display = 'inline-block';
-        } else {
-            viewLink.style.display = 'none';
-        }
-
-        filterGrModalTerminChoices(grData.id, grData.invoice_ids || []);
-        bootstrap.Modal.getOrCreateInstance(document.getElementById('grDocumentModal')).show();
-    }
-
     function validateGrModalForm(form) {
-        const grNumEl = document.getElementById('grModalNumber');
         const grFileEl = document.getElementById('grModalFileInput');
-        const grIdVal = document.getElementById('grModalId').value;
-        const viewLinkVisible = document.getElementById('grModalViewLink').style.display !== 'none';
-
-        const grNum = grNumEl ? (grNumEl.value || '').trim() : '';
-        if (grNum.length > 100) {
-            if (typeof window.showAppToast === 'function') window.showAppToast('Nomor GR maksimal 100 karakter.', 'warning');
-            if (grNumEl) grNumEl.focus();
-            return false;
-        }
-        if (grNum !== '' && !GR_NUMBER_PATTERN.test(grNum)) {
-            if (typeof window.showAppToast === 'function') window.showAppToast('Nomor GR hanya boleh berisi huruf, angka, spasi, (/), (.), (-), atau (_).', 'warning');
-            if (grNumEl) grNumEl.focus();
-            return false;
-        }
-
         const hasNewFile = !!(grFileEl && grFileEl.files && grFileEl.files[0]);
-        if (hasNewFile) {
-            const check = validatePaymentFile(grFileEl.files[0]);
-            if (!check.valid) {
-                if (typeof window.showAppToast === 'function') window.showAppToast(check.message, 'error');
-                return false;
-            }
+        if (!hasNewFile) {
+            if (typeof window.showAppToast === 'function') window.showAppToast('File GR bersifat wajib dan harus diunggah.', 'warning');
+            return false;
         }
 
-        if (grNum === '' && !hasNewFile && !(grIdVal && viewLinkVisible)) {
-            if (typeof window.showAppToast === 'function') window.showAppToast('Isi minimal Nomor GR atau pilih File GR.', 'warning');
+        const check = validatePaymentFile(grFileEl.files[0]);
+        if (!check.valid) {
+            if (typeof window.showAppToast === 'function') window.showAppToast(check.message, 'error');
             return false;
         }
 
@@ -2352,6 +2297,13 @@
     }
 
     function openTerminDocModal(data) {
+        if (data.invoice_file_name && data.proof_file_name) {
+            if (typeof window.showAppToast === 'function') {
+                window.showAppToast('Dokumen termin ini sudah diunggah dan dikunci permanen sehingga tidak dapat diperbarui.', 'warning');
+            }
+            return;
+        }
+
         const form = document.getElementById('terminDocModalForm');
         form.action = INVOICE_UPLOAD_URL_TEMPLATE.replace('__INVOICE_ID__', data.id);
         document.getElementById('terminDocModalInvoiceId').value = data.id;
@@ -2543,8 +2495,20 @@
         }
 
         const totalTermin = terminList.reduce((sum, item) => sum + Number(item.nominal || 0), 0);
-        if (terminList.length > 0 && totalTermin > totalNum) {
-            if (typeof window.showAppToast === 'function') window.showAppToast('Total nominal termin pembayaran (' + formatRupiah(totalTermin) + ') melebihi Total Harga Penawaran (' + formatRupiah(totalNum) + ').', 'warning');
+        if (terminList.length > 0 && Math.abs(totalTermin - totalNum) > 1) {
+            const msgTermin = totalTermin > totalNum
+                ? 'Total nominal termin pembayaran (' + formatRupiah(totalTermin) + ') melebihi Total Harga Penawaran (' + formatRupiah(totalNum) + ').'
+                : 'Total nominal termin pembayaran (' + formatRupiah(totalTermin) + ') belum mencapai 100% dari Total Harga Penawaran (' + formatRupiah(totalNum) + '). Sisa: ' + formatRupiah(totalNum - totalTermin) + '.';
+            if (typeof window.showAppToast === 'function') window.showAppToast(msgTermin, 'warning');
+            return;
+        }
+
+        const quotFileInput = document.getElementById('dokumenFileInput');
+        const hasExistingQuotationFile = {{ !empty($changeRequest->quotation_file) ? 'true' : 'false' }};
+        if (!hasExistingQuotationFile && (!quotFileInput || !quotFileInput.files || quotFileInput.files.length === 0)) {
+            if (typeof window.showAppToast === 'function') window.showAppToast('Dokumen Quotation (PDF) wajib diunggah sebelum menyimpan Quotation.', 'warning');
+            const dropzone = document.getElementById('dokumenUploadBox') || quotFileInput;
+            if (dropzone) dropzone.scrollIntoView({ behavior: 'smooth', block: 'center' });
             return;
         }
 
@@ -2561,11 +2525,6 @@
 
         let confirmMessage = 'Quotation beserta skema termin pembayaran akan disimpan ke database. Lanjutkan?';
         let confirmVariant = 'success';
-        if (terminList.length > 0 && totalTermin < totalNum) {
-            const sisa = totalNum - totalTermin;
-            confirmMessage = 'Total termin pembayaran belum mencapai 100% dari Total Harga Penawaran (sisa alokasi ' + formatRupiah(sisa) + '). Tetap simpan Quotation ke database?';
-            confirmVariant = 'warning';
-        }
 
         if (form) {
             if (typeof window.confirmAndSubmitForm === 'function') {

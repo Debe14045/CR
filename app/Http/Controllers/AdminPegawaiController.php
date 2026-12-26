@@ -15,23 +15,32 @@ class AdminPegawaiController extends Controller
         $query = Pegawai::with('user');
 
         if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('nip', 'like', "%{$search}%")
-                  ->orWhere('name', 'like', "%{$search}%")
-                  ->orWhere('divisi', 'like', "%{$search}%")
-                  ->orWhere('departemen', 'like', "%{$search}%")
-                  ->orWhere('position', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('role', 'like', "%{$search}%");
+            $search = trim((string) $request->search);
+            $likeOp = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->where(function ($q) use ($search, $likeOp) {
+                $q->where('nip', $likeOp, "%{$search}%")
+                  ->orWhere('name', $likeOp, "%{$search}%")
+                  ->orWhere('divisi', $likeOp, "%{$search}%")
+                  ->orWhere('departemen', $likeOp, "%{$search}%")
+                  ->orWhere('position', $likeOp, "%{$search}%")
+                  ->orWhere('email', $likeOp, "%{$search}%")
+                  ->orWhere('role', $likeOp, "%{$search}%");
             });
         }
 
         if ($request->filled('role')) {
-            $query->where('role', $request->role);
+            $roleFilter = $request->role;
+            if (in_array($roleFilter, ['programmer', 'staff'], true)) {
+                $query->where('role', 'non_login');
+            } else {
+                $query->where('role', $roleFilter);
+            }
         }
 
         $perPage = (int) $request->input('per_page', 10);
+        if (!in_array($perPage, [5, 10, 15, 20, 25, 50, 100], true)) {
+            $perPage = 10;
+        }
         $pegawais = $query->latest()->paginate($perPage)->withQueryString();
 
         return view('admin.pegawai.index', compact('pegawais'));
@@ -81,6 +90,9 @@ class AdminPegawaiController extends Controller
 
     public function store(Request $request)
     {
+        if ($request->filled('email')) {
+            $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
+        }
         $selectedRole = $request->filled('role') ? $request->role : null;
         $hasAccount = !is_null($selectedRole);
 
@@ -134,7 +146,8 @@ class AdminPegawaiController extends Controller
             return redirect()->route('admin.pegawai.index')->with('success', $msg);
         } catch (\Throwable $e) {
             DB::rollBack();
-            return back()->withInput()->with('error', 'Gagal menambahkan pegawai: ' . $e->getMessage());
+            report($e);
+            return back()->withInput()->with('error', 'Gagal menambahkan pegawai. Periksa kembali data dan coba lagi.');
         }
     }
 
@@ -146,6 +159,9 @@ class AdminPegawaiController extends Controller
 
     public function update(Request $request, Pegawai $pegawai)
     {
+        if ($request->filled('email')) {
+            $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
+        }
         $selectedRole = $request->filled('role') ? $request->role : null;
         $hasAccount = !is_null($selectedRole);
         $userId = $pegawai->user_id;
@@ -155,18 +171,21 @@ class AdminPegawaiController extends Controller
             $this->pegawaiValidationMessages()
         );
 
-        if (!$hasAccount && $pegawai->user) {
+        if ($pegawai->user) {
             $u = $pegawai->user;
-            if (
-                auth()->id() === $u->id
-                || $u->changeRequests()->exists()
-                || $u->managedProjects()->exists()
-                || $u->projectsAsPm()->exists()
-                || $u->changeRequestsAsPm()->exists()
-            ) {
+            $hasPmAssignments = $u->managedProjects()->exists() || $u->projectsAsPm()->exists() || $u->changeRequestsAsPm()->exists();
+            $remainsEligiblePm = $selectedRole === 'pm' || ($selectedRole === 'pmh' && $request->boolean('can_act_as_pm'));
+
+            if (!$hasAccount && (auth()->id() === $u->id || $u->changeRequests()->exists() || $hasPmAssignments)) {
                 return back()->withInput()->with(
                     'error',
                     'Akun login pegawai ini tidak dapat dihapus karena masih sedang login atau terhubung ke data proyek / Change Request.'
+                );
+            }
+            if ($hasAccount && !$remainsEligiblePm && $hasPmAssignments) {
+                return back()->withInput()->with(
+                    'error',
+                    'Role pegawai ini tidak dapat diubah dari PM karena masih ditugaskan pada proyek / Change Request aktif.'
                 );
             }
         }
@@ -224,12 +243,29 @@ class AdminPegawaiController extends Controller
                              ->with('success', 'Data pegawai ' . $pegawai->name . ' berhasil diperbarui.');
         } catch (\Throwable $e) {
             DB::rollBack();
-            return back()->withInput()->with('error', 'Gagal memperbarui pegawai: ' . $e->getMessage());
+            report($e);
+            return back()->withInput()->with('error', 'Gagal memperbarui pegawai. Periksa kembali data dan coba lagi.');
         }
     }
 
     public function destroy(Pegawai $pegawai)
     {
+        if ($pegawai->user) {
+            $u = $pegawai->user;
+            if (
+                auth()->id() === $u->id
+                || $u->changeRequests()->exists()
+                || $u->managedProjects()->exists()
+                || $u->projectsAsPm()->exists()
+                || $u->changeRequestsAsPm()->exists()
+            ) {
+                return back()->with(
+                    'error',
+                    'Pegawai ini tidak dapat dihapus karena sedang login atau masih terhubung ke data proyek / Change Request. Nonaktifkan akun sebagai gantinya.'
+                );
+            }
+        }
+
         DB::beginTransaction();
         try {
             $hadAccount = !is_null($pegawai->user);
@@ -246,7 +282,8 @@ class AdminPegawaiController extends Controller
             return redirect()->route('admin.pegawai.index')->with('success', $message);
         } catch (\Throwable $e) {
             DB::rollBack();
-            return back()->with('error', 'Gagal menghapus pegawai: ' . $e->getMessage());
+            report($e);
+            return back()->with('error', 'Gagal menghapus pegawai. Pastikan tidak ada data terkait yang terkunci.');
         }
     }
 
@@ -254,6 +291,10 @@ class AdminPegawaiController extends Controller
     {
         if (!$pegawai->hasWebAccount()) {
             return redirect()->back()->with('error', 'Pegawai tanpa akun login web tidak memiliki status akun aktif/nonaktif.');
+        }
+
+        if ($pegawai->user_id && auth()->id() === (int) $pegawai->user_id && $pegawai->is_active) {
+            return redirect()->back()->with('error', 'Anda tidak dapat menonaktifkan akun Anda sendiri yang sedang aktif digunakan.');
         }
 
         $pegawai->update(['is_active' => !$pegawai->is_active]);

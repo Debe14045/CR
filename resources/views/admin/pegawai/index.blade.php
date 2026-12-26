@@ -86,8 +86,7 @@
                     <li><a class="dropdown-item py-2 {{ $roleParam === 'presales' ? 'active fw-bold' : '' }}" href="{{ request()->fullUrlWithQuery(['role' => 'presales', 'page' => 1]) }}">Presales</a></li>
                     <li><a class="dropdown-item py-2 {{ $roleParam === 'admin' ? 'active fw-bold' : '' }}" href="{{ request()->fullUrlWithQuery(['role' => 'admin', 'page' => 1]) }}">Administrator</a></li>
                     <li><hr class="dropdown-divider my-1"></li>
-                    <li><a class="dropdown-item py-2 {{ $roleParam === 'programmer' ? 'active fw-bold' : '' }}" href="{{ request()->fullUrlWithQuery(['role' => 'programmer', 'page' => 1]) }}">Programmer (Non-Login)</a></li>
-                    <li><a class="dropdown-item py-2 {{ $roleParam === 'staff' ? 'active fw-bold' : '' }}" href="{{ request()->fullUrlWithQuery(['role' => 'staff', 'page' => 1]) }}">Tim Teknis / Staff</a></li>
+                    <li><a class="dropdown-item py-2 {{ $roleParam === 'non_login' ? 'active fw-bold' : '' }}" href="{{ request()->fullUrlWithQuery(['role' => 'non_login', 'page' => 1]) }}">Non-Login (Teknis / Staff)</a></li>
                 </ul>
             </div>
             @if(request()->filled('search') || request()->filled('role'))

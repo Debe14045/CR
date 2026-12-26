@@ -102,12 +102,14 @@
                             {{ $cr->statusLabel() }}
                         </span>
 
+                        @if(auth()->check() && auth()->user()->isPm())
                         {{-- Update Status Button (Modal 1-Step) --}}
                         <button type="button" class="btn btn-sm text-white fw-semibold px-3"
                                 style="background: #0284C7; border-radius: 8px; font-size: 0.8rem;"
                                 data-bs-toggle="modal" data-bs-target="#updateStatusModal{{ $cr->id }}">
                             <i class="bi bi-arrow-repeat me-1"></i> Update Status
                         </button>
+                        @endif
 
                         <a href="{{ route('change-requests.show', $cr) }}" class="btn btn-sm btn-outline-secondary px-3"
                            style="border-radius: 8px; font-size: 0.8rem; font-weight: 600;">
@@ -216,25 +218,24 @@
                                         <label class="form-label small fw-bold text-dark mb-1">
                                             Catatan / Alasan Pembaruan Status <span class="text-danger">* (Wajib Diisi)</span>
                                         </label>
-                                        <textarea name="catatan_status" class="form-control" rows="3"
+                                        <textarea name="catatan_revisi" class="form-control" rows="3"
                                                   placeholder="Jelaskan progres yang telah tercapai, kendala, atau justifikasi perpindahan status ini..." required></textarea>
                                         <div class="form-text small" style="font-size: 0.72rem;">Catatan ini akan otomatis diarsipkan dalam riwayat audit log CR.</div>
                                     </div>
 
-                                    {{-- Area Berita Acara (BA): Ditampilkan dinamis (SIT opsional, UAT & Go-Live mandatory) --}}
-                                    <div class="col-12" id="baSection{{ $cr->id }}" style="{{ in_array($cr->status, ['sit', 'uat', 'golive']) ? 'display: block;' : 'display: none;' }}">
+                                    {{-- Area Berita Acara (BA): Wajib pada setiap perubahan status --}}
+                                    <div class="col-12" id="baSection{{ $cr->id }}" style="display: block;">
                                         <div class="p-3 rounded-3 border bg-light">
                                             <div class="fw-bold small text-dark mb-2 d-flex align-items-center gap-2">
                                                 <i class="bi bi-file-earmark-text text-primary"></i>
                                                 <span id="baSectionTitle{{ $cr->id }}">Kelengkapan Berita Acara (BA)</span>
-                                                <span class="badge bg-danger-subtle text-danger" id="baMandatoryBadge{{ $cr->id }}" style="display: none;">Wajib untuk UAT / Go-Live</span>
-                                                <span class="badge bg-secondary-subtle text-secondary" id="baOptionalBadge{{ $cr->id }}">Opsional untuk SIT</span>
+                                                <span class="badge bg-danger-subtle text-danger" id="baMandatoryBadge{{ $cr->id }}">Wajib Setiap Update Status</span>
                                             </div>
 
                                             <div class="row g-3">
                                                 <div class="col-md-6">
-                                                    <label class="form-label small fw-semibold text-dark mb-1">Upload Berita Acara (PDF/DOC)</label>
-                                                    <input type="file" name="berita_acara_file" id="baFile{{ $cr->id }}" class="form-control form-control-sm" accept=".pdf,.doc,.docx,.zip">
+                                                    <label class="form-label small fw-semibold text-dark mb-1">Upload Berita Acara (PDF/DOC/DOCX) <span class="text-danger">*</span></label>
+                                                    <input type="file" name="berita_acara_file" id="baFile{{ $cr->id }}" class="form-control form-control-sm" accept=".pdf,.doc,.docx" required>
                                                     @if($cr->berita_acara_file)
                                                         <div class="small text-success mt-1"><i class="bi bi-check-circle me-1"></i> File BA telah terunggah</div>
                                                     @endif
@@ -271,7 +272,7 @@
         </div>
 
         {{-- Pagination --}}
-        @if($changeRequests->hasPages())
+        @if(method_exists($changeRequests, 'hasPages') && $changeRequests->hasPages())
             <div class="d-flex justify-content-center mt-4">
                 {{ $changeRequests->links() }}
             </div>
@@ -284,29 +285,9 @@
     function toggleBaFields(status, crId) {
         const baSec = document.getElementById('baSection' + crId);
         const baFile = document.getElementById('baFile' + crId);
-        const baDate = document.getElementById('baDate' + crId);
-        const manBadge = document.getElementById('baMandatoryBadge' + crId);
-        const optBadge = document.getElementById('baOptionalBadge' + crId);
-
         if (!baSec) return;
-
-        if (status === 'sit') {
-            baSec.style.display = 'block';
-            if (manBadge) manBadge.style.display = 'none';
-            if (optBadge) optBadge.style.display = 'inline-block';
-            if (baFile) baFile.required = false;
-            if (baDate) baDate.required = false;
-        } else if (status === 'uat' || status === 'golive') {
-            baSec.style.display = 'block';
-            if (manBadge) manBadge.style.display = 'inline-block';
-            if (optBadge) optBadge.style.display = 'none';
-            if (baFile) baFile.required = false; // let backend validate existing or newly uploaded
-            if (baDate) baDate.required = true;
-        } else {
-            baSec.style.display = 'none';
-            if (baFile) baFile.required = false;
-            if (baDate) baDate.required = false;
-        }
+        baSec.style.display = 'block';
+        if (baFile) baFile.required = true;
     }
 </script>
 @endsection

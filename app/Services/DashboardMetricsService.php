@@ -137,6 +137,8 @@ class DashboardMetricsService
 
         if (in_array($normalizedRole, ['pmh', 'presales'], true)) {
             $query->visibleForRole($normalizedRole);
+        } elseif ($normalizedRole === 'pm' && $user) {
+            $query->forPm($user);
         } elseif ($normalizedRole === 'client') {
             $clientId = optional($user?->clientPic)->client_id;
             if ($clientId) {
@@ -355,10 +357,10 @@ class DashboardMetricsService
             $soonLimit
         ) {
             $statusKey = strtolower((string) ($cr->status ?? 'diajukan'));
-            $invoices = $cr->invoices;
+            $invoices = $cr->invoices->filter(fn ($inv) => strtolower((string) ($inv->payment_status ?? 'pending')) !== 'cancelled')->values();
             $hasInvoices = $invoices->isNotEmpty();
-            $paidInvoices = $invoices->filter(fn ($inv) => $inv->hasPaymentProof());
-            $unpaidInvoices = $invoices->reject(fn ($inv) => $inv->hasPaymentProof());
+            $paidInvoices = $invoices->filter(fn ($inv) => $inv->isPaid());
+            $unpaidInvoices = $invoices->reject(fn ($inv) => $inv->isPaid());
             $allPaid = $hasInvoices && $unpaidInvoices->isEmpty();
 
             $lifecycleStage = $this->resolveClientLifecycleStage($statusKey, $hasInvoices, $allPaid);
@@ -419,11 +421,11 @@ class DashboardMetricsService
                     'cr' => $cr,
                     'target_date' => $targetDate,
                     'is_overdue' => $isOverdue,
-                    'days_diff' => $today->diffInDays($targetDate, false),
+                    'days_diff' => (int) $today->diffInDays($targetDate, false),
                 ]);
             }
 
-            $pmNames = $cr->assignedPms()->map(fn ($pm) => $pm->pegawai?->nama_lengkap ?: $pm->name)->filter()->values();
+            $pmNames = $cr->assignedPms()->map(fn ($pm) => $pm->pegawai?->name ?: $pm->name)->filter()->values();
             $pmLabel = $pmNames->isNotEmpty() ? $pmNames->implode(', ') : 'Menunggu Penugasan PM';
 
             $estimatedValue = $crValue > 0 ? $crValue : $cr->saranHargaPenawaran();
@@ -632,9 +634,14 @@ class DashboardMetricsService
                 $dt = $cr->tanggal_pengajuan ?: $cr->created_at;
                 return $dt && (int) $dt->month <= 6;
             })->count();
-            $h2Count = $crs->count() - $h1Count;
+            $h2Count = $crs->filter(function (ChangeRequest $cr) {
+                $dt = $cr->tanggal_pengajuan ?: $cr->created_at;
+                return $dt && (int) $dt->month > 6;
+            })->count();
             if ($h1Count > 0 && $h2Count === 0) {
                 $endMonth = Carbon::create($selectedYear, 6, 1)->startOfMonth();
+            } elseif ($selectedYear === (int) Carbon::now()->year && (int) Carbon::now()->month < 12) {
+                $endMonth = Carbon::now()->copy()->startOfMonth();
             }
         } else {
             $latestCrDate = $crs->map(fn (ChangeRequest $cr) => $cr->tanggal_pengajuan ?: $cr->created_at)->filter()->max();
@@ -1045,10 +1052,10 @@ class DashboardMetricsService
             $today
         ) {
             $statusKey = strtolower((string) ($cr->status ?? 'validated'));
-            $invoices = $cr->invoices;
+            $invoices = $cr->invoices->filter(fn ($inv) => strtolower((string) ($inv->payment_status ?? 'pending')) !== 'cancelled')->values();
             $hasInvoices = $invoices->isNotEmpty();
-            $paidInvoices = $invoices->filter(fn ($inv) => $inv->hasPaymentProof());
-            $unpaidInvoices = $invoices->reject(fn ($inv) => $inv->hasPaymentProof());
+            $paidInvoices = $invoices->filter(fn ($inv) => $inv->isPaid());
+            $unpaidInvoices = $invoices->reject(fn ($inv) => $inv->isPaid());
             $allPaid = $hasInvoices && $unpaidInvoices->isEmpty();
 
             $lifecycleStage = $this->resolveClientLifecycleStage($statusKey, $hasInvoices, $allPaid);
@@ -1075,11 +1082,12 @@ class DashboardMetricsService
 
             $crMissingGrCount = 0;
             if ($hasInvoices) {
-                foreach ($invoices as $idx => $inv) {
+                $activeInvs = $invoices->filter(fn ($inv) => strtolower((string) ($inv->payment_status ?? 'pending')) !== 'cancelled')->sortBy('id')->values();
+                foreach ($activeInvs as $idx => $inv) {
                     $nom = (float) ($inv->nominal ?? 0);
                     $totalTerminCount++;
                     $totalTagihanTermin += $nom;
-                    if ($inv->hasPaymentProof()) {
+                    if ($inv->isPaid()) {
                         $paidTerminCount++;
                         $totalPaidAmount += $nom;
                     } else {
@@ -1117,7 +1125,7 @@ class DashboardMetricsService
                 ]);
             }
 
-            $pmNames = $cr->assignedPms()->map(fn ($pm) => $pm->pegawai?->nama_lengkap ?: $pm->name)->filter()->values();
+            $pmNames = $cr->assignedPms()->map(fn ($pm) => $pm->pegawai?->name ?: $pm->name)->filter()->values();
             $pmLabel = $pmNames->isNotEmpty() ? $pmNames->implode(', ') : '-';
             $badge = $cr->statusBadgeConfig();
             $stageMeta = $this->clientLifecycleStageMeta($lifecycleStage);
@@ -1192,7 +1200,7 @@ class DashboardMetricsService
         $clientStats = $filteredCrs->groupBy('client_id')->map(function (Collection $group) {
             $first = $group->first();
             $val = (float) $group->sum('harga_penawaran');
-            $outstanding = (float) $group->sum(fn (ChangeRequest $cr) => $cr->invoices->reject(fn ($i) => $i->hasPaymentProof())->sum('nominal'));
+            $outstanding = (float) $group->sum(fn (ChangeRequest $cr) => $cr->invoices->filter(fn ($i) => strtolower((string) ($i->payment_status ?? 'pending')) !== 'cancelled')->reject(fn ($i) => $i->isPaid())->sum('nominal'));
             return [
                 'client_id' => $first->client_id,
                 'company' => $first->client?->company ?: 'Klien Lainnya',
@@ -1255,7 +1263,7 @@ class DashboardMetricsService
             $events = collect();
             foreach ($crs as $cr) {
                 foreach ($cr->invoices as $inv) {
-                    if (!$inv->hasPaymentProof()) {
+                    if (!$inv->isPaid()) {
                         continue;
                     }
                     $dt = $inv->actual_payment_date ?: ($inv->updated_at ?: $inv->created_at);
@@ -1322,9 +1330,13 @@ class DashboardMetricsService
         $weekly['subtitle'] = '6 Minggu Terakhir';
 
         // Bulanan
-        $endMonth = $selectedYear
-            ? Carbon::create($selectedYear, 12, 1)->startOfMonth()
-            : ($latestDate && $latestDate->gt(Carbon::now()) ? $latestDate : Carbon::now())->copy()->startOfMonth();
+        if ($selectedYear) {
+            $endMonth = ($selectedYear === (int) Carbon::now()->year && (int) Carbon::now()->month < 12)
+                ? Carbon::now()->copy()->startOfMonth()
+                : Carbon::create($selectedYear, 12, 1)->startOfMonth();
+        } else {
+            $endMonth = ($latestDate && $latestDate->gt(Carbon::now()) ? $latestDate : Carbon::now())->copy()->startOfMonth();
+        }
         $startMonth = $endMonth->copy()->subMonths(5);
         $monthlyBuckets = [];
         for ($i = 0; $i < 6; $i++) {
@@ -1348,6 +1360,958 @@ class DashboardMetricsService
         $yearly['subtitle'] = '5 Tahun Terakhir';
 
         return compact('daily', 'weekly', 'monthly', 'yearly');
+    }
+
+    /**
+     * Siapkan data dashboard OPERASIONAL untuk Project Manager (PM).
+     */
+    public function getPmDashboardData(?User $user, ?int $clientId = null, ?int $projectId = null, ?string $year = null): array
+    {
+        $baseMetrics = $this->getMetrics($user, 'pm');
+
+        $allPmCrsQuery = ChangeRequest::query()
+            ->with(['client', 'project.pm.pegawai', 'project.pms.pegawai', 'pm.pegawai', 'pms.pegawai', 'invoices'])
+            ->whereRaw("LOWER(COALESCE(status, '')) != 'draft'");
+        if ($user) {
+            $allPmCrsQuery->forPm($user);
+        }
+        $allPmCrs = $allPmCrsQuery->latest('id')->get();
+
+        $clients = Client::whereIn('id', $allPmCrs->pluck('client_id')->filter()->unique()->all())
+            ->orderBy('company')
+            ->get(['id', 'company']);
+
+        $selectedClientId = $clientId ?: null;
+        $selectedProjectId = $projectId ?: null;
+
+        $pmProjectIds = $allPmCrs->pluck('project_id')->filter()->unique()->all();
+        $projectsQuery = Project::query()->orderBy('nama_proyek');
+        if ($user) {
+            $uid = (int) $user->id;
+            $projectsQuery->where(function ($q) use ($uid, $pmProjectIds) {
+                $q->where('pm_id', $uid)
+                  ->orWhereHas('pms', fn ($pq) => $pq->where('users.id', $uid));
+                if (!empty($pmProjectIds)) {
+                    $q->orWhereIn('id', $pmProjectIds);
+                }
+            });
+        }
+        if ($selectedClientId) {
+            $projectsQuery->where('client_id', $selectedClientId);
+        }
+        $projects = $projectsQuery->get(['id', 'client_id', 'nama_proyek']);
+
+        $availableYears = $allPmCrs
+            ->map(fn (ChangeRequest $cr) => ($cr->tanggal_pengajuan ?: $cr->created_at)?->year)
+            ->filter()
+            ->push((int) Carbon::now()->year)
+            ->unique()
+            ->sortDesc()
+            ->values();
+
+        $selectedYear = ($year !== null && $year !== '' && $year !== 'all' && ctype_digit((string) $year))
+            ? (int) $year
+            : null;
+
+        $filteredCrs = $allPmCrs->filter(function (ChangeRequest $cr) use ($selectedClientId, $selectedProjectId, $selectedYear) {
+            if ($selectedClientId && (int) $cr->client_id !== (int) $selectedClientId) {
+                return false;
+            }
+            if ($selectedProjectId && (int) $cr->project_id !== (int) $selectedProjectId) {
+                return false;
+            }
+            if ($selectedYear) {
+                $dt = $cr->tanggal_pengajuan ?: $cr->created_at;
+                if (!$dt || (int) $dt->year !== $selectedYear) {
+                    return false;
+                }
+            }
+            return true;
+        })->values();
+
+        $stageCounts = [
+            'verifikasi_pm' => 0,
+            'approval_pmh' => 0,
+            'quotation' => 0,
+            'develop' => 0,
+            'sit' => 0,
+            'uat' => 0,
+            'training' => 0,
+            'golive' => 0,
+            'selesai' => 0,
+        ];
+
+        $kpiNeedVerify = 0;
+        $kpiRevision = 0;
+        $kpiActiveDev = 0;
+        $kpiGoLiveDone = 0;
+        $totalActiveMandays = 0;
+        $overdueCount = 0;
+
+        $verifyQueue = collect();
+        $deadlineQueue = collect();
+        $today = Carbon::today();
+
+        $monitoringRows = $filteredCrs->map(function (ChangeRequest $cr) use (
+            &$stageCounts,
+            &$kpiNeedVerify,
+            &$kpiRevision,
+            &$kpiActiveDev,
+            &$kpiGoLiveDone,
+            &$totalActiveMandays,
+            &$overdueCount,
+            $verifyQueue,
+            $deadlineQueue,
+            $today
+        ) {
+            $statusKey = strtolower((string) ($cr->status ?? 'diajukan'));
+            $invoices = $cr->invoices->filter(fn ($inv) => strtolower((string) ($inv->payment_status ?? 'pending')) !== 'cancelled')->values();
+            $hasInvoices = $invoices->isNotEmpty();
+            $allPaid = $hasInvoices && $invoices->every(fn ($inv) => $inv->isPaid());
+            $rawStage = $this->resolveClientLifecycleStage($statusKey, $hasInvoices, $allPaid);
+
+            // Pemetaan tahap operasional PM
+            $pmStage = match (true) {
+                in_array($statusKey, ['diajukan', 'awaiting_pm', 'analisa', 'analysis', 'dianalisis'], true) => 'verifikasi_pm',
+                in_array($statusKey, ['revision_needed', 'ditolak', 'rejected'], true) => 'revisi',
+                $rawStage === 'invoice' => 'golive',
+                isset($stageCounts[$rawStage]) => $rawStage,
+                default => 'verifikasi_pm',
+            };
+            if (isset($stageCounts[$pmStage])) {
+                $stageCounts[$pmStage]++;
+            }
+
+            $mandays = (int) ($cr->mindesk_analisis ?? 0) + (int) ($cr->mindesk_development ?? 0) + (int) ($cr->mindesk_testing ?? 0);
+            $isNeedVerify = in_array($statusKey, ['diajukan', 'awaiting_pm', 'analisa', 'analysis', 'dianalisis'], true);
+            $isRevision = in_array($statusKey, ['revision_needed', 'ditolak', 'rejected'], true);
+            $isActiveTech = in_array($rawStage, ['develop', 'sit', 'uat', 'training'], true);
+            $isDoneOrGoLive = in_array($rawStage, ['golive', 'invoice', 'selesai'], true);
+            $isClosed = ($rawStage === 'selesai') || in_array($statusKey, self::CANCELLED_STATUSES, true);
+
+            if ($isNeedVerify) {
+                $kpiNeedVerify++;
+            }
+            if ($isRevision) {
+                $kpiRevision++;
+            }
+            if ($isActiveTech) {
+                $kpiActiveDev++;
+                $totalActiveMandays += $mandays;
+            }
+            if ($isDoneOrGoLive) {
+                $kpiGoLiveDone++;
+            }
+
+            $kodeCr = $cr->kode_cr ?: ('CR-' . str_pad((string) $cr->id, 4, '0', STR_PAD_LEFT));
+            $prioritas = strtolower((string) ($cr->prioritas ?? 'normal'));
+            $targetDt = $cr->target_selesai ? Carbon::parse($cr->target_selesai)->startOfDay() : null;
+            $daysLeft = $targetDt ? (int) $today->diffInDays($targetDt, false) : null;
+            $isOverdue = !$isClosed && $daysLeft !== null && $daysLeft < 0;
+            if ($isOverdue) {
+                $overdueCount++;
+            }
+
+            if ($isNeedVerify || $isRevision) {
+                $verifyQueue->push([
+                    'id' => $cr->id,
+                    'kode_cr' => $kodeCr,
+                    'judul' => $cr->judul,
+                    'company' => $cr->client?->company ?: '-',
+                    'project_name' => $cr->project?->nama_proyek ?: '-',
+                    'prioritas' => $prioritas,
+                    'kind' => $isRevision ? 'revisi' : 'verifikasi',
+                    'label' => $isRevision ? 'Revisi / Ditolak' : 'Perlu Verifikasi',
+                    'sort_prio' => $isRevision ? 0 : ($prioritas === 'high' || $prioritas === 'urgent' ? 1 : 2),
+                ]);
+            }
+
+            if (!$isClosed && $targetDt) {
+                $deadlineQueue->push([
+                    'id' => $cr->id,
+                    'kode_cr' => $kodeCr,
+                    'judul' => $cr->judul,
+                    'company' => $cr->client?->company ?: '-',
+                    'stage_label' => $this->clientLifecycleStageMeta($rawStage)['label'],
+                    'target_label' => $targetDt->format('d') . ' ' . self::MONTH_NAMES[(int) $targetDt->month] . ' ' . $targetDt->year,
+                    'days_left' => $daysLeft,
+                    'is_overdue' => $isOverdue,
+                    'is_soon' => !$isOverdue && $daysLeft <= 7,
+                    'sort_ts' => $targetDt->timestamp,
+                ]);
+            }
+
+            $badge = $cr->statusBadgeConfig();
+            $stageMeta = $pmStage === 'verifikasi_pm'
+                ? ['label' => 'Verifikasi PM', 'bg' => '#FEF3C7', 'color' => '#B45309']
+                : ($pmStage === 'revisi'
+                    ? ['label' => 'Revisi / Ditolak', 'bg' => '#FEE2E2', 'color' => '#DC2626']
+                    : $this->clientLifecycleStageMeta($rawStage));
+
+            $ctaLabel = $isNeedVerify ? 'Verifikasi' : ($isRevision ? 'Revisi' : ($isActiveTech ? 'Update' : 'Detail'));
+
+            return [
+                'id' => $cr->id,
+                'kode_cr' => $kodeCr,
+                'judul' => $cr->judul,
+                'company' => $cr->client?->company ?: '-',
+                'project_id' => $cr->project_id,
+                'project_name' => $cr->project?->nama_proyek ?: '-',
+                'prioritas' => $prioritas,
+                'status_key' => $statusKey,
+                'status_text' => $badge['text'],
+                'status_bg' => $badge['bg'],
+                'status_color' => $badge['color'],
+                'pm_stage' => $pmStage,
+                'stage_label' => $stageMeta['label'],
+                'stage_bg' => $stageMeta['bg'],
+                'stage_color' => $stageMeta['color'],
+                'mandays' => $mandays,
+                'target_label' => $targetDt ? ($targetDt->format('d') . ' ' . self::MONTH_NAMES[(int) $targetDt->month] . ' ' . $targetDt->year) : '-',
+                'is_overdue' => $isOverdue,
+                'days_left' => $daysLeft,
+                'progress_pct' => $this->resolveClientProgressPct($statusKey, $allPaid),
+                'cta_label' => $ctaLabel,
+                'is_need_action' => $isNeedVerify || $isRevision,
+            ];
+        });
+
+        // Beban Mandays per Aplikasi / Proyek
+        $projectStats = $filteredCrs->groupBy('project_id')->map(function (Collection $group) {
+            $first = $group->first();
+            $mandays = $group->sum(fn (ChangeRequest $cr) => (int) ($cr->mindesk_analisis ?? 0) + (int) ($cr->mindesk_development ?? 0) + (int) ($cr->mindesk_testing ?? 0));
+            $activeCount = $group->reject(fn (ChangeRequest $cr) => in_array(strtolower((string) $cr->status), ['selesai', 'ditolak', 'rejected', 'cancelled'], true))->count();
+            return [
+                'project_id' => $first->project_id,
+                'name' => $first->project?->nama_proyek ?: 'Proyek Lainnya',
+                'count' => $group->count(),
+                'active_count' => $activeCount,
+                'mandays' => (int) $mandays,
+            ];
+        })->sortByDesc('active_count')->values();
+        $maxProjCount = max(1, (int) ($projectStats->max('count') ?? 0));
+        $projectWorkload = $projectStats->take(5)->map(function ($item) use ($maxProjCount) {
+            $item['width_pct'] = $item['count'] > 0 ? max(12, (int) round(($item['count'] / $maxProjCount) * 100)) : 0;
+            return $item;
+        })->all();
+
+        // Distribusi tahap teknis (Develop / SIT / UAT / Training / Go-Live)
+        $techDistribution = [
+            ['label' => 'Develop', 'count' => $stageCounts['develop'], 'color' => '#7C3AED', 'bg' => '#F5F3FF'],
+            ['label' => 'SIT', 'count' => $stageCounts['sit'], 'color' => '#DB2777', 'bg' => '#FDF2F8'],
+            ['label' => 'UAT', 'count' => $stageCounts['uat'], 'color' => '#D97706', 'bg' => '#FFFBEB'],
+            ['label' => 'Training', 'count' => $stageCounts['training'], 'color' => '#0F766E', 'bg' => '#F0FDFA'],
+            ['label' => 'Go-Live', 'count' => $stageCounts['golive'], 'color' => '#059669', 'bg' => '#ECFDF5'],
+        ];
+        $maxTech = max(1, (int) collect($techDistribution)->max('count'));
+        foreach ($techDistribution as &$td) {
+            $td['width_pct'] = $td['count'] > 0 ? max(14, (int) round(($td['count'] / $maxTech) * 100)) : 0;
+        }
+        unset($td);
+
+        // Ketepatan Waktu Pengerjaan (On-Time Delivery / Punctuality) — keseluruhan & per proyek
+        $computePunctuality = function (Collection $crs) use ($today): array {
+            $onTimeCount = 0;
+            $onTrackCount = 0;
+            $lateCount = 0;
+            $lateDoneCount = 0;
+            $lateActiveCount = 0;
+            $noTargetCount = 0;
+
+            foreach ($crs as $crItem) {
+                $st = strtolower((string) ($crItem->status ?? 'diajukan'));
+                if (in_array($st, self::CANCELLED_STATUSES, true)) {
+                    continue;
+                }
+                if (!$crItem->target_selesai) {
+                    $noTargetCount++;
+                    continue;
+                }
+
+                $targetDt = Carbon::parse($crItem->target_selesai)->startOfDay();
+                $isFinished = in_array($st, ['golive', 'go-live', 'go_live', 'invoicing', 'selesai'], true);
+
+                if ($isFinished) {
+                    $actualDt = Carbon::parse($crItem->berita_acara_date ?: ($crItem->updated_at ?: Carbon::now()))->startOfDay();
+                    if ($actualDt->lte($targetDt)) {
+                        $onTimeCount++;
+                    } else {
+                        $lateCount++;
+                        $lateDoneCount++;
+                    }
+                } else {
+                    if ($today->gt($targetDt)) {
+                        $lateCount++;
+                        $lateActiveCount++;
+                    } else {
+                        $onTrackCount++;
+                    }
+                }
+            }
+
+            $totalScheduled = $onTimeCount + $onTrackCount + $lateCount;
+            $onTimeRatePct = $totalScheduled > 0
+                ? (int) round((($onTimeCount + $onTrackCount) / $totalScheduled) * 100)
+                : 0;
+            $pctOnTime = $totalScheduled > 0 ? (int) round(($onTimeCount / $totalScheduled) * 100) : 0;
+            $pctOnTrack = $totalScheduled > 0 ? (int) round(($onTrackCount / $totalScheduled) * 100) : 0;
+            $pctLate = $totalScheduled > 0 ? max(0, 100 - $pctOnTime - $pctOnTrack) : 0;
+
+            return [
+                'total_scheduled' => $totalScheduled,
+                'on_time' => $onTimeCount,
+                'on_track' => $onTrackCount,
+                'late' => $lateCount,
+                'late_done' => $lateDoneCount,
+                'late_active' => $lateActiveCount,
+                'no_target' => $noTargetCount,
+                'on_time_rate_pct' => $onTimeRatePct,
+                'segments' => [
+                    [
+                        'key' => 'on_time',
+                        'label' => 'Tepat Waktu',
+                        'desc' => 'Selesai / Go-Live ≤ target',
+                        'count' => $onTimeCount,
+                        'pct' => $pctOnTime,
+                        'color' => '#047857',
+                        'bg' => '#ECFDF5',
+                    ],
+                    [
+                        'key' => 'on_track',
+                        'label' => 'Sesuai Jadwal',
+                        'desc' => 'Aktif, target belum lewat',
+                        'count' => $onTrackCount,
+                        'pct' => $pctOnTrack,
+                        'color' => '#1E40AF',
+                        'bg' => '#EFF6FF',
+                    ],
+                    [
+                        'key' => 'late',
+                        'label' => 'Terlambat',
+                        'desc' => 'Lewat target selesai',
+                        'count' => $lateCount,
+                        'pct' => $pctLate,
+                        'color' => '#BE123C',
+                        'bg' => '#FFE4E6',
+                    ],
+                ],
+            ];
+        };
+
+        $punctYearScopedCrs = $allPmCrs->filter(function (ChangeRequest $cr) use ($selectedYear) {
+            if ($selectedYear) {
+                $dt = $cr->tanggal_pengajuan ?: $cr->created_at;
+                if (!$dt || (int) $dt->year !== $selectedYear) {
+                    return false;
+                }
+            }
+            return true;
+        })->values();
+
+        $punctRecords = [];
+        foreach ($punctYearScopedCrs as $crItem) {
+            $st = strtolower((string) ($crItem->status ?? 'diajukan'));
+            if (in_array($st, self::CANCELLED_STATUSES, true)) {
+                continue;
+            }
+            if (!$crItem->target_selesai) {
+                $bucket = 'no_target';
+            } else {
+                $targetDt = Carbon::parse($crItem->target_selesai)->startOfDay();
+                $isFinished = in_array($st, ['golive', 'go-live', 'go_live', 'invoicing', 'selesai'], true);
+                if ($isFinished) {
+                    $actualDt = Carbon::parse($crItem->berita_acara_date ?: ($crItem->updated_at ?: Carbon::now()))->startOfDay();
+                    $bucket = $actualDt->lte($targetDt) ? 'on_time' : 'late_done';
+                } else {
+                    $bucket = $today->gt($targetDt) ? 'late_active' : 'on_track';
+                }
+            }
+            $punctRecords[] = [
+                'client_id' => (string) ($crItem->client_id ?? ''),
+                'project_id' => (string) ($crItem->project_id ?? ''),
+                'bucket' => $bucket,
+            ];
+        }
+
+        $punctProjectIds = $allPmCrs->pluck('project_id')->filter()->unique()->all();
+        $punctProjectsMeta = Project::query()
+            ->when(!empty($punctProjectIds), fn ($q) => $q->whereIn('id', $punctProjectIds))
+            ->orderBy('nama_proyek')
+            ->get(['id', 'client_id', 'nama_proyek'])
+            ->map(fn ($p) => [
+                'id' => (string) $p->id,
+                'client_id' => (string) ($p->client_id ?? ''),
+                'name' => $p->nama_proyek,
+            ])
+            ->values()
+            ->all();
+
+        $initialPunctClientKey = $selectedClientId ? (string) $selectedClientId : 'all';
+        $initialPunctProjectKey = $selectedProjectId ? (string) $selectedProjectId : 'all';
+
+        $punctualitySummary = $computePunctuality($filteredCrs);
+        $punctualitySummary['initial_client_key'] = $initialPunctClientKey;
+        $punctualitySummary['initial_project_key'] = $initialPunctProjectKey;
+        $punctualitySummary['records'] = $punctRecords;
+        $punctualitySummary['projects_meta'] = $punctProjectsMeta;
+
+        // Aktivitas & Perubahan Status Terbaru (5 log terakhir sesuai scope filter)
+        $recentActivities = [];
+        $filteredCrIds = $filteredCrs->pluck('id')->all();
+        if (!empty($filteredCrIds) && Schema::hasTable('change_request_status_logs')) {
+            $statusLabel = function (?string $raw): string {
+                $k = strtolower(trim((string) $raw));
+                if ($k === '') {
+                    return 'Baru';
+                }
+                return match ($k) {
+                    'draft' => 'Draft',
+                    'diajukan' => 'Diajukan',
+                    'awaiting_pm', 'analisa', 'analysis', 'dianalisis' => 'Review PM',
+                    'awaiting_pmh', 'review_pmh' => 'Review PMH',
+                    'revision_needed' => 'Revisi',
+                    'ditolak', 'rejected', 'cancelled' => 'Ditolak',
+                    'validated', 'disetujui', 'quotation', 'presales_review' => 'Quotation',
+                    'development', 'develop', 'dikerjakan' => 'Develop',
+                    'sit' => 'SIT',
+                    'uat' => 'UAT',
+                    'training', 'deploying', 'awaiting_golive_validation' => 'Training',
+                    'golive', 'go-live', 'go_live' => 'Go-Live',
+                    'invoicing' => 'Invoice',
+                    'selesai' => 'Selesai',
+                    default => ucwords(str_replace(['_', '-'], ' ', $k)),
+                };
+            };
+
+            $dotColor = function (?string $toStatus): string {
+                $k = strtolower(trim((string) $toStatus));
+                return match (true) {
+                    in_array($k, ['selesai', 'golive', 'go-live', 'go_live'], true) => '#047857',
+                    in_array($k, ['ditolak', 'rejected', 'cancelled', 'revision_needed'], true) => '#BE123C',
+                    in_array($k, ['diajukan', 'awaiting_pm', 'analisa', 'analysis', 'dianalisis', 'uat'], true) => '#D97706',
+                    in_array($k, ['development', 'develop', 'dikerjakan', 'sit'], true) => '#4338CA',
+                    default => '#1E40AF',
+                };
+            };
+
+            $logs = ChangeRequestStatusLog::query()
+                ->with(['changeRequest:id,kode_cr,judul', 'user:id,name'])
+                ->whereIn('change_request_id', $filteredCrIds)
+                ->latest('id')
+                ->take(30)
+                ->get();
+
+            $recentActivities = $logs->map(function (ChangeRequestStatusLog $log) use ($statusLabel, $dotColor) {
+                $cr = $log->changeRequest;
+                $dt = $log->created_at ? Carbon::parse($log->created_at) : null;
+                $from = $log->from_status ? $statusLabel($log->from_status) : null;
+                $to = $statusLabel($log->to_status);
+                return [
+                    'cr_id' => $log->change_request_id,
+                    'kode_cr' => $cr?->kode_cr ?: ('CR-' . str_pad((string) $log->change_request_id, 4, '0', STR_PAD_LEFT)),
+                    'judul' => $cr?->judul ?: 'Change Request',
+                    'from_label' => $from,
+                    'to_label' => $to,
+                    'dot_color' => $dotColor($log->to_status),
+                    'actor' => $log->user?->name ?: 'Sistem',
+                    'notes' => trim((string) ($log->notes ?? '')),
+                    'time_label' => $dt ? ($dt->format('d') . ' ' . self::MONTH_NAMES[(int) $dt->month] . ', ' . $dt->format('H:i')) : '-',
+                ];
+            })->all();
+        }
+
+        $scopedWithoutYear = $allPmCrs->filter(function (ChangeRequest $cr) use ($selectedClientId, $selectedProjectId) {
+            if ($selectedClientId && (int) $cr->client_id !== (int) $selectedClientId) {
+                return false;
+            }
+            if ($selectedProjectId && (int) $cr->project_id !== (int) $selectedProjectId) {
+                return false;
+            }
+            return true;
+        })->values();
+
+        $trendPeriods = $this->buildClientTrendPeriods($filteredCrs, $scopedWithoutYear, $selectedYear);
+
+        return array_merge($baseMetrics, [
+            'clients' => $clients,
+            'projects' => $projects,
+            'availableYears' => $availableYears,
+            'selectedClientId' => $selectedClientId,
+            'selectedProjectId' => $selectedProjectId,
+            'selectedYear' => $selectedYear ? (string) $selectedYear : 'all',
+            'kpiSummary' => [
+                'total_aktif' => $filteredCrs->count(),
+                'perlu_verifikasi' => $kpiNeedVerify,
+                'revisi_ditolak' => $kpiRevision,
+                'sedang_dikerjakan' => $kpiActiveDev,
+                'golive_selesai' => $kpiGoLiveDone,
+                'active_mandays' => $totalActiveMandays,
+                'overdue_count' => $overdueCount,
+            ],
+            'stageCounts' => $stageCounts,
+            'verifyQueue' => $verifyQueue->sortBy('sort_prio')->take(50)->values()->all(),
+            'deadlineQueue' => $deadlineQueue->sortBy('sort_ts')->take(50)->values()->all(),
+            'recentActivities' => $recentActivities,
+            'projectWorkload' => $projectWorkload,
+            'techDistribution' => $techDistribution,
+            'punctualitySummary' => $punctualitySummary,
+            'trendPeriods' => $trendPeriods,
+            'monitoringRows' => $monitoringRows,
+        ]);
+    }
+
+    /**
+     * Siapkan data dashboard SEMI MANAJERIAL & OPERASIONAL untuk PM Head.
+     */
+    public function getPmhDashboardData(?User $user, ?int $pmId = null, ?int $clientId = null, ?int $projectId = null, ?string $year = null): array
+    {
+        $baseMetrics = $this->getMetrics($user, 'pmh');
+
+        $allPmhCrs = ChangeRequest::query()
+            ->with(['client', 'project.pm.pegawai', 'project.pms.pegawai', 'pm.pegawai', 'pms.pegawai', 'user', 'invoices'])
+            ->visibleForRole('pmh')
+            ->latest('id')
+            ->get();
+
+        $pmUsers = User::projectManagers();
+
+        $clientIds = $allPmhCrs->pluck('client_id')->filter()->unique()->values();
+        $clients = $clientIds->isNotEmpty()
+            ? Client::whereIn('id', $clientIds)->orderBy('company')->get(['id', 'company'])
+            : Client::orderBy('company')->get(['id', 'company']);
+
+        $selectedPmId = $pmId ?: null;
+        $selectedClientId = $clientId ?: null;
+        $selectedProjectId = $projectId ?: null;
+
+        $projectsQuery = Project::query()->orderBy('nama_proyek');
+        if ($selectedClientId) {
+            $projectsQuery->where('client_id', $selectedClientId);
+        } elseif ($allPmhCrs->pluck('project_id')->filter()->isNotEmpty()) {
+            $projectsQuery->whereIn('id', $allPmhCrs->pluck('project_id')->filter()->unique()->all());
+        }
+        $projects = $projectsQuery->get(['id', 'client_id', 'nama_proyek']);
+
+        $availableYears = $allPmhCrs
+            ->map(fn (ChangeRequest $cr) => ($cr->tanggal_pengajuan ?: $cr->created_at)?->year)
+            ->filter()
+            ->push((int) Carbon::now()->year)
+            ->unique()
+            ->sortDesc()
+            ->values();
+
+        $selectedYear = ($year !== null && $year !== '' && $year !== 'all' && ctype_digit((string) $year))
+            ? (int) $year
+            : null;
+
+        $matchesPm = function (ChangeRequest $cr, ?int $targetPmId): bool {
+            if (!$targetPmId) {
+                return true;
+            }
+            if ((int) $cr->pm_id === $targetPmId) {
+                return true;
+            }
+            if ($cr->assignedPms()->contains(fn ($pm) => (int) $pm->id === $targetPmId)) {
+                return true;
+            }
+            return false;
+        };
+
+        $filteredCrs = $allPmhCrs->filter(function (ChangeRequest $cr) use ($selectedPmId, $selectedClientId, $selectedProjectId, $selectedYear, $matchesPm) {
+            if (!$matchesPm($cr, $selectedPmId)) {
+                return false;
+            }
+            if ($selectedClientId && (int) $cr->client_id !== (int) $selectedClientId) {
+                return false;
+            }
+            if ($selectedProjectId && (int) $cr->project_id !== (int) $selectedProjectId) {
+                return false;
+            }
+            if ($selectedYear) {
+                $dt = $cr->tanggal_pengajuan ?: $cr->created_at;
+                if (!$dt || (int) $dt->year !== $selectedYear) {
+                    return false;
+                }
+            }
+            return true;
+        })->values();
+
+        $stageCounts = [
+            'approval_pmh' => 0,
+            'quotation' => 0,
+            'develop' => 0,
+            'sit' => 0,
+            'uat' => 0,
+            'training' => 0,
+            'golive' => 0,
+            'invoice' => 0,
+            'selesai' => 0,
+        ];
+
+        $kpiNeedApproval = 0;
+        $kpiDeliveryActive = 0;
+        $kpiGoLiveDone = 0;
+        $totalNilai = 0.0;
+        $overdueDeliveryCount = 0;
+
+        $totalBilled = 0.0;
+        $totalPaid = 0.0;
+        $totalTermin = 0;
+        $paidTermin = 0;
+        $unpaidTermin = 0;
+        $overdueInvoices = 0;
+
+        $decisionQueue = collect();
+        $pmWorkloadBuckets = [];
+        $today = Carbon::today();
+
+        $monitoringRows = $filteredCrs->map(function (ChangeRequest $cr) use (
+            &$stageCounts,
+            &$kpiNeedApproval,
+            &$kpiDeliveryActive,
+            &$kpiGoLiveDone,
+            &$totalNilai,
+            &$overdueDeliveryCount,
+            &$totalBilled,
+            &$totalPaid,
+            &$totalTermin,
+            &$paidTermin,
+            &$unpaidTermin,
+            &$overdueInvoices,
+            $decisionQueue,
+            &$pmWorkloadBuckets,
+            $today
+        ) {
+            $statusKey = strtolower((string) ($cr->status ?? 'awaiting_pmh'));
+            $invoices = $cr->invoices->filter(fn ($inv) => strtolower((string) ($inv->payment_status ?? 'pending')) !== 'cancelled')->values();
+            $hasInvoices = $invoices->isNotEmpty();
+            $paidInvoices = $invoices->filter(fn ($inv) => $inv->isPaid());
+            $allPaid = $hasInvoices && $paidInvoices->count() === $invoices->count();
+
+            $lifecycleStage = $this->resolveClientLifecycleStage($statusKey, $hasInvoices, $allPaid);
+            if (isset($stageCounts[$lifecycleStage])) {
+                $stageCounts[$lifecycleStage]++;
+            }
+
+            $isPendingDecision = in_array($statusKey, ['awaiting_pmh', 'review_pmh', 'awaiting_golive_validation'], true);
+            $isActiveDelivery = in_array($lifecycleStage, ['develop', 'sit', 'uat', 'training'], true);
+            $isGoLiveDone = in_array($lifecycleStage, ['golive', 'invoice', 'selesai'], true);
+            $isClosed = ($lifecycleStage === 'selesai') || in_array($statusKey, self::CANCELLED_STATUSES, true);
+
+            if ($isPendingDecision) {
+                $kpiNeedApproval++;
+            }
+            if ($isActiveDelivery) {
+                $kpiDeliveryActive++;
+            }
+            if ($isGoLiveDone) {
+                $kpiGoLiveDone++;
+            }
+
+            $harga = (float) ($cr->harga_penawaran ?? 0);
+            $totalNilai += $harga;
+            $mandays = (int) ($cr->mindesk_analisis ?? 0) + (int) ($cr->mindesk_development ?? 0) + (int) ($cr->mindesk_testing ?? 0);
+
+            foreach ($invoices as $inv) {
+                $nom = (float) ($inv->nominal ?? 0);
+                $totalTermin++;
+                $totalBilled += $nom;
+                if ($inv->isPaid()) {
+                    $paidTermin++;
+                    $totalPaid += $nom;
+                } else {
+                    $unpaidTermin++;
+                    if ($inv->planned_payment_date && Carbon::parse($inv->planned_payment_date)->lt($today)) {
+                        $overdueInvoices++;
+                    }
+                }
+            }
+
+            $targetDt = $cr->target_selesai ? Carbon::parse($cr->target_selesai)->startOfDay() : null;
+            $isOverdue = !$isClosed && $targetDt && $targetDt->lt($today);
+            if ($isOverdue && $isActiveDelivery) {
+                $overdueDeliveryCount++;
+            }
+
+            $assignedPms = $cr->assignedPms();
+            $pmNames = $assignedPms->map(fn ($pm) => $pm->pegawai?->name ?: $pm->name)->filter()->values();
+            $pmLabel = $pmNames->isNotEmpty() ? $pmNames->implode(', ') : '-';
+            $primaryPmId = $assignedPms->first()?->id;
+
+            foreach ($assignedPms as $pmObj) {
+                $pid = (int) $pmObj->id;
+                if (!isset($pmWorkloadBuckets[$pid])) {
+                    $pmWorkloadBuckets[$pid] = [
+                        'pm_id' => $pid,
+                        'name' => $pmObj->pegawai?->name ?: $pmObj->name,
+                        'total_cr' => 0,
+                        'active_cr' => 0,
+                        'mandays' => 0,
+                        'overdue' => 0,
+                    ];
+                }
+                $pmWorkloadBuckets[$pid]['total_cr']++;
+                if (!$isClosed) {
+                    $pmWorkloadBuckets[$pid]['active_cr']++;
+                    $pmWorkloadBuckets[$pid]['mandays'] += $mandays;
+                }
+                if ($isOverdue) {
+                    $pmWorkloadBuckets[$pid]['overdue']++;
+                }
+            }
+
+            $kodeCr = $cr->kode_cr ?: ('CR-' . str_pad((string) $cr->id, 4, '0', STR_PAD_LEFT));
+            if ($isPendingDecision) {
+                $decisionQueue->push([
+                    'id' => $cr->id,
+                    'kode_cr' => $kodeCr,
+                    'judul' => $cr->judul,
+                    'company' => $cr->client?->company ?: '-',
+                    'pm_label' => $pmLabel,
+                    'mandays' => $mandays,
+                    'kind_label' => $statusKey === 'awaiting_golive_validation' ? 'Validasi Go-Live' : 'Approval CR',
+                    'review_url' => route('pmh.review', $cr->id),
+                ]);
+            }
+
+            $badge = $cr->statusBadgeConfig();
+            $stageMeta = $this->clientLifecycleStageMeta($lifecycleStage);
+
+            return [
+                'id' => $cr->id,
+                'kode_cr' => $kodeCr,
+                'judul' => $cr->judul,
+                'company' => $cr->client?->company ?: '-',
+                'project_name' => $cr->project?->nama_proyek ?: '-',
+                'pm_id' => $primaryPmId,
+                'pm_label' => $pmLabel,
+                'status_key' => $statusKey,
+                'status_text' => $badge['text'],
+                'status_bg' => $badge['bg'],
+                'status_color' => $badge['color'],
+                'lifecycle_stage' => $lifecycleStage,
+                'stage_label' => $stageMeta['label'],
+                'stage_bg' => $stageMeta['bg'],
+                'stage_color' => $stageMeta['color'],
+                'target_label' => $targetDt ? ($targetDt->format('d') . ' ' . self::MONTH_NAMES[(int) $targetDt->month] . ' ' . $targetDt->year) : '-',
+                'is_overdue' => (bool) $isOverdue,
+                'progress_pct' => $this->resolveClientProgressPct($statusKey, $allPaid),
+                'harga_penawaran' => $harga,
+                'invoice_total' => $invoices->count(),
+                'invoice_paid' => $paidInvoices->count(),
+                'is_pending_decision' => $isPendingDecision,
+                'action_url' => $isPendingDecision ? route('pmh.review', $cr->id) : route('change-requests.show', $cr->id),
+                'cta_label' => $isPendingDecision ? 'Review' : 'Detail',
+            ];
+        });
+
+        $pmWorkload = collect($pmWorkloadBuckets)->sortByDesc('active_cr')->values();
+        $maxPmActive = max(1, (int) ($pmWorkload->max('active_cr') ?? 0));
+        $pmWorkload = $pmWorkload->take(5)->map(function ($item) use ($maxPmActive) {
+            $item['width_pct'] = $item['active_cr'] > 0 ? max(12, (int) round(($item['active_cr'] / $maxPmActive) * 100)) : 0;
+            return $item;
+        })->all();
+
+        $totalOutstanding = max(0.0, $totalBilled - $totalPaid);
+        $paidPct = $totalBilled > 0
+            ? (int) min(100, round(($totalPaid / $totalBilled) * 100))
+            : ($totalTermin > 0 && $paidTermin === $totalTermin ? 100 : 0);
+
+        // Ketepatan Waktu & Kesehatan SLA Delivery (portofolio PM Head, filter PT & PM)
+        $pmhYearScoped = $allPmhCrs->filter(function (ChangeRequest $cr) use ($selectedYear) {
+            if ($selectedYear) {
+                $dt = $cr->tanggal_pengajuan ?: $cr->created_at;
+                if (!$dt || (int) $dt->year !== $selectedYear) {
+                    return false;
+                }
+            }
+            return true;
+        })->values();
+
+        $slaRecords = [];
+        foreach ($pmhYearScoped as $crItem) {
+            $st = strtolower((string) ($crItem->status ?? 'awaiting_pmh'));
+            if (in_array($st, self::CANCELLED_STATUSES, true)) {
+                continue;
+            }
+            $md = (int) ($crItem->mindesk_analisis ?? 0) + (int) ($crItem->mindesk_development ?? 0) + (int) ($crItem->mindesk_testing ?? 0);
+            $isFinished = in_array($st, ['golive', 'go-live', 'go_live', 'invoicing', 'selesai'], true);
+            if (!$crItem->target_selesai) {
+                $bucket = 'no_target';
+            } else {
+                $targetDt = Carbon::parse($crItem->target_selesai)->startOfDay();
+                if ($isFinished) {
+                    $actualDt = Carbon::parse($crItem->berita_acara_date ?: ($crItem->updated_at ?: Carbon::now()))->startOfDay();
+                    $bucket = $actualDt->lte($targetDt) ? 'on_time' : 'late_done';
+                } else {
+                    $bucket = $today->gt($targetDt) ? 'late_active' : 'on_track';
+                }
+            }
+            $assignedIds = $crItem->assignedPms()->pluck('id')->map(fn ($id) => (string) $id)->values()->all();
+            if (empty($assignedIds) && $crItem->pm_id) {
+                $assignedIds = [(string) $crItem->pm_id];
+            }
+            $slaRecords[] = [
+                'client_id' => (string) ($crItem->client_id ?? ''),
+                'pm_ids' => $assignedIds,
+                'mandays' => $md,
+                'is_active' => !$isFinished,
+                'bucket' => $bucket,
+            ];
+        }
+
+        $computePmhSla = function (Collection $crs) use ($today): array {
+            $onTime = 0; $onTrack = 0; $lateDone = 0; $lateActive = 0; $noTarget = 0; $activeMd = 0;
+            foreach ($crs as $crItem) {
+                $st = strtolower((string) ($crItem->status ?? 'awaiting_pmh'));
+                if (in_array($st, self::CANCELLED_STATUSES, true)) {
+                    continue;
+                }
+                $md = (int) ($crItem->mindesk_analisis ?? 0) + (int) ($crItem->mindesk_development ?? 0) + (int) ($crItem->mindesk_testing ?? 0);
+                $isFinished = in_array($st, ['golive', 'go-live', 'go_live', 'invoicing', 'selesai'], true);
+                if (!$isFinished) {
+                    $activeMd += $md;
+                }
+                if (!$crItem->target_selesai) {
+                    $noTarget++;
+                    continue;
+                }
+                $targetDt = Carbon::parse($crItem->target_selesai)->startOfDay();
+                if ($isFinished) {
+                    $actualDt = Carbon::parse($crItem->berita_acara_date ?: ($crItem->updated_at ?: Carbon::now()))->startOfDay();
+                    if ($actualDt->lte($targetDt)) {
+                        $onTime++;
+                    } else {
+                        $lateDone++;
+                    }
+                } else {
+                    if ($today->gt($targetDt)) {
+                        $lateActive++;
+                    } else {
+                        $onTrack++;
+                    }
+                }
+            }
+            $late = $lateDone + $lateActive;
+            $total = $onTime + $onTrack + $late;
+            $rate = $total > 0 ? (int) round((($onTime + $onTrack) / $total) * 100) : 0;
+            $pctOnTime = $total > 0 ? (int) round(($onTime / $total) * 100) : 0;
+            $pctOnTrack = $total > 0 ? (int) round(($onTrack / $total) * 100) : 0;
+            $pctLate = $total > 0 ? max(0, 100 - $pctOnTime - $pctOnTrack) : 0;
+
+            return [
+                'total_scheduled' => $total,
+                'on_time' => $onTime,
+                'on_track' => $onTrack,
+                'late' => $late,
+                'late_done' => $lateDone,
+                'late_active' => $lateActive,
+                'no_target' => $noTarget,
+                'active_mandays' => $activeMd,
+                'on_time_rate_pct' => $rate,
+                'segments' => [
+                    ['key' => 'on_time', 'label' => 'Tepat Waktu', 'desc' => 'Selesai / Go-Live ≤ target', 'count' => $onTime, 'pct' => $pctOnTime, 'color' => '#047857', 'bg' => '#ECFDF5'],
+                    ['key' => 'on_track', 'label' => 'Sesuai Jadwal', 'desc' => 'Aktif, target belum lewat', 'count' => $onTrack, 'pct' => $pctOnTrack, 'color' => '#1D4ED8', 'bg' => '#EFF6FF'],
+                    ['key' => 'late', 'label' => 'Terlambat', 'desc' => 'Lewat target selesai', 'count' => $late, 'pct' => $pctLate, 'color' => '#BE123C', 'bg' => '#FFE4E6'],
+                ],
+            ];
+        };
+
+        $slaSummary = $computePmhSla($filteredCrs);
+        $slaSummary['initial_client_key'] = $selectedClientId ? (string) $selectedClientId : 'all';
+        $slaSummary['initial_pm_key'] = $selectedPmId ? (string) $selectedPmId : 'all';
+        $slaSummary['records'] = $slaRecords;
+
+        // Daftar Prioritas Tagihan & Bantuan Penagihan (maks 3 teratas untuk panel PM Head)
+        $priorityInvoices = collect();
+        foreach ($filteredCrs as $crItem) {
+            $kode = $crItem->kode_cr ?: ('CR-' . str_pad((string) $crItem->id, 4, '0', STR_PAD_LEFT));
+            $orderedInvs = $crItem->invoices->filter(fn ($inv) => strtolower((string) ($inv->payment_status ?? 'pending')) !== 'cancelled')->sortBy('id')->values();
+            foreach ($orderedInvs as $idx => $inv) {
+                if ($inv->isPaid()) {
+                    continue;
+                }
+                $dueDt = $inv->planned_payment_date ? Carbon::parse($inv->planned_payment_date)->startOfDay() : null;
+                $isOverdue = $dueDt ? $dueDt->lt($today) : false;
+                $daysOverdue = $isOverdue ? (int) $dueDt->diffInDays($today) : 0;
+                $priorityInvoices->push([
+                    'cr_id' => $crItem->id,
+                    'kode_cr' => $kode,
+                    'term_name' => 'Termin ' . ($idx + 1),
+                    'company' => $crItem->client?->company ?: '-',
+                    'nominal' => (float) ($inv->nominal ?? 0),
+                    'due_label' => $dueDt
+                        ? ($dueDt->format('d') . ' ' . self::MONTH_NAMES[(int) $dueDt->month] . ' ' . $dueDt->year)
+                        : 'Menunggu GR',
+                    'is_overdue' => $isOverdue,
+                    'days_overdue' => $daysOverdue,
+                    'has_gr' => $inv->hasUploadedGr(),
+                    'is_assisted' => !empty($inv->assisted_by),
+                    'sort_group' => $isOverdue ? 0 : ($dueDt ? 1 : 2),
+                    'sort_ts' => $dueDt ? $dueDt->timestamp : PHP_INT_MAX,
+                    'action_url' => route('change-requests.show', ['changeRequest' => $crItem->id, 'tab' => 'payment']),
+                ]);
+            }
+        }
+        $priorityInvoicesList = $priorityInvoices
+            ->sortBy([['sort_group', 'asc'], ['sort_ts', 'asc'], ['nominal', 'desc']])
+            ->take(3)
+            ->values()
+            ->all();
+
+        $scopedWithoutYear = $allPmhCrs->filter(function (ChangeRequest $cr) use ($selectedPmId, $selectedClientId, $selectedProjectId, $matchesPm) {
+            if (!$matchesPm($cr, $selectedPmId)) {
+                return false;
+            }
+            if ($selectedClientId && (int) $cr->client_id !== (int) $selectedClientId) {
+                return false;
+            }
+            if ($selectedProjectId && (int) $cr->project_id !== (int) $selectedProjectId) {
+                return false;
+            }
+            return true;
+        })->values();
+
+        $trendPeriods = $this->buildClientTrendPeriods($filteredCrs, $scopedWithoutYear, $selectedYear);
+
+        return array_merge($baseMetrics, [
+            'pmUsers' => $pmUsers,
+            'clients' => $clients,
+            'projects' => $projects,
+            'availableYears' => $availableYears,
+            'selectedPmId' => $selectedPmId,
+            'selectedClientId' => $selectedClientId,
+            'selectedProjectId' => $selectedProjectId,
+            'selectedYear' => $selectedYear ? (string) $selectedYear : 'all',
+            'kpiSummary' => [
+                'total_portfolio' => $filteredCrs->count(),
+                'menunggu_approval' => $kpiNeedApproval,
+                'delivery_aktif' => $kpiDeliveryActive,
+                'overdue_delivery' => $overdueDeliveryCount,
+                'golive_selesai' => $kpiGoLiveDone,
+                'total_nilai' => $totalNilai,
+                'total_nilai_compact' => $this->formatCompactRupiah($totalNilai),
+            ],
+            'stageCounts' => $stageCounts,
+            'trendPeriods' => $trendPeriods,
+            'decisionQueue' => $decisionQueue->take(4)->values()->all(),
+            'pmWorkload' => $pmWorkload,
+            'slaSummary' => $slaSummary,
+            'priorityInvoices' => $priorityInvoicesList,
+            'billingSummary' => [
+                'total_billed' => $totalBilled,
+                'total_billed_compact' => $this->formatCompactRupiah($totalBilled),
+                'total_paid' => $totalPaid,
+                'total_outstanding' => $totalOutstanding,
+                'total_termin' => $totalTermin,
+                'paid_termin' => $paidTermin,
+                'unpaid_termin' => $unpaidTermin,
+                'overdue_invoices' => $overdueInvoices,
+                'paid_pct' => $paidPct,
+                'unpaid_pct' => $totalBilled > 0 ? max(0, 100 - $paidPct) : 0,
+            ],
+            'monitoringRows' => $monitoringRows,
+        ]);
     }
 }
 

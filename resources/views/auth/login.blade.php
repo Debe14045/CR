@@ -53,7 +53,7 @@
                 <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">
                     <i class="fa-solid fa-user text-sm"></i>
                 </span>
-                <input type="text" name="email" value="{{ old('email') }}" required autofocus placeholder="Username or Email" 
+                <input type="email" name="email" value="{{ old('email') }}" required autofocus placeholder="Email" 
                     class="w-full pl-11 pr-4 py-3.5 bg-white text-slate-800 placeholder-slate-400 text-sm font-medium rounded-full shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-400 transition">
             </div>
 

@@ -29,14 +29,17 @@
     // Status badge next to title (konsisten dengan statusBadgeConfig)
     $statusBadgeText = $statusBadgeCfg['text'];
 
-    $tglPengajuan = $changeRequest->tanggal_pengajuan ? $changeRequest->tanggal_pengajuan->format('d M Y') : ($changeRequest->created_at ? $changeRequest->created_at->format('d M Y') : '04 Sep 2026');
-    $targetSelesai = $changeRequest->target_selesai ? $changeRequest->target_selesai->format('d M Y') : ($changeRequest->tanggal_pengajuan ? $changeRequest->tanggal_pengajuan->format('d M Y') : '15 Jan 2024');
+    $tglPengajuan = $changeRequest->tanggal_pengajuan ? $changeRequest->tanggal_pengajuan->format('d M Y') : ($changeRequest->created_at ? $changeRequest->created_at->format('d M Y') : '-');
+    $targetSelesai = $changeRequest->target_selesai ? $changeRequest->target_selesai->format('d M Y') : ($changeRequest->tanggal_pengajuan ? $changeRequest->tanggal_pengajuan->format('d M Y') : '-');
 
-    $companyName = $changeRequest->client?->company ?: ($changeRequest->klien ?: 'PT Maju Bersama');
-    $clientInitial = $changeRequest->client?->nickname ?: ($changeRequest->klien ? strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $changeRequest->klien), 0, 2)) : 'AF');
-    $picName = $changeRequest->user?->name ?: ($changeRequest->nama_pic ?: 'Totok Antok');
-    $projectName = $changeRequest->project?->nama_proyek ?: ($changeRequest->proyek_terkait ?: ($changeRequest->nama_project ?: 'Sistem E-commerce'));
-    $crOwner = $changeRequest->pic_sales ?: ($changeRequest->cr_owner ?: ($changeRequest->user?->name ?: 'Andik Virmansyah'));
+    $companyName = $changeRequest->client?->company ?: '-';
+    $cleanCo = trim(preg_replace('/^(pt\.?|cv\.?)\s+/i', '', $companyName));
+    $coWords = array_values(array_filter(preg_split('/[^A-Za-z0-9]+/u', $cleanCo) ?: [], fn ($w) => $w !== ''));
+    $clientInitial = $changeRequest->client?->nickname
+        ?: (count($coWords) >= 2 ? strtoupper(mb_substr($coWords[0], 0, 1) . mb_substr($coWords[1], 0, 1)) : strtoupper(mb_substr($coWords[0] ?? 'CR', 0, 2)));
+    $picName = $changeRequest->user?->name ?: '-';
+    $projectName = $changeRequest->project?->nama_proyek ?: '-';
+    $crOwner = $changeRequest->user?->name ?: '-';
     $priority = $changeRequest->prioritas ? ucfirst($changeRequest->prioritas) : 'Normal';
 
     // Document links (hanya dari file riil yang tersimpan)
@@ -276,7 +279,7 @@
                         <div>
                             <div class="text-uppercase mb-1" style="font-size: 0.68rem; font-weight: 700; color: #64748B;">DOKUMEN CR</div>
                             @if($docUrl)
-                                <a href="{{ $docUrl }}" target="_blank" class="doc-pill-box">
+                                <a href="{{ $docUrl }}" target="_blank" rel="noopener noreferrer" class="doc-pill-box">
                                     <i class="bi bi-file-earmark-text"></i>
                                     <span class="text-truncate">{{ $docName }}</span>
                                 </a>
@@ -287,7 +290,7 @@
                         <div>
                             <div class="text-uppercase mb-1" style="font-size: 0.68rem; font-weight: 700; color: #64748B;">SOLUTION PAPER</div>
                             @if($spUrl)
-                                <a href="{{ $spUrl }}" target="_blank" class="doc-pill-box">
+                                <a href="{{ $spUrl }}" target="_blank" rel="noopener noreferrer" class="doc-pill-box">
                                     <i class="bi bi-file-earmark-code"></i>
                                     <span class="text-truncate">{{ $spName }}</span>
                                 </a>
@@ -312,20 +315,10 @@
             <div class="text-secondary" style="font-size: 0.84rem; line-height: 1.65; color: #334155 !important; overflow-wrap: anywhere; word-break: break-word;">
                 @php
                     $deskripsiKonten = (string) ($changeRequest->deskripsi ?: ($changeRequest->alasan ?: ''));
-                    $decodedKonten = html_entity_decode($deskripsiKonten, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                    $hasHtmlKonten = $decodedKonten !== strip_tags($decodedKonten);
-                    if ($hasHtmlKonten) {
-                        $safeKontenHtml = strip_tags($decodedKonten, '<p><br><b><strong><i><em><u><s><ul><ol><li><span><div><h1><h2><h3><h4><h5><h6><table><thead><tbody><tr><th><td><a><img><blockquote><pre><code><hr>');
-                        $safeKontenHtml = preg_replace('/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $safeKontenHtml);
-                        $safeKontenHtml = preg_replace('/href\s*=\s*(["\'])\s*javascript:.*?\1/i', 'href="#"', $safeKontenHtml);
-                    }
+                    $safeKontenHtml = \App\Models\ChangeRequest::sanitizeHtml($deskripsiKonten);
                 @endphp
                 @if (trim($deskripsiKonten))
-                    @if ($hasHtmlKonten)
-                        {!! $safeKontenHtml !!}
-                    @else
-                        {!! nl2br(e($deskripsiKonten)) !!}
-                    @endif
+                    {!! $safeKontenHtml !!}
                 @else
                     <div class="fw-bold text-muted" style="font-size: 0.95rem; color: #64748B;">-</div>
                 @endif
@@ -416,7 +409,7 @@
                     </div>
                 @endif
 
-                <form id="pmhDecisionForm" method="POST" action="{{ route('pmh.decision', $changeRequest->id ?: 1) }}">
+                <form id="pmhDecisionForm" method="POST" action="{{ route('pmh.decision', $changeRequest) }}">
                     @csrf
                     <div class="mb-3">
                         <label for="catatan_approval" class="form-label fw-bold mb-1.5" style="font-size: 0.80rem; color: #0098EA;">

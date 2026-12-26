@@ -85,7 +85,7 @@
                                placeholder="Otomatis"
                                value="{{ old('nickname', '') }}"
                                style="background-color: #E9EDF1; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 10px; font-size: 0.84rem; font-weight: 700; color: #475569; cursor: not-allowed;">
-                        <input type="hidden" name="nickname" id="nickname_input" value="{{ old('nickname', 'ITPI') }}">
+                        <input type="hidden" name="nickname" id="nickname_input" value="{{ old('nickname', '') }}">
                         @error('nickname')
                             <div class="invalid-feedback d-block">{{ $message }}</div>
                         @enderror
@@ -282,9 +282,9 @@
 </div>
 
 <script>
-    // 0. Generator Singkatan Otomatis (4 Karakter Pertama dari Nama, Tanpa 'PT.', Default 'ITPI')
+    // 0. Generator Singkatan Otomatis (4 Karakter Pertama dari Nama, Tanpa 'PT.')
     function generateAutoNickname(company) {
-        if (!company || !company.trim()) return 'ITPI';
+        if (!company || !company.trim()) return '';
 
         // Hapus awalan PT / CV / UD / Yayasan / Perum dsb beserta tanda baca (titik, spasi)
         let clean = company.trim().replace(/^((p\.?t\.?|c\.?v\.?|u\.?d\.?|p\.?d\.?|yayasan|perum)\s*)+/i, '');
@@ -292,8 +292,7 @@
         // Ambil hanya karakter alfanumerik dan jadikan huruf kapital
         clean = clean.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
 
-        // Jika setelah dibersihkan kosong (misal hanya mengetik 'PT.'), kembalikan default 'ITPI'
-        if (!clean) return 'ITPI';
+        if (!clean) return '';
 
         // Ambil 4 karakter pertama dari nama perusahaan
         return clean.substring(0, 4);
@@ -394,7 +393,8 @@
         if (firstInvalid) {
             if (e) e.preventDefault();
             firstInvalid.focus();
-            alert('Format email salah! Mohon masukkan alamat email yang benar dengan menyertakan tanda @ dan domain (contoh: pic@perusahaan.com).');
+            const msg = 'Format email salah! Mohon masukkan alamat email yang benar dengan menyertakan tanda @ dan domain (contoh: pic@perusahaan.com).';
+            if (typeof window.showAppToast === 'function') window.showAppToast(msg, 'warning');
             return false;
         }
 
@@ -411,7 +411,7 @@
             handleCompanyInput();
         } else {
             if (nickDisplay) nickDisplay.value = '';
-            if (nickInput) nickInput.value = 'ITPI';
+            if (nickInput) nickInput.value = '';
         }
 
         // Format nomor hp yang sudah ada isinya (misalnya saat old() terisi)

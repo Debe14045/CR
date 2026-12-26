@@ -95,6 +95,55 @@
     $countChart = $buildSmoothSvg(array_map(fn ($m) => (float) ($m['count'] ?? 0), $defaultItems));
     $valueChart = $buildSmoothSvg(array_map(fn ($m) => (float) ($m['value_juta'] ?? 0), $defaultItems));
 
+    $devSteps = [
+        [
+            'key' => 'develop',
+            'label' => 'Develop',
+            'count' => (int) ($stages['develop'] ?? 0),
+            'icon' => 'bi-code-slash',
+            'bg' => '#EDE9FE',
+            'border' => '#C4B5FD',
+            'accent' => '#7C3AED',
+        ],
+        [
+            'key' => 'sit',
+            'label' => 'SIT',
+            'count' => (int) ($stages['sit'] ?? 0),
+            'icon' => 'bi-display',
+            'bg' => '#FCE7F3',
+            'border' => '#F9A8D4',
+            'accent' => '#DB2777',
+        ],
+        [
+            'key' => 'uat',
+            'label' => 'UAT',
+            'count' => (int) ($stages['uat'] ?? 0),
+            'icon' => 'bi-people',
+            'bg' => '#FEF3C7',
+            'border' => '#FCD34D',
+            'accent' => '#D97706',
+        ],
+        [
+            'key' => 'training',
+            'label' => 'Training',
+            'count' => (int) ($stages['training'] ?? 0),
+            'icon' => 'bi-mortarboard',
+            'bg' => '#CCFBF1',
+            'border' => '#5EEAD4',
+            'accent' => '#0F766E',
+        ],
+        [
+            'key' => 'golive',
+            'label' => 'Go-Live',
+            'count' => (int) ($stages['golive'] ?? 0),
+            'icon' => 'bi-rocket-takeoff',
+            'bg' => '#DCFCE7',
+            'border' => '#86EFAC',
+            'accent' => '#059669',
+        ],
+    ];
+    $devTotal = array_sum(array_column($devSteps, 'count'));
+
     $lifecycleCards = [
         [
             'key' => 'diajukan',
@@ -137,54 +186,14 @@
             'accent' => '#CA8A04',
         ],
         [
-            'key' => 'develop',
-            'label' => 'Develop',
-            'count' => (int) ($stages['develop'] ?? 0),
-            'hint' => null,
+            'key' => 'running',
+            'label' => 'Development',
+            'count' => $devTotal,
+            'hint' => '5 Sub-tahap',
             'icon' => 'bi-code-slash',
             'bg' => '#F5F3FF',
-            'border' => '#DDD6FE',
+            'border' => '#C4B5FD',
             'accent' => '#7C3AED',
-        ],
-        [
-            'key' => 'sit',
-            'label' => 'SIT',
-            'count' => (int) ($stages['sit'] ?? 0),
-            'hint' => null,
-            'icon' => 'bi-display',
-            'bg' => '#FDF2F8',
-            'border' => '#FBCFE8',
-            'accent' => '#DB2777',
-        ],
-        [
-            'key' => 'uat',
-            'label' => 'UAT',
-            'count' => (int) ($stages['uat'] ?? 0),
-            'hint' => null,
-            'icon' => 'bi-people',
-            'bg' => '#FFFBEB',
-            'border' => '#FDE68A',
-            'accent' => '#D97706',
-        ],
-        [
-            'key' => 'training',
-            'label' => 'Training',
-            'count' => (int) ($stages['training'] ?? 0),
-            'hint' => null,
-            'icon' => 'bi-mortarboard',
-            'bg' => '#F0FDFA',
-            'border' => '#99F6E4',
-            'accent' => '#0F766E',
-        ],
-        [
-            'key' => 'golive',
-            'label' => 'Go-Live',
-            'count' => (int) ($stages['golive'] ?? 0),
-            'hint' => null,
-            'icon' => 'bi-rocket-takeoff',
-            'bg' => '#ECFDF5',
-            'border' => '#A7F3D0',
-            'accent' => '#059669',
         ],
         [
             'key' => 'invoice',
@@ -462,48 +471,81 @@
         box-shadow: 0 2px 6px rgba(0, 99, 215, 0.22);
     }
 
-    /* Lifecycle (12 status resmi dalam 1 baris horizontal) */
+    /* Lifecycle toggle: 1 baris Alur Utama (8 kartu) atau Tahap Development (5 kartu) */
     .cd-lc-grid {
         display: grid;
-        grid-template-columns: repeat(12, minmax(76px, 1fr));
-        gap: 0.45rem;
-        overflow-x: auto;
-        padding: 2px 2px 4px;
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+        gap: 0.65rem;
+        padding: 2px;
+    }
+
+    .cd-lc-grid-dev {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 0.75rem;
+        padding: 2px;
     }
 
     .cd-lc-item {
-        border-radius: 11px;
-        padding: 0.72rem 0.35rem;
+        border-radius: 12px;
+        padding: 0.78rem 0.42rem;
         text-align: center;
         position: relative;
-        cursor: pointer;
-        transition: transform 0.14s ease, box-shadow 0.14s ease;
-        user-select: none;
+        cursor: default;
         display: flex;
         flex-direction: column;
         align-items: center;
-        justify-content: flex-start;
+        justify-content: center;
+        min-height: 92px;
         min-width: 0;
-    }
-
-    .cd-lc-item:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06);
-    }
-
-    .cd-lc-item.is-active {
-        box-shadow: 0 0 0 2px #2563EB;
     }
 
     .cd-lc-chevron {
         position: absolute;
-        right: -0.38rem;
+        right: -0.52rem;
         top: 50%;
         transform: translateY(-50%);
         color: #94A3B8;
-        font-size: 0.6rem;
+        font-size: 0.64rem;
         pointer-events: none;
         z-index: 2;
+    }
+
+    .cd-lc-tab-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-left: 0.3rem;
+        padding: 0.05rem 0.42rem;
+        border-radius: 999px;
+        font-size: 0.66rem;
+        font-weight: 800;
+        background: rgba(100, 116, 139, 0.14);
+        color: inherit;
+    }
+
+    .cd-period-btn.is-active .cd-lc-tab-count {
+        background: rgba(255, 255, 255, 0.24);
+        color: #FFFFFF;
+    }
+
+    @media (max-width: 991px) {
+        .cd-lc-grid {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+        .cd-lc-grid-dev {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .cd-lc-chevron {
+            display: none;
+        }
+    }
+
+    @media (max-width: 575px) {
+        .cd-lc-grid,
+        .cd-lc-grid-dev {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
     }
 
     /* Action center & project list */
@@ -705,29 +747,58 @@
     <div class="cd-card mb-3">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
             <h2 class="cd-card-title">Change Request Lifecycle</h2>
-            <button type="button" id="resetLifecycleBadge" class="btn btn-sm btn-outline-primary d-none" style="border-radius: 999px; font-size: 0.72rem; font-weight: 700; padding: 0.18rem 0.7rem;" onclick="filterMonitoringByStage('all', false)">
-                <i class="bi bi-x-circle me-1"></i>Tampilkan Semua
-            </button>
+            <div class="d-flex align-items-center flex-wrap gap-2">
+                <button type="button" id="resetLifecycleBadge" class="btn btn-sm btn-outline-primary d-none" style="border-radius: 999px; font-size: 0.72rem; font-weight: 700; padding: 0.18rem 0.7rem;" onclick="filterMonitoringByStage('all', false)">
+                    <i class="bi bi-x-circle me-1"></i>Tampilkan Semua
+                </button>
+                <div class="cd-period-switch" role="tablist" aria-label="Pilih Tampilan Lifecycle">
+                    <button type="button" class="cd-period-btn is-active" data-lc-tab-btn="main" role="tab" aria-selected="true" onclick="switchLifecycleTab('main')">
+                        Alur Utama
+                    </button>
+                    <button type="button" class="cd-period-btn" data-lc-tab-btn="dev" role="tab" aria-selected="false" onclick="switchLifecycleTab('dev')">
+                        Tahap Development<span class="cd-lc-tab-count">{{ $devTotal }}</span>
+                    </button>
+                </div>
+            </div>
         </div>
 
-        <div class="cd-lc-grid">
+        <div id="lcPanelMain" class="cd-lc-grid" role="tabpanel">
             @foreach($lifecycleCards as $idx => $lc)
                 <div class="cd-lc-item" data-stage-card="{{ $lc['key'] }}"
-                     onclick="filterMonitoringByStage('{{ $lc['key'] }}', true)"
                      style="background: {{ $lc['bg'] }}; border: 1.5px solid {{ $lc['border'] }};">
-                    <div style="color: {{ $lc['accent'] }}; font-size: 0.96rem;">
+                    <div style="color: {{ $lc['accent'] }}; font-size: 0.98rem;">
                         <i class="bi {{ $lc['icon'] }}"></i>
                     </div>
-                    <div class="fw-bold mt-1" style="font-size: 1.22rem; line-height: 1.15; color: #0F172A;">
+                    <div class="fw-bold mt-1" style="font-size: 1.24rem; line-height: 1.15; color: #0F172A;">
                         {{ $lc['count'] }}
                     </div>
-                    <div class="fw-semibold mt-1" style="font-size: 0.69rem; line-height: 1.2; color: #1E293B;">
+                    <div class="fw-semibold mt-1" style="font-size: 0.7rem; line-height: 1.2; color: #1E293B;">
                         {{ $lc['label'] }}
                     </div>
                     @if(!empty($lc['hint']))
-                        <div style="font-size: 0.61rem; color: #B45309; font-weight: 700; margin-top: 2px;">{{ $lc['hint'] }}</div>
+                        <div style="font-size: 0.62rem; color: {{ $lc['key'] === 'running' ? '#6D28D9' : '#B45309' }}; font-weight: 700; margin-top: 2px;">{{ $lc['hint'] }}</div>
                     @endif
-                    @if($idx < 10)
+                    @if($idx < count($lifecycleCards) - 2)
+                        <span class="cd-lc-chevron"><i class="bi bi-chevron-right"></i></span>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+
+        <div id="lcPanelDev" class="cd-lc-grid-dev d-none" role="tabpanel">
+            @foreach($devSteps as $idx => $step)
+                <div class="cd-lc-item" data-stage-card="{{ $step['key'] }}"
+                     style="background: {{ $step['bg'] }}; border: 1.5px solid {{ $step['border'] }};">
+                    <div style="color: {{ $step['accent'] }}; font-size: 0.98rem;">
+                        <i class="bi {{ $step['icon'] }}"></i>
+                    </div>
+                    <div class="fw-bold mt-1" style="font-size: 1.24rem; line-height: 1.15; color: #0F172A;">
+                        {{ $step['count'] }}
+                    </div>
+                    <div class="fw-semibold mt-1" style="font-size: 0.72rem; line-height: 1.2; color: #1E293B;">
+                        {{ $step['label'] }}
+                    </div>
+                    @if($idx < count($devSteps) - 1)
                         <span class="cd-lc-chevron"><i class="bi bi-chevron-right"></i></span>
                     @endif
                 </div>
@@ -1175,12 +1246,14 @@
 
                             <td class="text-end text-nowrap">
                                 @if($row['can_edit'])
-                                    <a href="{{ route('change-requests.edit', $row['id']) }}" class="btn btn-sm btn-outline-warning me-1" style="border-radius: 8px; padding: 0.22rem 0.48rem;" title="Edit CR">
+                                    <a href="{{ route('change-requests.edit', $row['id']) }}" class="btn btn-sm btn-outline-warning fw-semibold d-inline-flex align-items-center gap-1 me-1" style="border-radius: 8px; font-size: 0.74rem; padding: 0.25rem 0.56rem;" title="Edit CR">
                                         <i class="bi bi-pencil"></i>
+                                        <span>Edit</span>
                                     </a>
                                 @endif
-                                <a href="{{ route('change-requests.show', $row['id']) }}" class="btn btn-sm btn-light border" style="border-radius: 8px; padding: 0.22rem 0.55rem;" title="Detail CR">
-                                    <i class="bi bi-arrow-right"></i>
+                                <a href="{{ route('change-requests.show', $row['id']) }}" class="btn btn-sm btn-outline-primary fw-semibold d-inline-flex align-items-center gap-1" style="border-radius: 8px; font-size: 0.74rem; padding: 0.25rem 0.65rem;" title="Detail CR">
+                                    <i class="bi bi-eye"></i>
+                                    <span>Detail</span>
                                 </a>
                             </td>
                         </tr>
@@ -1432,10 +1505,6 @@
             var q = (searchInput ? searchInput.value : '').trim().toLowerCase();
             var stageVal = stageSelect ? stageSelect.value : 'all';
 
-            document.querySelectorAll('[data-stage-card]').forEach(function (card) {
-                var key = card.getAttribute('data-stage-card');
-                card.classList.toggle('is-active', stageVal !== 'all' && key === stageVal);
-            });
             document.querySelectorAll('[data-stage-dot]').forEach(function (dot) {
                 var key = dot.getAttribute('data-stage-dot');
                 dot.classList.toggle('is-active', stageVal !== 'all' && key === stageVal);
@@ -1478,9 +1547,27 @@
             renderPaginationControls(totalItems, totalPages);
         }
 
+        window.switchLifecycleTab = function (tabKey) {
+            var isDev = tabKey === 'dev';
+            var mainPanel = document.getElementById('lcPanelMain');
+            var devPanel = document.getElementById('lcPanelDev');
+            if (mainPanel) mainPanel.classList.toggle('d-none', isDev);
+            if (devPanel) devPanel.classList.toggle('d-none', !isDev);
+
+            document.querySelectorAll('[data-lc-tab-btn]').forEach(function (btn) {
+                var active = btn.getAttribute('data-lc-tab-btn') === (isDev ? 'dev' : 'main');
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+        };
+
         window.filterMonitoringByStage = function (stageKey, shouldScroll) {
             if (!stageSelect) return;
-            stageSelect.value = (stageSelect.value === stageKey && stageKey !== 'all') ? 'all' : stageKey;
+            var nextVal = (stageSelect.value === stageKey && stageKey !== 'all') ? 'all' : stageKey;
+            stageSelect.value = nextVal;
+            if (['develop', 'sit', 'uat', 'training', 'golive'].indexOf(nextVal) !== -1) {
+                window.switchLifecycleTab('dev');
+            }
             applyMonitoringFilter(true);
             if (shouldScroll) {
                 var target = document.getElementById('monitoringTableSection');
@@ -1489,7 +1576,12 @@
         };
 
         if (searchInput) searchInput.addEventListener('input', function () { applyMonitoringFilter(true); });
-        if (stageSelect) stageSelect.addEventListener('change', function () { applyMonitoringFilter(true); });
+        if (stageSelect) stageSelect.addEventListener('change', function () {
+            if (['develop', 'sit', 'uat', 'training', 'golive'].indexOf(stageSelect.value) !== -1) {
+                window.switchLifecycleTab('dev');
+            }
+            applyMonitoringFilter(true);
+        });
         if (perPageSelect) perPageSelect.addEventListener('change', function () {
             perPage = parseInt(perPageSelect.value, 10) || 5;
             applyMonitoringFilter(true);

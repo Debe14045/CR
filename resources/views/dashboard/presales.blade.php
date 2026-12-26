@@ -93,15 +93,20 @@
     $offerChart = $buildSmoothSvg(array_map(fn ($m) => (float) ($m['value_juta'] ?? 0), $offerItems));
     $payChart = $buildSmoothSvg(array_map(fn ($m) => (float) ($m['value_juta'] ?? 0), $payItems));
 
-    $pipelineCards = [
-        ['key' => 'quotation', 'label' => 'Quotation', 'count' => (int) ($stages['quotation'] ?? 0), 'icon' => 'bi-file-earmark-spreadsheet', 'bg' => '#FEFCE8', 'border' => '#FEF08A', 'accent' => '#CA8A04'],
+    $psDevSteps = [
         ['key' => 'develop', 'label' => 'Develop', 'count' => (int) ($stages['develop'] ?? 0), 'icon' => 'bi-code-slash', 'bg' => '#F5F3FF', 'border' => '#DDD6FE', 'accent' => '#7C3AED'],
         ['key' => 'sit', 'label' => 'SIT', 'count' => (int) ($stages['sit'] ?? 0), 'icon' => 'bi-display', 'bg' => '#FDF2F8', 'border' => '#FBCFE8', 'accent' => '#DB2777'],
         ['key' => 'uat', 'label' => 'UAT', 'count' => (int) ($stages['uat'] ?? 0), 'icon' => 'bi-people', 'bg' => '#FFFBEB', 'border' => '#FDE68A', 'accent' => '#D97706'],
         ['key' => 'training', 'label' => 'Training', 'count' => (int) ($stages['training'] ?? 0), 'icon' => 'bi-mortarboard', 'bg' => '#F0FDFA', 'border' => '#99F6E4', 'accent' => '#0F766E'],
         ['key' => 'golive', 'label' => 'Go-Live', 'count' => (int) ($stages['golive'] ?? 0), 'icon' => 'bi-rocket-takeoff', 'bg' => '#ECFDF5', 'border' => '#A7F3D0', 'accent' => '#059669'],
-        ['key' => 'invoice', 'label' => 'Invoice', 'count' => (int) ($stages['invoice'] ?? 0), 'icon' => 'bi-receipt', 'bg' => '#ECFEFF', 'border' => '#A5F3FC', 'accent' => '#0891B2'],
-        ['key' => 'selesai', 'label' => 'Selesai', 'count' => (int) ($stages['selesai'] ?? 0), 'icon' => 'bi-check-circle', 'bg' => '#DCFCE7', 'border' => '#86EFAC', 'accent' => '#15803D'],
+    ];
+    $psDevTotal = array_sum(array_column($psDevSteps, 'count'));
+
+    $pipelineCards = [
+        ['key' => 'quotation', 'label' => 'Quotation', 'count' => (int) ($stages['quotation'] ?? 0), 'hint' => null, 'icon' => 'bi-file-earmark-spreadsheet', 'bg' => '#FEFCE8', 'border' => '#FEF08A', 'accent' => '#CA8A04'],
+        ['key' => 'dev_group', 'label' => 'Development', 'count' => $psDevTotal, 'hint' => '5 Sub-tahap', 'icon' => 'bi-code-slash', 'bg' => '#F5F3FF', 'border' => '#C4B5FD', 'accent' => '#7C3AED'],
+        ['key' => 'invoice', 'label' => 'Invoice', 'count' => (int) ($stages['invoice'] ?? 0), 'hint' => null, 'icon' => 'bi-receipt', 'bg' => '#ECFEFF', 'border' => '#A5F3FC', 'accent' => '#0891B2'],
+        ['key' => 'selesai', 'label' => 'Selesai', 'count' => (int) ($stages['selesai'] ?? 0), 'hint' => null, 'icon' => 'bi-check-circle', 'bg' => '#DCFCE7', 'border' => '#86EFAC', 'accent' => '#15803D'],
     ];
 @endphp
 
@@ -274,40 +279,73 @@
         margin: 0;
     }
 
-    /* Pipeline 8-stage 1 row */
+    /* Pipeline toggle: 1 baris Alur Utama (4 kartu) atau Tahap Development (5 kartu), Read-Only */
     .ps-lc-grid {
         display: grid;
-        grid-template-columns: repeat(8, minmax(84px, 1fr));
-        gap: 0.55rem;
-        overflow-x: auto;
-        padding: 2px 2px 4px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.75rem;
+        padding: 2px;
+    }
+
+    .ps-lc-grid-dev {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 0.75rem;
+        padding: 2px;
     }
 
     .ps-lc-item {
-        border-radius: 11px;
-        padding: 0.75rem 0.45rem;
+        border-radius: 12px;
+        padding: 0.82rem 0.5rem;
         text-align: center;
         position: relative;
-        cursor: pointer;
-        transition: transform 0.14s ease, box-shadow 0.14s ease;
-        user-select: none;
+        cursor: default;
         display: flex;
         flex-direction: column;
         align-items: center;
+        justify-content: center;
+        min-height: 92px;
+        min-width: 0;
     }
-
-    .ps-lc-item:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06); }
-    .ps-lc-item.is-active { box-shadow: 0 0 0 2px #2563EB; }
 
     .ps-lc-chevron {
         position: absolute;
-        right: -0.44rem;
+        right: -0.52rem;
         top: 50%;
         transform: translateY(-50%);
         color: #94A3B8;
         font-size: 0.65rem;
         pointer-events: none;
         z-index: 2;
+    }
+
+    .ps-lc-tab-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-left: 0.3rem;
+        padding: 0.05rem 0.42rem;
+        border-radius: 999px;
+        font-size: 0.66rem;
+        font-weight: 800;
+        background: rgba(100, 116, 139, 0.14);
+        color: inherit;
+    }
+
+    .ps-period-btn.is-active .ps-lc-tab-count {
+        background: rgba(255, 255, 255, 0.24);
+        color: #FFFFFF;
+    }
+
+    @media (max-width: 991px) {
+        .ps-lc-grid,
+        .ps-lc-grid-dev { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .ps-lc-chevron { display: none; }
+    }
+
+    @media (max-width: 575px) {
+        .ps-lc-grid,
+        .ps-lc-grid-dev { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 
     /* Period Switcher */
@@ -511,19 +549,28 @@
         </button>
     </div>
 
-    {{-- ── 3. ALUR PIPELINE KOMERSIAL & DELIVERY (1 BARIS) ── --}}
+    {{-- ── 3. ALUR PIPELINE KOMERSIAL & DELIVERY (TOGGLE 1 BARIS, READ-ONLY) ── --}}
     <div class="ps-card mb-3">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
             <h2 class="ps-card-title">Pipeline Komersial &amp; Penagihan</h2>
-            <button type="button" id="resetPsLifecycleBadge" class="btn btn-sm btn-outline-primary d-none" style="border-radius: 999px; font-size: 0.72rem; font-weight: 700; padding: 0.18rem 0.7rem;" onclick="filterPresalesTable('all', false)">
-                <i class="bi bi-x-circle me-1"></i>Tampilkan Semua
-            </button>
+            <div class="d-flex align-items-center flex-wrap gap-2">
+                <button type="button" id="resetPsLifecycleBadge" class="btn btn-sm btn-outline-primary d-none" style="border-radius: 999px; font-size: 0.72rem; font-weight: 700; padding: 0.18rem 0.7rem;" onclick="filterPresalesTable('all', false)">
+                    <i class="bi bi-x-circle me-1"></i>Tampilkan Semua
+                </button>
+                <div class="ps-period-switch" role="tablist" aria-label="Pilih tampilan pipeline">
+                    <button type="button" class="ps-period-btn is-active" data-ps-lc-tab-btn="main" role="tab" aria-selected="true" onclick="switchPsLifecycleTab('main')">
+                        Alur Utama
+                    </button>
+                    <button type="button" class="ps-period-btn" data-ps-lc-tab-btn="dev" role="tab" aria-selected="false" onclick="switchPsLifecycleTab('dev')">
+                        Tahap Development<span class="ps-lc-tab-count">{{ $psDevTotal }}</span>
+                    </button>
+                </div>
+            </div>
         </div>
 
-        <div class="ps-lc-grid">
+        <div id="psLcPanelMain" class="ps-lc-grid" role="tabpanel">
             @foreach($pipelineCards as $idx => $pc)
                 <div class="ps-lc-item" data-stage-card="{{ $pc['key'] }}"
-                     onclick="filterPresalesTable('{{ $pc['key'] }}', true)"
                      style="background: {{ $pc['bg'] }}; border: 1.5px solid {{ $pc['border'] }};">
                     <div style="color: {{ $pc['accent'] }}; font-size: 0.98rem;">
                         <i class="bi {{ $pc['icon'] }}"></i>
@@ -534,7 +581,30 @@
                     <div class="fw-semibold mt-1" style="font-size: 0.72rem; color: #1E293B;">
                         {{ $pc['label'] }}
                     </div>
+                    @if(!empty($pc['hint']))
+                        <div style="font-size: 0.62rem; color: #6D28D9; font-weight: 700; margin-top: 2px;">{{ $pc['hint'] }}</div>
+                    @endif
                     @if($idx < count($pipelineCards) - 1)
+                        <span class="ps-lc-chevron"><i class="bi bi-chevron-right"></i></span>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+
+        <div id="psLcPanelDev" class="ps-lc-grid-dev d-none" role="tabpanel">
+            @foreach($psDevSteps as $idx => $step)
+                <div class="ps-lc-item" data-stage-card="{{ $step['key'] }}"
+                     style="background: {{ $step['bg'] }}; border: 1.5px solid {{ $step['border'] }};">
+                    <div style="color: {{ $step['accent'] }}; font-size: 0.98rem;">
+                        <i class="bi {{ $step['icon'] }}"></i>
+                    </div>
+                    <div class="fw-bold mt-1" style="font-size: 1.25rem; line-height: 1.15; color: #0F172A;">
+                        {{ $step['count'] }}
+                    </div>
+                    <div class="fw-semibold mt-1" style="font-size: 0.72rem; color: #1E293B;">
+                        {{ $step['label'] }}
+                    </div>
+                    @if($idx < count($psDevSteps) - 1)
                         <span class="ps-lc-chevron"><i class="bi bi-chevron-right"></i></span>
                     @endif
                 </div>
@@ -1082,13 +1152,18 @@
                 btn.classList.toggle('is-active', btn.getAttribute('data-period-btn') === key);
             });
 
-            document.getElementById('psOfferSub').textContent = 'Rp juta \u2022 ' + (ob.subtitle || '');
-            document.getElementById('psOfferBadge').textContent = 'Total: ' + (ob.total_value_compact || 'Rp 0');
-            document.getElementById('psPaySub').textContent = 'Rp juta \u2022 ' + (pb.subtitle || '');
-            document.getElementById('psPayBadge').textContent = 'Lunas: ' + (pb.total_value_compact || 'Rp 0');
-
-            document.querySelector('#svgPsOffer [data-chart-body]').innerHTML = buildSvgMarkup(ob.items || [], false);
-            document.querySelector('#svgPsPay [data-chart-body]').innerHTML = buildSvgMarkup(pb.items || [], true);
+            var offerSub = document.getElementById('psOfferSub');
+            var offerBadge = document.getElementById('psOfferBadge');
+            var paySub = document.getElementById('psPaySub');
+            var payBadge = document.getElementById('psPayBadge');
+            var offerSvgBody = document.querySelector('#svgPsOffer [data-chart-body]');
+            var paySvgBody = document.querySelector('#svgPsPay [data-chart-body]');
+            if (offerSub) offerSub.textContent = 'Rp juta \u2022 ' + (ob.subtitle || '');
+            if (offerBadge) offerBadge.textContent = 'Total: ' + (ob.total_value_compact || 'Rp 0');
+            if (paySub) paySub.textContent = 'Rp juta \u2022 ' + (pb.subtitle || '');
+            if (payBadge) payBadge.textContent = 'Lunas: ' + (pb.total_value_compact || 'Rp 0');
+            if (offerSvgBody) offerSvgBody.innerHTML = buildSvgMarkup(ob.items || [], false);
+            if (paySvgBody) paySvgBody.innerHTML = buildSvgMarkup(pb.items || [], true);
             bindTooltips(document);
         };
 
@@ -1165,10 +1240,6 @@
             var q = (searchInput ? searchInput.value : '').trim().toLowerCase();
             var stageVal = stageSelect ? stageSelect.value : 'all';
 
-            document.querySelectorAll('[data-stage-card]').forEach(function (card) {
-                var k = card.getAttribute('data-stage-card');
-                card.classList.toggle('is-active', stageVal !== 'all' && k === stageVal);
-            });
             if (resetBadge) resetBadge.classList.toggle('d-none', stageVal === 'all');
 
             var matched = [];
@@ -1202,9 +1273,26 @@
             renderPagination(totalItems, totalPages);
         }
 
+        window.switchPsLifecycleTab = function (tabKey) {
+            var isDev = tabKey === 'dev';
+            var mainPanel = document.getElementById('psLcPanelMain');
+            var devPanel = document.getElementById('psLcPanelDev');
+            if (mainPanel) mainPanel.classList.toggle('d-none', isDev);
+            if (devPanel) devPanel.classList.toggle('d-none', !isDev);
+            document.querySelectorAll('[data-ps-lc-tab-btn]').forEach(function (btn) {
+                var active = btn.getAttribute('data-ps-lc-tab-btn') === (isDev ? 'dev' : 'main');
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+        };
+
         window.filterPresalesTable = function (stageKey, shouldScroll) {
             if (!stageSelect) return;
-            stageSelect.value = (stageSelect.value === stageKey && stageKey !== 'all') ? 'all' : stageKey;
+            var nextVal = (stageSelect.value === stageKey && stageKey !== 'all') ? 'all' : stageKey;
+            stageSelect.value = nextVal;
+            if (['develop', 'sit', 'uat', 'training', 'golive'].indexOf(nextVal) !== -1) {
+                window.switchPsLifecycleTab('dev');
+            }
             applyFilter(true);
             if (shouldScroll) {
                 var t = document.getElementById('presalesMonitoringSection');
@@ -1213,7 +1301,12 @@
         };
 
         if (searchInput) searchInput.addEventListener('input', function () { applyFilter(true); });
-        if (stageSelect) stageSelect.addEventListener('change', function () { applyFilter(true); });
+        if (stageSelect) stageSelect.addEventListener('change', function () {
+            if (['develop', 'sit', 'uat', 'training', 'golive'].indexOf(stageSelect.value) !== -1) {
+                window.switchPsLifecycleTab('dev');
+            }
+            applyFilter(true);
+        });
         if (perPageSelect) perPageSelect.addEventListener('change', function () {
             perPage = parseInt(perPageSelect.value, 10) || 5;
             applyFilter(true);

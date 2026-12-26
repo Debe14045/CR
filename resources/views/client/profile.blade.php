@@ -150,11 +150,13 @@ function profileSetLang(label, code) {
         var newPw = document.getElementById('profNewPw').value.trim();
         if (!oldPw) {
             e.preventDefault();
+            if (typeof window.showAppToast === 'function') window.showAppToast('Password lama wajib diisi.', 'warning');
             document.getElementById('profOldPw').focus();
             return;
         }
         if (!newPw || newPw.length < 6) {
             e.preventDefault();
+            if (typeof window.showAppToast === 'function') window.showAppToast('Password baru minimal 6 karakter.', 'warning');
             document.getElementById('profNewPw').focus();
         }
     });

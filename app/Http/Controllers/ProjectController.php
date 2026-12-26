@@ -16,32 +16,33 @@ class ProjectController extends Controller
         $query = Project::with(['client', 'pm.pegawai', 'pms.pegawai', 'changeRequests']);
 
         if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('kode_proyek', 'like', "%{$search}%")
-                  ->orWhere('nama_proyek', 'like', "%{$search}%")
-                  ->orWhere('deskripsi', 'like', "%{$search}%")
-                  ->orWhereHas('client', function ($cq) use ($search) {
-                      $cq->where('company', 'like', "%{$search}%")
-                         ->orWhere('nickname', 'like', "%{$search}%");
+            $search = trim((string) $request->search);
+            $likeOp = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->where(function ($q) use ($search, $likeOp) {
+                $q->where('kode_proyek', $likeOp, "%{$search}%")
+                  ->orWhere('nama_proyek', $likeOp, "%{$search}%")
+                  ->orWhere('deskripsi', $likeOp, "%{$search}%")
+                  ->orWhereHas('client', function ($cq) use ($search, $likeOp) {
+                      $cq->where('company', $likeOp, "%{$search}%")
+                         ->orWhere('nickname', $likeOp, "%{$search}%");
                   })
-                  ->orWhereHas('pm', function ($pq) use ($search) {
-                      $pq->where('name', 'like', "%{$search}%")
-                         ->orWhere('email', 'like', "%{$search}%");
+                  ->orWhereHas('pm', function ($pq) use ($search, $likeOp) {
+                      $pq->where('name', $likeOp, "%{$search}%")
+                         ->orWhere('email', $likeOp, "%{$search}%");
                   })
-                  ->orWhereHas('pms', function ($pq) use ($search) {
-                      $pq->where('name', 'like', "%{$search}%")
-                         ->orWhere('email', 'like', "%{$search}%");
+                  ->orWhereHas('pms', function ($pq) use ($search, $likeOp) {
+                      $pq->where('name', $likeOp, "%{$search}%")
+                         ->orWhere('email', $likeOp, "%{$search}%");
                   });
             });
         }
 
-        if ($request->filled('client_id')) {
-            $query->where('client_id', $request->client_id);
+        if ($request->filled('client_id') && ctype_digit((string) $request->client_id)) {
+            $query->where('client_id', (int) $request->client_id);
         }
 
-        if ($request->filled('pm_id')) {
-            $pmFilterId = $request->pm_id;
+        if ($request->filled('pm_id') && ctype_digit((string) $request->pm_id)) {
+            $pmFilterId = (int) $request->pm_id;
             $query->where(function ($q) use ($pmFilterId) {
                 $q->where('pm_id', $pmFilterId)
                   ->orWhereHas('pms', function ($pq) use ($pmFilterId) {
@@ -51,6 +52,9 @@ class ProjectController extends Controller
         }
 
         $perPage = (int) $request->input('per_page', 10);
+        if (!in_array($perPage, [5, 10, 15, 20, 25, 50, 100], true)) {
+            $perPage = 10;
+        }
         $projects = $query->latest()->paginate($perPage)->withQueryString();
         $clients = Client::orderBy('company')->get();
         $pmUsers = User::projectManagers();
@@ -132,6 +136,7 @@ class ProjectController extends Controller
         $pmIds = $this->extractPmIds($validated);
 
         DB::transaction(function () use ($project, $validated, $pmIds) {
+            $oldClientId = (int) $project->client_id;
             $nextStatus = $validated['status'] ?? ($project->status ?? 'active');
             $project->update([
                 'client_id' => $validated['client_id'],
@@ -142,6 +147,11 @@ class ProjectController extends Controller
                 'status' => $nextStatus,
                 'is_active' => $nextStatus === 'active',
             ]);
+
+            if ($oldClientId !== (int) $validated['client_id']) {
+                \App\Models\ChangeRequest::where('project_id', $project->id)
+                    ->update(['client_id' => (int) $validated['client_id']]);
+            }
 
             $project->syncPms($pmIds);
         });

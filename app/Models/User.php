@@ -162,12 +162,12 @@ class User extends Authenticatable
 
     public function isPm(): bool
     {
-        return $this->role === 'pm' || ($this->role === 'pmh' && session('active_role') === 'pm');
+        return $this->role === 'pm' || ($this->canSwitchToPm() && session('active_role') === 'pm');
     }
 
     public function isPmh(): bool
     {
-        return $this->role === 'pmh' && session('active_role', 'pmh') !== 'pm';
+        return $this->role === 'pmh' && !($this->canSwitchToPm() && session('active_role') === 'pm');
     }
 
     public function isPresales(): bool
@@ -183,6 +183,21 @@ class User extends Authenticatable
     public function canSwitchToPm(): bool
     {
         return $this->role === 'pmh' && (bool) $this->can_act_as_pm;
+    }
+
+    /**
+     * Kembalikan peran efektif user secara aman berdasarkan data DB dan session switch-role tervalidasi.
+     */
+    public function effectiveRole(): string
+    {
+        $raw = strtolower((string) ($this->role ?? 'client'));
+        if ($raw === 'pm_head') {
+            $raw = self::ROLE_PMH;
+        }
+        if ($raw === self::ROLE_PMH && $this->canSwitchToPm() && strtolower((string) session('active_role', self::ROLE_PMH)) === self::ROLE_PM) {
+            return self::ROLE_PM;
+        }
+        return $raw;
     }
 
     /**

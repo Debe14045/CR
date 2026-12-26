@@ -44,6 +44,7 @@
             <h1 class="fw-bold mb-1" data-i18n="dashboard_title" style="color: #000000; font-size: 2.15rem; font-weight: 800; letter-spacing: -0.02em;">DASHBOARD</h1>
             <p class="text-muted mb-0" data-i18n="dashboard_subtitle" style="font-size: 0.88rem; color: #64748B;">Pantau seluruh permintaan perubahan Anda</p>
         </div>
+        @if(auth()->check() && (auth()->user()->isClient() || auth()->user()->isPm() || auth()->user()->isAdmin()))
         <div>
             <a href="{{ route('change-requests.create') }}" class="btn text-white fw-bold d-inline-flex align-items-center gap-2"
                style="background: #50CD89; border-radius: 9999px; padding: 0.62rem 1.6rem; font-size: 0.88rem; border: none; box-shadow: 0 4px 14px rgba(80,205,137,0.35); transition: transform 0.15s ease;"
@@ -52,6 +53,7 @@
                 <span data-i18n="btn_new_cr">Ajukan CR Baru</span>
             </a>
         </div>
+        @endif
     </div>
 
     @php
@@ -361,9 +363,9 @@
                     @forelse ($changeRequests as $index => $cr)
                         @php
                             $avColor = $avatarPalette[$index % count($avatarPalette)];
-                            $pemohonName = $cr->owner_cr ?: ($cr->user?->name ?: '-');
-                            $pemohonInitials = strtoupper(substr($pemohonName, 0, 1));
-                            $projectName = $cr->project?->name ?: ($cr->proyek_terkait ?: ($cr->category ?: '-'));
+                            $pemohonName = $cr->user?->name ?: '-';
+                            $pemohonInitials = strtoupper(mb_substr($pemohonName, 0, 1));
+                            $projectName = $cr->project?->nama_proyek ?: '-';
                             $savedDate = $cr->updated_at ? $cr->updated_at->format('d M Y') : ($cr->tanggal_pengajuan ? \Carbon\Carbon::parse($cr->tanggal_pengajuan)->format('d M Y') : ($cr->created_at ? $cr->created_at->format('d M Y') : '-'));
                             $rowNumber = ($changeRequests->currentPage() - 1) * $changeRequests->perPage() + ($index + 1);
                         @endphp
@@ -408,8 +410,8 @@
                                     <button type="button"
                                             class="btn btn-sm text-white fw-semibold d-inline-flex align-items-center gap-1 btn-delete-draft"
                                             data-action="{{ route('change-requests.destroy', $cr) }}"
-                                            data-title="{{ $cr->judul ?: ($cr->title ?: 'Fitur SSO Login Karyawan') }}"
-                                            onclick="openDeleteDraftModal('{{ route('change-requests.destroy', $cr) }}', '{{ addslashes($cr->judul ?: ($cr->title ?: 'Fitur SSO Login Karyawan')) }}')"
+                                            data-title="{{ $cr->judul ?: ('Draft CR #' . $cr->id) }}"
+                                            onclick="openDeleteDraftModal(this.dataset.action, this.dataset.title)"
                                             style="background: #DC2626; border-radius: 6px; font-size: 0.74rem; padding: 0.35rem 0.65rem; border: none; box-shadow: 0 1px 2px rgba(220,38,38,0.25); transition: opacity 0.15s ease;"
                                             onmouseover="this.style.opacity='0.9';" onmouseout="this.style.opacity='1';">
                                         <i class="bi bi-trash" style="font-size: 0.78rem;"></i>
@@ -523,7 +525,7 @@
                             Hapus draft ini?
                         </h5>
                         <p class="mb-0" style="font-size: 0.85rem; color: #475569; line-height: 1.45;">
-                            Draft "<span id="deleteDraftTitle" style="font-weight: 600; color: #1E293B;">Fitur SSO Login Karyawan</span>" akan dihapus dan tidak bisa dikembalikan.
+                            Draft "<span id="deleteDraftTitle" style="font-weight: 600; color: #1E293B;">Draft CR</span>" akan dihapus dan tidak bisa dikembalikan.
                         </p>
                     </div>
                 </div>
@@ -747,11 +749,11 @@
                             {{-- 4. JUDUL CR --}}
                             <td class="py-3 px-4">
                                 <div>
-                                    <a href="{{ route('change-requests.show', $cr) }}" class="fw-bold text-decoration-none d-block text-truncate" style="font-size: 0.84rem; color: #1E293B; max-width: 280px;">
+                                    <a href="{{ route('change-requests.show', $cr) }}" class="fw-bold text-decoration-none d-block text-truncate" title="{{ $cr->judul }}" style="font-size: 0.84rem; color: #1E293B; max-width: 280px;">
                                         {{ $cr->judul }}
                                     </a>
                                     <div style="font-size: 0.72rem; color: #94A3B8; margin-top: 1px;">
-                                        {{ $cr->proyek_terkait ?: ($cr->category ?: 'Authentication') }}
+                                        {{ $cr->project?->nama_proyek ?: '-' }}
                                     </div>
                                 </div>
                             </td>
@@ -791,7 +793,7 @@
                                     $btnLabel = 'Quotation';
                                 } elseif ($userRole === 'pmh' && in_array($crSt, ['awaiting_pmh', 'review_pmh'])) {
                                     $btnLabel = 'Review';
-                                } elseif (in_array($crSt, ['diajukan', 'awaiting_pm', 'analisa', 'dianalisis'])) {
+                                } elseif ($userRole === 'pm' && in_array($crSt, ['diajukan', 'awaiting_pm', 'analisa', 'dianalisis'])) {
                                     $btnLabel = 'Review';
                                 } else {
                                     $btnLabel = 'Detail';

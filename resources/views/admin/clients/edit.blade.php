@@ -82,10 +82,10 @@
                         </label>
                         <input type="text" id="nickname_display" disabled
                                class="form-control text-uppercase font-monospace fw-bold text-center @error('nickname') is-invalid @enderror"
-                               placeholder="ITPI"
-                               value="{{ old('nickname', $client->nickname ?: 'ITPI') }}"
+                               placeholder="Otomatis"
+                               value="{{ old('nickname', $client->nickname ?: '') }}"
                                style="background-color: #E9EDF1; border: 1px solid #CBD5E1; border-radius: 8px; height: 42px; padding: 0 10px; font-size: 0.84rem; font-weight: 700; color: #475569; cursor: not-allowed;">
-                        <input type="hidden" name="nickname" id="nickname_input" value="{{ old('nickname', $client->nickname ?: 'ITPI') }}">
+                        <input type="hidden" name="nickname" id="nickname_input" value="{{ old('nickname', $client->nickname ?: '') }}">
                         @error('nickname')
                             <div class="invalid-feedback d-block">{{ $message }}</div>
                         @enderror
@@ -202,14 +202,14 @@
 </div>
 
 <script>
-    // Generator Singkatan Otomatis (4 Karakter Pertama dari Nama, Tanpa 'PT.', Default 'ITPI')
+    // Generator Singkatan Otomatis (4 Karakter Pertama dari Nama, Tanpa 'PT.')
     function generateAutoNickname(company) {
-        if (!company || !company.trim()) return 'ITPI';
+        if (!company || !company.trim()) return '';
 
         let clean = company.trim().replace(/^((p\.?t\.?|c\.?v\.?|u\.?d\.?|p\.?d\.?|yayasan|perum)\s*)+/i, '');
         clean = clean.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
 
-        if (!clean) return 'ITPI';
+        if (!clean) return '';
         return clean.substring(0, 4);
     }
 
@@ -273,8 +273,8 @@
         } else if (companyInput && companyInput.value.trim()) {
             handleCompanyInput();
         } else {
-            if (nickDisplay) nickDisplay.value = 'ITPI';
-            if (nickInput) nickInput.value = 'ITPI';
+            if (nickDisplay) nickDisplay.value = '';
+            if (nickInput) nickInput.value = '';
         }
 
         document.querySelectorAll('input[name*="[phone]"]').forEach(function(input) {

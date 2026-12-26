@@ -270,17 +270,23 @@
                                     <a href="{{ route('admin.projects.edit', $project) }}" class="btn btn-sm btn-outline-secondary px-2 py-1" title="Edit Proyek" style="border-radius: 8px;">
                                         <i class="bi bi-pencil"></i>
                                     </a>
-                                    <form action="{{ route('admin.projects.destroy', $project) }}" method="POST" class="m-0"
-                                          data-confirm-title="Hapus Proyek"
-                                          data-confirm="Apakah Anda yakin ingin menghapus proyek {{ $project->nama_proyek }}?"
-                                          data-confirm-variant="danger"
-                                          data-confirm-btn="Ya, Hapus">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-outline-danger px-2 py-1" title="Hapus Proyek" style="border-radius: 8px;">
+                                    @if($project->changeRequests->count() > 0)
+                                        <button type="button" class="btn btn-sm btn-outline-secondary px-2 py-1" title="Proyek tidak dapat dihapus karena memiliki Change Request" style="border-radius: 8px;" disabled>
                                             <i class="bi bi-trash3"></i>
                                         </button>
-                                    </form>
+                                    @else
+                                        <form action="{{ route('admin.projects.destroy', $project) }}" method="POST" class="m-0"
+                                              data-confirm-title="Hapus Proyek"
+                                              data-confirm="Apakah Anda yakin ingin menghapus proyek {{ $project->nama_proyek }}?"
+                                              data-confirm-variant="danger"
+                                              data-confirm-btn="Ya, Hapus">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger px-2 py-1" title="Hapus Proyek" style="border-radius: 8px;">
+                                                <i class="bi bi-trash3"></i>
+                                            </button>
+                                        </form>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

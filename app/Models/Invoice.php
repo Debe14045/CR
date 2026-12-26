@@ -66,15 +66,26 @@ class Invoice extends Model
             ->orderBy('change_request_grs.id');
     }
 
+    public function scopeActive($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereNull('payment_status')
+              ->orWhere('payment_status', '!=', 'cancelled');
+        });
+    }
+
     /**
      * Ambil daftar GR yang terhubung ke termin ini (mendukung many-to-many change_request_grs dengan fallback).
      */
     public function resolvedGrItems(): Collection
     {
         if (Schema::hasTable('change_request_grs') && Schema::hasTable('change_request_gr_invoice')) {
-            return $this->relationLoaded('changeRequestGrs')
+            $items = $this->relationLoaded('changeRequestGrs')
                 ? $this->changeRequestGrs
                 : $this->changeRequestGrs()->get();
+            if ($items->isNotEmpty()) {
+                return $items;
+            }
         }
 
         if (Schema::hasTable('invoice_grs')) {
@@ -111,5 +122,13 @@ class Invoice extends Model
     public function hasPaymentProof(): bool
     {
         return !empty($this->journal_file);
+    }
+
+    /**
+     * Definisi kanonikal "Lunas" di seluruh dashboard, laporan, dan logika penyelesaian CR.
+     */
+    public function isPaid(): bool
+    {
+        return strtolower((string) ($this->payment_status ?? 'pending')) !== 'cancelled' && $this->hasPaymentProof();
     }
 }

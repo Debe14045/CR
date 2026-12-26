@@ -217,7 +217,7 @@ class ChangeRequest extends Model
 
     public function invoices()
     {
-        return $this->hasMany(Invoice::class, 'change_request_id');
+        return $this->hasMany(Invoice::class, 'change_request_id')->orderBy('id');
     }
 
     public function grs()
@@ -327,7 +327,27 @@ class ChangeRequest extends Model
                 'bg' => '#D1FAE5',
                 'color' => '#059669',
             ],
-            'ditolak' => [
+            'deploying' => [
+                'text' => 'Deploying',
+                'bg' => '#EDE9FE',
+                'color' => '#6D28D9',
+            ],
+            'awaiting_golive_validation' => [
+                'text' => 'Validasi Go-Live',
+                'bg' => '#CCFBF1',
+                'color' => '#0F766E',
+            ],
+            'presales_review' => [
+                'text' => 'Review Presales',
+                'bg' => '#FEF9C3',
+                'color' => '#CA8A04',
+            ],
+            'dibatalkan', 'cancelled' => [
+                'text' => 'Dibatalkan',
+                'bg' => '#F1F5F9',
+                'color' => '#475569',
+            ],
+            'ditolak', 'rejected' => [
                 'text' => 'Ditolak',
                 'bg' => '#FEE2E2',
                 'color' => '#DC2626',
@@ -342,33 +362,46 @@ class ChangeRequest extends Model
 
     public function statusLabel(): string
     {
-        return match (strtolower($this->status)) {
+        return match (strtolower((string) ($this->status ?? ''))) {
             'draft' => 'Draft',
             'diajukan' => 'Diajukan',
             'awaiting_pm' => 'Menunggu Review PM',
-            'analisa', 'dianalisis' => 'Analisa',
-            'awaiting_pmh' => 'Menunggu Approval PM Head',
+            'analisa', 'analysis', 'dianalisis' => 'Analisa',
+            'awaiting_pmh', 'review_pmh' => 'Menunggu Approval PM Head',
+            'revision_needed' => 'Perlu Revisi',
             'validated', 'disetujui' => 'Disetujui',
+            'presales_review' => 'Review Presales',
             'quotation' => 'Quotation',
-            'development', 'dikerjakan' => 'Sedang Dikerjakan (Development)',
+            'development', 'develop', 'dikerjakan' => 'Sedang Dikerjakan (Development)',
             'sit' => 'SIT (System Integration Testing)',
             'uat' => 'UAT (User Acceptance Testing)',
             'training' => 'Training',
-            'golive', 'selesai' => 'Selesai Go-Live',
+            'deploying' => 'Deploying',
+            'awaiting_golive_validation' => 'Validasi Go-Live',
+            'golive', 'go-live', 'go_live' => 'Go-Live',
             'invoicing' => 'Invoicing',
-            'ditolak' => 'Ditolak',
-            default => ucfirst($this->status),
+            'selesai' => 'Selesai',
+            'dibatalkan', 'cancelled' => 'Dibatalkan',
+            'ditolak', 'rejected' => 'Ditolak',
+            default => ucfirst((string) ($this->status ?? '-')),
         };
+    }
+
+    public function totalMindesk(): int
+    {
+        return (int) ($this->mindesk_analisis ?? 0)
+            + (int) ($this->mindesk_development ?? 0)
+            + (int) ($this->mindesk_testing ?? 0);
     }
 
     public function isPmhApproved(): bool
     {
-        $status = strtolower($this->status ?? '');
-        if (in_array($status, ['draft', 'diajukan', 'awaiting_pm', 'analisa', 'dianalisis', 'awaiting_pmh', 'revision_needed', 'ditolak'])) {
+        $status = strtolower((string) ($this->status ?? ''));
+        if (in_array($status, ['draft', 'diajukan', 'awaiting_pm', 'analisa', 'analysis', 'dianalisis', 'awaiting_pmh', 'review_pmh', 'revision_needed', 'ditolak', 'rejected', 'dibatalkan', 'cancelled'], true)) {
             return false;
         }
 
-        return !is_null($this->pmh_approved_at) || in_array($status, ['validated', 'disetujui', 'quotation', 'development', 'dikerjakan', 'sit', 'uat', 'training', 'golive', 'selesai', 'invoicing']);
+        return !is_null($this->pmh_approved_at) && !is_null($this->pmh_approved_by);
     }
 
     public function canBeQuoted(): bool
@@ -390,17 +423,149 @@ class ChangeRequest extends Model
     public function isAllInvoicesPaid(): bool
     {
         $invoices = $this->relationLoaded('invoices') ? $this->invoices : $this->invoices()->get();
-        return $invoices->isNotEmpty() && $invoices->every(fn ($inv) => $inv->hasPaymentProof());
+        $activeInvoices = $invoices->filter(fn ($inv) => strtolower((string) ($inv->payment_status ?? 'pending')) !== 'cancelled');
+        return $activeInvoices->isNotEmpty() && $activeInvoices->every(fn ($inv) => $inv->isPaid());
+    }
+
+    /**
+     * Sanitasi HTML deskripsi CR menggunakan DOMDocument allowlist (mencegah bypass regex XSS).
+     */
+    public static function sanitizeHtml(?string $rawHtml): string
+    {
+        $raw = (string) ($rawHtml ?? '');
+        if (trim($raw) === '') {
+            return '';
+        }
+
+        // Dekode entity terlebih dahulu jika konten tersimpan sebagai escaped HTML
+        $decoded = html_entity_decode($raw, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        // Jika tidak mengandung tag HTML, render aman sebagai teks dengan line break
+        if ($decoded === strip_tags($decoded)) {
+            return nl2br(e(trim($decoded)));
+        }
+
+        $allowedTags = [
+            'p', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'strike',
+            'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+            'blockquote', 'pre', 'code', 'hr', 'div', 'span',
+            'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'img',
+        ];
+        $allowedAttrs = [
+            'a' => ['href', 'title', 'target', 'rel'],
+            'img' => ['src', 'alt', 'title', 'width', 'height'],
+            'td' => ['colspan', 'rowspan'],
+            'th' => ['colspan', 'rowspan'],
+        ];
+
+        $prevUseErrors = libxml_use_internal_errors(true);
+        $dom = new \DOMDocument('1.0', 'UTF-8');
+        $wrapped = '<!DOCTYPE html><html><body><div id="__cr_root__">' . $decoded . '</div></body></html>';
+        $dom->loadHTML(mb_encode_numericentity($wrapped, [0x80, 0x10FFFF, 0, 0x1FFFFF], 'UTF-8'), LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+        libxml_use_internal_errors($prevUseErrors);
+
+        $root = $dom->getElementById('__cr_root__');
+        if (!$root) {
+            return nl2br(e(strip_tags($decoded)));
+        }
+
+        $cleanNode = function (\DOMNode $node) use (&$cleanNode, $allowedTags, $allowedAttrs): void {
+            $children = [];
+            foreach ($node->childNodes as $child) {
+                $children[] = $child;
+            }
+            foreach ($children as $child) {
+                if ($child->nodeType === XML_ELEMENT_NODE) {
+                    /** @var \DOMElement $child */
+                    $tag = strtolower($child->nodeName);
+                    if (in_array($tag, ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'form', 'input', 'button', 'textarea', 'select', 'meta', 'link', 'base'], true)) {
+                        $node->removeChild($child);
+                        continue;
+                    }
+                    if (!in_array($tag, $allowedTags, true)) {
+                        $cleanNode($child);
+                        while ($child->firstChild) {
+                            $node->insertBefore($child->firstChild, $child);
+                        }
+                        $node->removeChild($child);
+                        continue;
+                    }
+
+                    $allowedForTag = $allowedAttrs[$tag] ?? [];
+                    $attrsToRemove = [];
+                    foreach ($child->attributes as $attr) {
+                        $attrName = strtolower($attr->nodeName);
+                        if (!in_array($attrName, $allowedForTag, true)) {
+                            $attrsToRemove[] = $attr->nodeName;
+                            continue;
+                        }
+                        $attrVal = trim((string) $attr->nodeValue);
+                        if (in_array($attrName, ['href', 'src'], true)) {
+                            $compact = strtolower((string) preg_replace('/[\x00-\x20\x7f]+/', '', html_entity_decode($attrVal, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+                            $isSafeRelative = str_starts_with($attrVal, '/') && !str_starts_with($attrVal, '//') && !str_starts_with($attrVal, '/\\');
+                            $isSafeScheme = preg_match('/^(https?:|mailto:)/', $compact) === 1
+                                || ($attrName === 'href' && str_starts_with($compact, '#'));
+                            if (!$isSafeRelative && !$isSafeScheme) {
+                                $attrsToRemove[] = $attr->nodeName;
+                            }
+                        }
+                    }
+                    foreach ($attrsToRemove as $rm) {
+                        $child->removeAttribute($rm);
+                    }
+                    if ($tag === 'a' && $child->hasAttribute('target')) {
+                        $child->setAttribute('target', '_blank');
+                        $child->setAttribute('rel', 'noopener noreferrer');
+                    }
+                    $cleanNode($child);
+                } elseif ($child->nodeType === XML_COMMENT_NODE) {
+                    $node->removeChild($child);
+                }
+            }
+        };
+
+        $cleanNode($root);
+        $html = '';
+        foreach ($root->childNodes as $child) {
+            $html .= $dom->saveHTML($child);
+        }
+
+        return trim($html);
     }
 
     public function isFinished(): bool
     {
         $statusKey = strtolower((string) ($this->status ?? ''));
-        if (in_array($statusKey, ['draft', 'ditolak', 'dibatalkan', 'cancelled'], true)) {
+        if (in_array($statusKey, ['draft', 'ditolak', 'rejected', 'dibatalkan', 'cancelled'], true)) {
             return false;
         }
 
         return $statusKey === 'selesai' || $this->isAllInvoicesPaid();
+    }
+
+    /**
+     * Cek apakah seorang PM ditugaskan pada CR ini (pm_id utama atau pivot change_request_pm / project).
+     */
+    public function isAssignedToPm(User $user): bool
+    {
+        $uid = (int) $user->id;
+        if ((int) ($this->pm_id ?? 0) === $uid) {
+            return true;
+        }
+        return $this->assignedPms()->contains(fn ($u) => (int) $u->id === $uid);
+    }
+
+    /**
+     * Batasi query Change Request khusus untuk PM yang bertanggung jawab (isolasi penuh antar-PM).
+     */
+    public function scopeForPm($query, User $user)
+    {
+        $uid = (int) $user->id;
+        return $query->where(function ($q) use ($uid) {
+            $q->where('pm_id', $uid)
+              ->orWhereHas('pms', fn ($pq) => $pq->where('users.id', $uid));
+        });
     }
 
     public function scopeVisibleForRole($query, string $role)

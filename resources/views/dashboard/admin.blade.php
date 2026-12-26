@@ -113,7 +113,7 @@
 
         {{-- Card 4: Total Change Request (#2C74B3) --}}
         <div class="col-xl-3 col-md-6 col-12">
-            <a href="{{ route('admin.clients.index') }}" class="text-decoration-none d-block h-100">
+            <a href="{{ route('change-requests.index') }}" class="text-decoration-none d-block h-100">
                 <div class="p-4 text-white h-100 shadow-sm"
                      style="background: #2C74B3; border-radius: 18px; transition: transform 0.2s ease, box-shadow 0.2s ease;"
                      onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 12px 24px rgba(44,116,179,0.35)';"

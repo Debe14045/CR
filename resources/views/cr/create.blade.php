@@ -245,7 +245,7 @@
                                              data-project-name="{{ $pItem['name'] }}"
                                              data-client-id="{{ $pItem['client_id'] }}"
                                              data-company="{{ $pItem['company'] }}"
-                                             onclick="selectProject('{{ addslashes($pItem['name']) }}', '{{ $pItem['id'] ?? '' }}')"
+                                             onclick="selectProject(this.dataset.projectName, this.dataset.projectId)"
                                              style="display: none; font-size: 0.84rem; color: #1E293B; cursor: pointer; transition: background 0.15s ease;"
                                              onmouseover="this.style.background='#F0F9FF'; this.style.color='#0098EA';"
                                              onmouseout="this.style.background='transparent'; this.style.color='#1E293B';">
@@ -355,7 +355,10 @@
                                     @endphp
                                     @forelse ($companies as $comp)
                                         <div class="dropdown-item py-2 px-3 cursor-pointer d-flex align-items-center justify-content-between gap-2"
-                                             onclick="selectCompany('{{ addslashes($comp['name']) }}', '{{ $comp['initial'] }}', '{{ $comp['id'] }}')"
+                                             data-company-name="{{ $comp['name'] }}"
+                                             data-company-initial="{{ $comp['initial'] }}"
+                                             data-company-id="{{ $comp['id'] }}"
+                                             onclick="selectCompany(this.dataset.companyName, this.dataset.companyInitial, this.dataset.companyId)"
                                              style="font-size: 0.84rem; color: #1E293B; cursor: pointer; transition: background 0.15s ease; white-space: normal;"
                                              onmouseover="this.style.background='#F0F9FF'; this.style.color='#0098EA';"
                                              onmouseout="this.style.background='transparent'; this.style.color='#1E293B';">
@@ -413,7 +416,7 @@
                                                      data-pic-name="{{ $pc['name'] }}"
                                                      data-client-id="{{ $pc['client_id'] }}"
                                                      data-company="{{ $pc['company'] }}"
-                                                     onclick="selectPic('{{ addslashes($pc['name']) }}')"
+                                                     onclick="selectPic(this.dataset.picName)"
                                                      style="display: none; align-items: center; justify-content: space-between; font-size: 0.84rem; color: #1E293B; cursor: pointer; transition: background 0.15s ease;"
                                                      onmouseover="this.style.background='#F0F9FF'; this.style.color='#0098EA';"
                                                      onmouseout="this.style.background='transparent'; this.style.color='#1E293B';">
@@ -505,7 +508,7 @@
                                              data-project-name="{{ $pItem['name'] }}"
                                              data-client-id="{{ $pItem['client_id'] }}"
                                              data-company="{{ $pItem['company'] }}"
-                                             onclick="selectProject('{{ addslashes($pItem['name']) }}', '{{ $pItem['id'] ?? '' }}')"
+                                             onclick="selectProject(this.dataset.projectName, this.dataset.projectId)"
                                              style="display: none; font-size: 0.84rem; color: #1E293B; cursor: pointer; transition: background 0.15s ease;"
                                              onmouseover="this.style.background='#F0F9FF'; this.style.color='#0098EA';"
                                              onmouseout="this.style.background='transparent'; this.style.color='#1E293B';">
@@ -753,7 +756,7 @@
                              oninput="handleEditorInput(event)"
                              onkeyup="syncEditor(); updateDetailWordCount();"
                              onpaste="handleEditorPaste(event)"
-                             data-placeholder="Tuliskan rincian kebutuhan perubahan sistem, spesifikasi fitur baru, atau alur kerja yang diinginkan...">{!! old('detail_cr', old('deskripsi_cr', old('deskripsi', !empty($changeRequest) ? $changeRequest->deskripsi : ''))) !!}</div>
+                             data-placeholder="Tuliskan rincian kebutuhan perubahan sistem, spesifikasi fitur baru, atau alur kerja yang diinginkan...">{!! \App\Models\ChangeRequest::sanitizeHtml(old('detail_cr', old('deskripsi_cr', old('deskripsi', !empty($changeRequest) ? $changeRequest->deskripsi : '')))) !!}</div>
                         <textarea name="detail_cr" id="deskripsi_cr_hidden" class="d-none" maxlength="25000">{{ old('detail_cr', old('deskripsi_cr', old('deskripsi', !empty($changeRequest) ? $changeRequest->deskripsi : ''))) }}</textarea>
                         <textarea name="deskripsi" id="deskripsi_hidden" class="d-none" maxlength="25000">{{ old('deskripsi', old('detail_cr', !empty($changeRequest) ? $changeRequest->deskripsi : '')) }}</textarea>
 
@@ -822,12 +825,12 @@
                                 <i class="bi bi-cloud-arrow-up-fill"></i> Pilih File
                             </button>
                             
-                            <span id="fileNameDisplay" style="padding: 0 14px; color: #94A3B8; font-size: 0.82rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;">
-                                {{ !empty($changeRequest?->dokumen_fsd) ? basename($changeRequest->dokumen_fsd) : 'Tidak ada file yang dipilih' }}
+                            <span id="fileNameDisplay" style="padding: 0 14px; color: {{ !empty($changeRequest?->dokumen_cr) ? '#0F172A' : '#94A3B8' }}; font-size: 0.82rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;">
+                                {{ !empty($changeRequest?->dokumen_cr) ? basename($changeRequest->dokumen_cr) : 'Tidak ada file yang dipilih' }}
                             </span>
                             
                             <button type="button" id="btnRemoveFile" class="btn btn-sm text-danger p-0 me-2 border-0 bg-transparent"
-                                    onclick="removeSelectedFile(event)" title="Hapus file" style="{{ !empty($changeRequest?->dokumen_fsd) ? 'display: inline-block;' : 'display: none;' }} font-size: 1rem; line-height: 1;">
+                                    onclick="removeSelectedFile(event)" title="Hapus file" style="{{ !empty($changeRequest?->dokumen_cr) ? 'display: inline-block;' : 'display: none;' }} font-size: 1rem; line-height: 1;">
                                 <i class="bi bi-x-circle-fill"></i>
                             </button>
 
@@ -1735,14 +1738,38 @@ input:focus, select:focus, textarea:focus, .form-control:focus {
         new bootstrap.Modal(document.getElementById('sourceCodeModal')).show();
     }
 
+    function sanitizeEditorHtmlClient(rawHtml) {
+        const tmpl = document.createElement('template');
+        tmpl.innerHTML = String(rawHtml || '');
+        const blocked = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'SVG', 'MATH', 'FORM', 'INPUT', 'BUTTON']);
+        const clean = (node) => {
+            Array.from(node.childNodes).forEach(child => {
+                if (child.nodeType === 1) {
+                    if (blocked.has(child.tagName)) { child.remove(); return; }
+                    Array.from(child.attributes).forEach(attr => {
+                        const n = attr.name.toLowerCase();
+                        const v = String(attr.value || '').trim().toLowerCase().replace(/[\x00-\x20]+/g, '');
+                        if (n.startsWith('on') || ((n === 'href' || n === 'src') && (v.startsWith('javascript:') || v.startsWith('data:text/html')))) {
+                            child.removeAttribute(attr.name);
+                        }
+                    });
+                    clean(child);
+                }
+            });
+        };
+        clean(tmpl.content);
+        return tmpl.innerHTML;
+    }
+
     function saveSourceHtml() {
-        document.getElementById('editorBody').innerHTML = document.getElementById('rawHtmlTextarea').value;
+        document.getElementById('editorBody').innerHTML = sanitizeEditorHtmlClient(document.getElementById('rawHtmlTextarea').value);
         syncEditor();
         bootstrap.Modal.getInstance(document.getElementById('sourceCodeModal')).hide();
     }
 
     function openPreviewModal() {
-        document.getElementById('previewModalBody').innerHTML = document.getElementById('editorBody').innerHTML || '<div class="text-muted fst-italic">Belum ada konten.</div>';
+        const safePreview = sanitizeEditorHtmlClient(document.getElementById('editorBody').innerHTML);
+        document.getElementById('previewModalBody').innerHTML = safePreview || '<div class="text-muted fst-italic">Belum ada konten.</div>';
         new bootstrap.Modal(document.getElementById('previewModal')).show();
     }
 
@@ -1883,17 +1910,23 @@ input:focus, select:focus, textarea:focus, .form-control:focus {
         }
     }
 
-    // 5. Draft submission helper & Form Validation (Maks 5.000 Kata & Wajib PDF)
+    // 5. Draft submission helper & Form Validation
+    let isDraftSubmitAction = false;
     function prepareDraftSubmit() {
+        isDraftSubmitAction = true;
         syncEditor();
         const crNameInput = document.getElementById('cr_name');
-        if (!crNameInput.value.trim()) {
+        if (crNameInput && !crNameInput.value.trim()) {
             crNameInput.value = 'Draft Pengajuan CR';
         }
     }
 
     function validateFormBeforeSubmit() {
         syncEditor();
+        if (isDraftSubmitAction) {
+            isDraftSubmitAction = false;
+            return true;
+        }
 
         const projId = document.getElementById('project_id_input')?.value;
         const projName = document.getElementById('nama_project_input')?.value;
@@ -2160,12 +2193,14 @@ input:focus, select:focus, textarea:focus, .form-control:focus {
             return;
         }
 
+        pickerDate.setDate(1);
         pickerDate.setMonth(pickerDate.getMonth() - 1);
         renderCalendar();
     }
 
     function nextMonth(e) {
         if (e) e.stopPropagation();
+        pickerDate.setDate(1);
         pickerDate.setMonth(pickerDate.getMonth() + 1);
         renderCalendar();
     }

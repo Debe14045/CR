@@ -1365,6 +1365,28 @@
             .card { border: 1px solid #E2E8F0 !important; box-shadow: none !important; break-inside: avoid; }
             .main-content { padding: 0 !important; }
         }
+
+        /* Compatibility rules for half-step spacing utilities across Bootstrap 5 templates */
+        .py-0\.5 { padding-top: 0.125rem !important; padding-bottom: 0.125rem !important; }
+        .py-1\.5 { padding-top: 0.375rem !important; padding-bottom: 0.375rem !important; }
+        .py-2\.5 { padding-top: 0.625rem !important; padding-bottom: 0.625rem !important; }
+        .px-2\.5 { padding-left: 0.625rem !important; padding-right: 0.625rem !important; }
+        .ps-2\.5 { padding-left: 0.625rem !important; }
+        .pb-2\.5 { padding-bottom: 0.625rem !important; }
+        .p-2\.5 { padding: 0.625rem !important; }
+        .p-md-3\.5 { padding: 0.875rem !important; }
+        .mt-0\.5 { margin-top: 0.125rem !important; }
+        .mt-1\.5 { margin-top: 0.375rem !important; }
+        .mb-1\.5 { margin-bottom: 0.375rem !important; }
+        .mb-2\.5 { margin-bottom: 0.625rem !important; }
+        .my-2\.5 { margin-top: 0.625rem !important; margin-bottom: 0.625rem !important; }
+        .ms-0\.5 { margin-left: 0.125rem !important; }
+        .me-0\.5 { margin-right: 0.125rem !important; }
+        .gap-1\.5 { gap: 0.375rem !important; }
+        .gap-2\.5 { gap: 0.625rem !important; }
+        .btn-white { background-color: #FFFFFF; border: 1px solid #CBD5E1; color: #0F172A; }
+        .btn-white:hover { background-color: #F8FAFC; color: #0F172A; }
+        .btn-xs { padding: 0.2rem 0.45rem; font-size: 0.72rem; line-height: 1.2; border-radius: 0.35rem; }
     </style>
 </head>
 <body class="role-{{ $currentRole }}">
@@ -1494,7 +1516,7 @@
                 @endphp
 
                 {{-- 1. Dashboard --}}
-                <a href="{{ route('change-requests.index') }}"
+                <a href="{{ route('pmh.dashboard') }}"
                    class="sidebar-link {{ $isPmhDashboardActive ? 'active' : '' }}"
                    style="position: relative; border-radius: 9999px; padding: 0.65rem 1rem; font-size: 0.88rem; {{ $isPmhDashboardActive ? 'background: #0063D7 !important; color: #FFFFFF !important;' : '' }}">
                     <i class="bi bi-grid-fill nav-icon" style="font-size: 1.05rem;"></i>
@@ -1536,8 +1558,8 @@
 
                 {{-- 5. Pengaturan --}}
                 <a href="{{ route('profile') }}"
-                   class="sidebar-link"
-                   style="border-radius: 10px; padding: 0.65rem 1rem; font-size: 0.88rem; color: rgba(255,255,255,0.85); margin-top: 0.35rem;">
+                   class="sidebar-link {{ request()->routeIs('profile*') ? 'active' : '' }}"
+                   style="border-radius: 10px; padding: 0.65rem 1rem; font-size: 0.88rem; color: rgba(255,255,255,0.85); margin-top: 0.35rem; {{ request()->routeIs('profile*') ? 'background: #0063D7 !important; color: #FFFFFF !important;' : '' }}">
                     <i class="bi bi-gear nav-icon" style="font-size: 1.05rem;"></i>
                     <span class="fw-medium">Pengaturan</span>
                 </a>
@@ -1846,7 +1868,7 @@
                 </div>
 
                 @php
-                    $unreadNotifs = auth()->check() ? \App\Models\Notification::forUser(auth()->user())->latest()->take(4)->get() : collect();
+                    $unreadNotifs = auth()->check() ? \App\Models\Notification::forUser(auth()->user())->where('is_read', false)->latest()->take(4)->get() : collect();
                     $unreadNotifsCount = auth()->check() ? \App\Models\Notification::forUser(auth()->user())->where('is_read', false)->count() : 0;
                 @endphp
 
@@ -2210,20 +2232,7 @@
         applyTheme(isDark);
     });
 
-    /* ── Global Toast Helper ── */
-    window.showAppToast = function (message, isSuccess = true) {
-        const toastEl = document.getElementById('appToast');
-        const msgEl   = document.getElementById('toastMessage');
-        const iconEl  = document.getElementById('toastIcon');
-
-        if (toastEl && msgEl && iconEl) {
-            msgEl.innerText = message;
-            iconEl.className = isSuccess
-                ? 'bi bi-check-circle-fill text-success'
-                : 'bi bi-info-circle-fill text-info';
-            new bootstrap.Toast(toastEl, { delay: 2800 }).show();
-        }
-    };
+    /* ── Global Toast Helper didefinisikan di bagian bawah script (single canonical implementation) ── */
 
     /* ── Copy CR Code ── */
     window.copyCrCode = function (text, event) {
@@ -2742,42 +2751,7 @@
             }
         });
 
-        // 3. Bidirectional phrase replacement for text nodes across the UI
-        function walkTextNodes(node) {
-            if (node.nodeType === Node.TEXT_NODE) {
-                let text = node.nodeValue;
-                if (!text || !text.trim()) return;
-
-                phraseReplacements.forEach(([idPhrase, enPhrase]) => {
-                    if (lang === 'en') {
-                        if (text.includes(idPhrase)) {
-                            text = text.split(idPhrase).join(enPhrase);
-                        }
-                    } else {
-                        if (text.includes(enPhrase)) {
-                            text = text.split(enPhrase).join(idPhrase);
-                        }
-                    }
-                });
-                node.nodeValue = text;
-            } else if (node.nodeType === Node.ELEMENT_NODE && !['SCRIPT', 'STYLE'].includes(node.tagName)) {
-                // If element has placeholder and no data-i18n-placeholder
-                if (node.hasAttribute('placeholder')) {
-                    let ph = node.getAttribute('placeholder');
-                    phraseReplacements.forEach(([idPhrase, enPhrase]) => {
-                        if (lang === 'en' && ph.includes(idPhrase)) {
-                            ph = ph.split(idPhrase).join(enPhrase);
-                        } else if (lang === 'id' && ph.includes(enPhrase)) {
-                            ph = ph.split(enPhrase).join(idPhrase);
-                        }
-                    });
-                    node.setAttribute('placeholder', ph);
-                }
-                node.childNodes.forEach(walkTextNodes);
-            }
-        }
-
-        walkTextNodes(document.body);
+        // Hanya terjemahkan elemen bertanda data-i18n / data-i18n-placeholder agar data input pengguna tidak pernah termodifikasi.
     };
 
     const savedLang = localStorage.getItem('itpi_lang') || 'id';

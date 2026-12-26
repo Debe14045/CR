@@ -35,12 +35,13 @@ class NotificationController extends Controller
         // Search query filter
         if ($request->filled('search')) {
             $search = trim($request->query('search'));
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                  ->orWhere('message', 'like', "%{$search}%")
-                  ->orWhereHas('changeRequest', function ($crQuery) use ($search) {
-                      $crQuery->where('kode_cr', 'like', "%{$search}%")
-                              ->orWhere('judul', 'like', "%{$search}%");
+            $likeOp = \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->where(function ($q) use ($search, $likeOp) {
+                $q->where('title', $likeOp, "%{$search}%")
+                  ->orWhere('message', $likeOp, "%{$search}%")
+                  ->orWhereHas('changeRequest', function ($crQuery) use ($search, $likeOp) {
+                      $crQuery->where('kode_cr', $likeOp, "%{$search}%")
+                              ->orWhere('judul', $likeOp, "%{$search}%");
                   });
             });
         }

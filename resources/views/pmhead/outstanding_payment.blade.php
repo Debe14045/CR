@@ -6,11 +6,13 @@
 @php
     $payments = $payments ?? [];
     $metrics = $metrics ?? [
-        'total_outstanding' => 0,
-        'count_overdue' => 0,
-        'count_due_soon' => 0,
-        'count_paid' => 0,
+        'total_tagihan' => 'Rp 0',
+        'jatuh_tempo_minggu_ini' => 0,
+        'lewat_jatuh_tempo' => 0,
+        'terbayar_bulan_ini' => 0,
     ];
+    $perPage = $perPage ?? 10;
+    $paginator = $paginator ?? null;
 @endphp
 <style>
     .pm-table-container {
@@ -298,7 +300,8 @@
                                     <button type="button"
                                             class="btn btn-sm fw-bold text-white mt-1"
                                             style="background: #0284C7; border-radius: 6px; font-size: 0.72rem; padding: 0.3rem 0.65rem; border: none;"
-                                            onclick='openAssistModal(@json($p))'>
+                                            data-payload='{{ json_encode($p, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) }}'
+                                            onclick="openAssistModal(JSON.parse(this.dataset.payload))">
                                         <i class="bi bi-headset me-1"></i>{{ !empty($p['assisted_by_name']) ? 'Perbarui' : 'Catat Bantuan' }}
                                     </button>
                                 @elseif(empty($p['assisted_by_name']))
@@ -322,36 +325,40 @@
         <div style="color: #0F172A; letter-spacing: 0.02em;">
             TOTAL DATA: <span style="font-weight: 800;">{{ $totalData }}</span>
         </div>
+        @php
+            $curPage = $paginator ? $paginator->currentPage() : 1;
+            $lastPage = $paginator ? $paginator->lastPage() : max(1, (int) ceil($totalData / $perPage));
+        @endphp
         <div class="d-flex align-items-center gap-4">
             <div class="d-flex align-items-center gap-2" style="color: #0F172A; letter-spacing: 0.02em;">
                 <span>ROWS PER PAGE</span>
                 <div class="dropdown">
-                    <button class="btn btn-white bg-white dropdown-toggle px-2 py-1 d-flex align-items-center gap-2 shadow-none"
+                    <button class="btn btn-light bg-white dropdown-toggle px-2 py-1 d-flex align-items-center gap-2 shadow-none"
                             type="button" data-bs-toggle="dropdown" aria-expanded="false"
                             style="border: 1.5px solid #CBD5E1; border-radius: 8px; font-size: 0.82rem; font-weight: 700; color: #0F172A; line-height: 1.2;">
-                        <span>10</span>
+                        <span>{{ $perPage }}</span>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border p-1" style="min-width: 80px; border-radius: 8px; border-color: #E2E8F0;">
-                        <li><a class="dropdown-item py-1 px-2 small fw-bold" href="#">10</a></li>
-                        <li><a class="dropdown-item py-1 px-2 small fw-bold" href="#">25</a></li>
-                        <li><a class="dropdown-item py-1 px-2 small fw-bold" href="#">50</a></li>
+                        @foreach([5, 10, 25, 50] as $optSize)
+                            <li><a class="dropdown-item py-1 px-2 small fw-bold {{ $perPage == $optSize ? 'active' : '' }}" href="{{ request()->fullUrlWithQuery(['per_page' => $optSize, 'page' => 1]) }}">{{ $optSize }}</a></li>
+                        @endforeach
                     </ul>
                 </div>
             </div>
             <div style="color: #0F172A; letter-spacing: 0.02em;">
-                PAGE 1 OF {{ max(1, ceil($totalData / 10)) }}
+                PAGE {{ $curPage }} OF {{ $lastPage }}
             </div>
             <div class="d-flex align-items-center gap-1">
-                <a href="javascript:void(0)" class="pagination-arrow-btn disabled" title="First Page">
+                <a href="{{ $curPage > 1 ? request()->fullUrlWithQuery(['page' => 1]) : 'javascript:void(0)' }}" class="pagination-arrow-btn {{ $curPage <= 1 ? 'disabled' : '' }}" title="First Page">
                     <i class="bi bi-chevron-double-left"></i>
                 </a>
-                <a href="javascript:void(0)" class="pagination-arrow-btn disabled" title="Previous Page">
+                <a href="{{ $curPage > 1 ? request()->fullUrlWithQuery(['page' => $curPage - 1]) : 'javascript:void(0)' }}" class="pagination-arrow-btn {{ $curPage <= 1 ? 'disabled' : '' }}" title="Previous Page">
                     <i class="bi bi-chevron-left"></i>
                 </a>
-                <a href="javascript:void(0)" class="pagination-arrow-btn disabled" title="Next Page">
+                <a href="{{ $curPage < $lastPage ? request()->fullUrlWithQuery(['page' => $curPage + 1]) : 'javascript:void(0)' }}" class="pagination-arrow-btn {{ $curPage >= $lastPage ? 'disabled' : '' }}" title="Next Page">
                     <i class="bi bi-chevron-right"></i>
                 </a>
-                <a href="javascript:void(0)" class="pagination-arrow-btn disabled" title="Last Page">
+                <a href="{{ $curPage < $lastPage ? request()->fullUrlWithQuery(['page' => $lastPage]) : 'javascript:void(0)' }}" class="pagination-arrow-btn {{ $curPage >= $lastPage ? 'disabled' : '' }}" title="Last Page">
                     <i class="bi bi-chevron-double-right"></i>
                 </a>
             </div>

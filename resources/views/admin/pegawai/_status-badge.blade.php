@@ -12,7 +12,7 @@
     @elseif($interactive)
         <form action="{{ route('admin.pegawai.toggle-status', $pegawai) }}" method="POST" class="d-inline"
               data-confirm-title="Konfirmasi Ubah Status Pegawai"
-              data-confirm="Apakah Anda yakin ingin mengubah status aktif akun {{ $pegawai->nama_lengkap ?? $pegawai->nama }}?"
+              data-confirm="Apakah Anda yakin ingin mengubah status aktif akun {{ $pegawai->name }}?"
               data-confirm-variant="warning"
               data-confirm-btn="Ya, Ubah Status">
             @csrf

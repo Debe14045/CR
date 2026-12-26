@@ -1,6 +1,6 @@
 @props([
     'name' => 'Siti Rahma',
-    'roleBadge' => 'Clien',
+    'roleBadge' => 'Client',
     'title' => 'Profile',
     'subtitle' => 'Kelola informasi akun dan preferensi Anda.'
 ])

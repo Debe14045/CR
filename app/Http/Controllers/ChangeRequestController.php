@@ -9,6 +9,8 @@ use App\Models\Notification;
 use App\Models\User;
 use App\Services\DashboardMetricsService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Carbon\Carbon;
 
 class ChangeRequestController extends Controller
@@ -16,13 +18,13 @@ class ChangeRequestController extends Controller
     public function index(Request $request, DashboardMetricsService $metricsService)
     {
         $user = auth()->user();
-        $activeRole = strtolower((string) ($request->query('view_as') ?: $request->query('role') ?: session('active_role', $user?->role ?? 'client')));
-        if ($activeRole === 'pm_head') {
-            $activeRole = 'pmh';
-        }
+        // Jangan pernah mempercayai query param view_as/role untuk otorisasi
+        $activeRole = $user ? $user->effectiveRole() : 'client';
+
         $routeName = (string) ($request->route()?->getName() ?? '');
-        $isPmhContext = str_starts_with($routeName, 'pmh.') || $activeRole === 'pmh';
-        $isPresalesContext = str_starts_with($routeName, 'presales.') || $activeRole === 'presales';
+        $isClientUser = $user && $user->isClient();
+        $isPmhContext = !$isClientUser && (str_starts_with($routeName, 'pmh.') || $activeRole === 'pmh');
+        $isPresalesContext = !$isClientUser && (str_starts_with($routeName, 'presales.') || $activeRole === 'presales');
 
         $viewMode = $request->query('view', 'total');
         if ($viewMode === 'total') {
@@ -37,46 +39,47 @@ class ChangeRequestController extends Controller
 
         $query = ChangeRequest::with(['client', 'project', 'user']);
 
-        if ($user && $user->isClient() && !$isPmhContext && !$isPresalesContext) {
+        if ($isClientUser) {
             $clientId = optional($user->clientPic)->client_id;
             if ($clientId) {
                 $query->where('client_id', $clientId);
             } else {
                 $query->where('user_id', $user->id);
             }
+        } elseif ($user && !$isPmhContext && !$isPresalesContext && $activeRole === 'pm') {
+            $query->forPm($user);
         }
 
         // Filter Draft vs Non-Draft
         if ($viewMode === 'draft' && !$isPmhContext && !$isPresalesContext) {
             $query->where('status', 'draft');
         } else {
-            // Terapkan visibilitas per role:
-            // - Presales hanya melihat CR setelah disetujui PM Head (Quotation s/d Selesai)
-            // - PM Head hanya melihat CR setelah selesai diverifikasi PM (tidak termasuk tahap verifikasi PM / draft)
             if ($isPresalesContext) {
                 $query->visibleForRole('presales');
             } elseif ($isPmhContext) {
                 $query->visibleForRole('pmh');
             }
 
-            // "Semua CR" dan tab alur lainnya hanya untuk CR yang sudah diajukan (bukan draft)
+            // "Semua CR" dan tab alur lainnya selalu mengecualikan draft
+            $query->where('status', '!=', 'draft');
+
             if ($request->filled('status')) {
-                $statusInput = strtolower($request->status);
-                if (in_array($statusInput, ['analisa', 'analysis', 'dianalisis', 'awaiting_pm'])) {
+                $statusInput = strtolower((string) $request->status);
+                if ($statusInput === 'draft') {
+                    $query->whereRaw('1 = 0');
+                } elseif (in_array($statusInput, ['analisa', 'analysis', 'dianalisis', 'awaiting_pm'], true)) {
                     $query->whereIn('status', ['analisa', 'analysis', 'dianalisis', 'awaiting_pm']);
-                } elseif (in_array($statusInput, ['validated', 'disetujui'])) {
+                } elseif (in_array($statusInput, ['validated', 'disetujui'], true)) {
                     $query->whereIn('status', ['validated', 'disetujui']);
-                } elseif (in_array($statusInput, ['development', 'develop', 'dikerjakan'])) {
+                } elseif (in_array($statusInput, ['development', 'develop', 'dikerjakan'], true)) {
                     $query->whereIn('status', ['development', 'develop', 'dikerjakan']);
-                } elseif (in_array($statusInput, ['uat', 'sit'])) {
+                } elseif (in_array($statusInput, ['uat', 'sit'], true)) {
                     $query->whereIn('status', ['uat', 'sit']);
-                } elseif (in_array($statusInput, ['golive', 'go-live', 'go_live', 'selesai'])) {
+                } elseif (in_array($statusInput, ['golive', 'go-live', 'go_live', 'selesai'], true)) {
                     $query->whereIn('status', ['golive', 'selesai', 'invoicing']);
                 } else {
                     $query->where('status', $statusInput);
                 }
-            } else {
-                $query->where('status', '!=', 'draft');
             }
 
             if ($viewMode === 'persetujuan') {
@@ -94,25 +97,28 @@ class ChangeRequestController extends Controller
             }
         }
 
-        // Pencarian (Search)
+        // Pencarian (Search) case-insensitive di PostgreSQL
         if ($request->filled('search')) {
-            $search = trim($request->search);
-            $query->where(function ($q) use ($search) {
-                $q->where('judul', 'like', "%{$search}%")
-                  ->orWhere('kode_cr', 'like', "%{$search}%")
-                  ->orWhere('deskripsi', 'like', "%{$search}%")
-                  ->orWhereHas('project', function ($pq) use ($search) {
-                      $pq->where('nama_proyek', 'like', "%{$search}%");
+            $search = trim((string) $request->search);
+            $likeOp = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->where(function ($q) use ($search, $likeOp) {
+                $q->where('judul', $likeOp, "%{$search}%")
+                  ->orWhere('kode_cr', $likeOp, "%{$search}%")
+                  ->orWhere('deskripsi', $likeOp, "%{$search}%")
+                  ->orWhereHas('project', function ($pq) use ($search, $likeOp) {
+                      $pq->where('nama_proyek', $likeOp, "%{$search}%");
                   });
             });
         }
 
         $perPage = (int) $request->input('per_page', 10);
+        if (!in_array($perPage, [5, 10, 15, 20, 25, 50, 100], true)) {
+            $perPage = 10;
+        }
         $changeRequests = $query->latest()->paginate($perPage)->withQueryString();
 
         $dashboardMetrics = [];
         if ($viewMode === 'dashboard') {
-            $activeRole = $request->query('view_as', $request->query('role', session('active_role', $user?->role ?? 'client')));
             $dashboardMetrics = $metricsService->getMetrics($user, $activeRole);
             $dashboardMetrics['dashboardRole'] = $activeRole;
         }
@@ -130,18 +136,37 @@ class ChangeRequestController extends Controller
         $activeRole = session('active_role', $user->role);
 
         if ($user->isClient()) {
-            // Jika Klien, HANYA ambil proyek perusahaannya sendiri
+            // Jika Klien, HANYA ambil proyek perusahaannya sendiri (fail-closed bila belum terhubung)
             $client = $user->clientPic?->client ?: $user->client;
             if (!$client) {
-                $client = Client::where('company', 'like', '%Default%')->first() ?: Client::first();
+                abort(403, 'Akun Anda belum terhubung dengan perusahaan klien mana pun. Hubungi Administrator.');
             }
-            $clients = $client ? collect([$client]) : collect();
-            $clientId = $client?->id;
-            $projects = $clientId
-                ? Project::where('client_id', $clientId)->where('is_active', true)->where('status', 'active')->orderBy('nama_proyek')->get()
-                : collect();
-        } elseif ($activeRole === 'pm' || $user->role === 'pm' || $user->isAdmin()) {
-            // Jika PM atau Admin, bisa memilih seluruh master klien dan memfilter proyek aktif per klien
+            $clients = collect([$client]);
+            $projects = Project::where('client_id', $client->id)->where('is_active', true)->where('status', 'active')->orderBy('nama_proyek')->get();
+        } elseif ($activeRole === 'pm' || $user->role === 'pm') {
+            // Isolasi antar-PM: PM hanya melihat klien & proyek aktif yang ditugaskan kepadanya
+            $uid = (int) $user->id;
+            $projects = Project::with('client')
+                ->where('is_active', true)
+                ->where('status', 'active')
+                ->where(function ($q) use ($uid) {
+                    $q->where('pm_id', $uid)
+                      ->orWhereHas('pms', fn ($pq) => $pq->where('users.id', $uid));
+                })
+                ->orderBy('nama_proyek')
+                ->get();
+            $pmClientIds = $projects->pluck('client_id')->filter()->unique()->all();
+            $clients = empty($pmClientIds)
+                ? collect()
+                : Client::with([
+                    'projects' => fn ($q) => $q->where('is_active', true)->where('status', 'active')->where(function ($pq) use ($uid) {
+                        $pq->where('pm_id', $uid)->orWhereHas('pms', fn ($pp) => $pp->where('users.id', $uid));
+                    }),
+                    'pics',
+                ])->whereIn('id', $pmClientIds)->orderBy('company')->get();
+            $client = $clients->first();
+        } elseif ($user->isAdmin()) {
+            // Admin dapat melihat seluruh master klien dan proyek aktif
             $clients = Client::with(['projects' => fn ($q) => $q->where('is_active', true)->where('status', 'active'), 'pics'])->orderBy('company')->get();
             $projects = Project::with('client')->where('is_active', true)->where('status', 'active')->orderBy('nama_proyek')->get();
             $client = $clients->first();
@@ -176,39 +201,12 @@ class ChangeRequestController extends Controller
             'prioritas' => in_array($prioritasInput, $validPriorities) ? $prioritasInput : 'normal'
         ]);
 
-        // 2. Normalisasi Project ID jika form mengirimkan nama_project
+        // 2. Resolusi Project ID secara aman (tanpa membuat Client/Project acak dari request)
         if (!$request->filled('project_id') && $request->filled('nama_project')) {
             $proj = Project::where('nama_proyek', $request->nama_project)
                            ->orWhere('kode_proyek', $request->nama_project)->first();
             if ($proj) {
                 $request->merge(['project_id' => $proj->id]);
-            } else {
-                $client = Client::first();
-                if (!$client) {
-                    $client = Client::create([
-                        'company' => $request->input('nama_perusahaan', 'PT Client Default'),
-                        'nickname' => $request->input('inisial_klien', 'CD'),
-                    ]);
-                }
-                $proj = Project::create([
-                    'client_id' => $client->id,
-                    'kode_proyek' => 'PRJ-' . strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $request->nama_project), 0, 4)) . rand(10, 99),
-                    'nama_proyek' => $request->nama_project,
-                ]);
-                $request->merge(['project_id' => $proj->id]);
-            }
-        } elseif (!$request->filled('project_id')) {
-            $firstProj = Project::first();
-            if ($firstProj) {
-                $request->merge(['project_id' => $firstProj->id]);
-            } else {
-                $client = Client::firstOrCreate(['company' => 'PT Mitra Solusi'], ['nickname' => 'MS']);
-                $newProj = Project::create([
-                    'client_id' => $client->id,
-                    'kode_proyek' => 'PRJ-CORE01',
-                    'nama_proyek' => 'Core System Enhancement',
-                ]);
-                $request->merge(['project_id' => $newProj->id]);
             }
         }
 
@@ -258,34 +256,41 @@ class ChangeRequestController extends Controller
             ])->withInput();
         }
 
-        // Validasi keamanan: Jika user klien, pastikan proyek memang milik perusahaannya
+        // Validasi keamanan: Jika user klien, wajib terhubung ke clientPic dan proyek harus milik perusahaannya
         if ($user->isClient()) {
             $myClientId = $user->clientPic?->client_id ?: ($user->client?->id);
-            if ($myClientId && $project->client_id != $myClientId) {
+            if (!$myClientId) {
+                abort(403, 'Akun Anda belum terhubung dengan perusahaan klien mana pun.');
+            }
+            if ((int) $project->client_id !== (int) $myClientId) {
                 return back()->withErrors([
                     'project_id' => 'Proyek yang dipilih tidak terdaftar untuk perusahaan Anda.'
                 ])->withInput();
+            }
+        } elseif (!$user->isAdmin() && ($user->isPm() || session('active_role') === 'pm')) {
+            $uid = (int) $user->id;
+            $isProjectPm = (int) ($project->pm_id ?? 0) === $uid || $project->pms()->where('users.id', $uid)->exists();
+            if (!$isProjectPm) {
+                abort(403, 'Anda hanya dapat mengajukan atau mengelola Change Request pada proyek yang ditugaskan kepada Anda.');
             }
         }
 
         $clientId = $project->client_id;
 
-        $nextNum = (ChangeRequest::max('id') ?? 0) + 1;
-        $kodeCr = 'CR-' . date('Y') . '-' . str_pad($nextNum, 4, '0', STR_PAD_LEFT);
-        while (ChangeRequest::where('kode_cr', $kodeCr)->exists()) {
-            $nextNum++;
-            $kodeCr = 'CR-' . date('Y') . '-' . str_pad($nextNum, 4, '0', STR_PAD_LEFT);
-        }
+        // Allowlist eksplisit untuk mencegah mass assignment
+        $data = [
+            'user_id' => $user->id,
+            'client_id' => $clientId,
+            'project_id' => $project->id,
+            'pm_id' => $project->pm_id,
+            'judul' => trim((string) $request->input('judul')),
+            'prioritas' => $request->input('prioritas', 'normal'),
+            'deskripsi' => ChangeRequest::sanitizeHtml((string) $request->input('deskripsi', '')),
+            'alasan' => $request->input('alasan'),
+            'catatan_pengajuan' => $request->input('catatan_pengajuan') ?? $request->input('cr_notes'),
+            'status' => $isDraft ? 'draft' : 'diajukan',
+        ];
 
-        $data = $request->except(['dokumen_cr', 'dokumen_lainnya', 'dokumen_fsd', 'cr_name', 'detail_cr', 'nama_project', 'nama_perusahaan', 'action']);
-        $data['kode_cr'] = $kodeCr;
-        $data['user_id'] = $user->id;
-        $data['client_id'] = $clientId;
-        $data['pm_id'] = $project->pm_id;
-        $data['status'] = $isDraft ? 'draft' : 'diajukan';
-        $data['deskripsi'] = $data['deskripsi'] ?? '';
-
-        // Parsing Tanggal Pengajuan
         if ($request->filled('date')) {
             try {
                 $data['tanggal_pengajuan'] = Carbon::parse($request->date);
@@ -296,23 +301,45 @@ class ChangeRequestController extends Controller
             $data['tanggal_pengajuan'] = Carbon::now();
         }
 
-        // Parsing Target Selesai (Request Date)
         if ($request->filled('request_date')) {
             try {
                 $data['target_selesai'] = Carbon::parse($request->request_date);
             } catch (\Exception $e) {}
         }
 
-        $uploadedDoc = $request->file('dokumen_cr') ?: $request->file('dokumen_fsd');
-        if ($uploadedDoc) {
-            $data['dokumen_cr'] = $uploadedDoc->store('change-requests/dokumen-cr', 'public');
-        }
+        $newFiles = [];
+        try {
+            $uploadedDoc = $request->file('dokumen_cr') ?: $request->file('dokumen_fsd');
+            if ($uploadedDoc) {
+                $data['dokumen_cr'] = $uploadedDoc->store('change-requests/dokumen-cr', 'public');
+                $newFiles[] = $data['dokumen_cr'];
+            }
 
-        if ($request->hasFile('dokumen_lainnya')) {
-            $data['dokumen_lainnya'] = $request->file('dokumen_lainnya')->store('change-requests/dokumen-lainnya', 'public');
-        }
+            if ($request->hasFile('dokumen_lainnya')) {
+                $data['dokumen_lainnya'] = $request->file('dokumen_lainnya')->store('change-requests/dokumen-lainnya', 'public');
+                $newFiles[] = $data['dokumen_lainnya'];
+            }
 
-        $cr = ChangeRequest::create($data);
+            $cr = DB::transaction(function () use ($data) {
+                if (DB::connection()->getDriverName() === 'pgsql') {
+                    DB::statement('SELECT pg_advisory_xact_lock(hashtext(?))', ['kode_cr_' . date('Y')]);
+                }
+                $nextNum = (ChangeRequest::max('id') ?? 0) + 1;
+                $kodeCr = 'CR-' . date('Y') . '-' . str_pad((string) $nextNum, 4, '0', STR_PAD_LEFT);
+                while (ChangeRequest::where('kode_cr', $kodeCr)->exists()) {
+                    $nextNum++;
+                    $kodeCr = 'CR-' . date('Y') . '-' . str_pad((string) $nextNum, 4, '0', STR_PAD_LEFT);
+                }
+                $data['kode_cr'] = $kodeCr;
+
+                return ChangeRequest::create($data);
+            });
+        } catch (\Throwable $e) {
+            foreach ($newFiles as $path) {
+                Storage::disk('public')->delete($path);
+            }
+            throw $e;
+        }
 
         // Buat notifikasi jika bukan draft (dikirim ke 1-2 PM penanggung jawab proyek)
         if (!$isDraft) {
@@ -351,10 +378,16 @@ class ChangeRequestController extends Controller
     public function update(Request $request, ChangeRequest $changeRequest)
     {
         $this->authorizeClientAccess($changeRequest);
+        $this->authorizePmAccess($changeRequest);
         $authUser = auth()->user();
-        if ($authUser && $authUser->isClient() && !in_array(strtolower((string) $changeRequest->status), ['draft', 'revision_needed'], true)) {
+        $curSt = strtolower((string) $changeRequest->status);
+        if ($authUser && $authUser->isClient() && !in_array($curSt, ['draft', 'revision_needed'], true)) {
             return redirect()->route('change-requests.show', $changeRequest)
                 ->with('error', 'Change Request yang sudah diajukan tidak dapat diedit kecuali sedang berstatus Draft atau Perlu Revisi.');
+        }
+        if ($authUser && !$authUser->isAdmin() && !$authUser->isClient() && !in_array($curSt, ['draft', 'diajukan', 'awaiting_pm', 'analisa', 'analysis', 'dianalisis', 'revision_needed'], true)) {
+            return redirect()->route('change-requests.show', $changeRequest)
+                ->with('error', 'Change Request yang sudah diverifikasi atau diproses lebih lanjut tidak dapat diedit.');
         }
 
         // 1. Normalisasi nama field dari form tampilan Figma ke kolom model
@@ -388,34 +421,6 @@ class ChangeRequestController extends Controller
                            ->orWhere('kode_proyek', $request->nama_project)->first();
             if ($proj) {
                 $request->merge(['project_id' => $proj->id]);
-            } else {
-                $client = $changeRequest->client ?? Client::first();
-                if (!$client) {
-                    $client = Client::create([
-                        'company' => $request->input('nama_perusahaan', 'PT Client Default'),
-                        'nickname' => $request->input('inisial_klien', 'CD'),
-                    ]);
-                }
-                $proj = Project::create([
-                    'client_id' => $client->id,
-                    'kode_proyek' => 'PRJ-' . strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $request->nama_project), 0, 4)) . rand(10, 99),
-                    'nama_proyek' => $request->nama_project,
-                ]);
-                $request->merge(['project_id' => $proj->id]);
-            }
-        } elseif (!$request->filled('project_id')) {
-            if (!empty($changeRequest->project_id)) {
-                $request->merge(['project_id' => $changeRequest->project_id]);
-            } elseif ($firstProj = Project::first()) {
-                $request->merge(['project_id' => $firstProj->id]);
-            } else {
-                $client = Client::firstOrCreate(['company' => 'PT Mitra Solusi'], ['nickname' => 'MS']);
-                $newProj = Project::create([
-                    'client_id' => $client->id,
-                    'kode_proyek' => 'PRJ-CORE01',
-                    'nama_proyek' => 'Core System Enhancement',
-                ]);
-                $request->merge(['project_id' => $newProj->id]);
             }
         }
 
@@ -462,26 +467,46 @@ class ChangeRequestController extends Controller
         }
 
         $user = auth()->user();
-        // Validasi keamanan: Jika user klien, pastikan proyek memang milik perusahaannya
+        // Validasi keamanan: Jika user klien, wajib terhubung ke clientPic dan proyek harus milik perusahaannya
         if ($user->isClient()) {
             $myClientId = $user->clientPic?->client_id ?: ($user->client?->id);
-            if ($myClientId && $project->client_id != $myClientId) {
+            if (!$myClientId) {
+                abort(403, 'Akun Anda belum terhubung dengan perusahaan klien mana pun.');
+            }
+            if ((int) $project->client_id !== (int) $myClientId) {
                 return back()->withErrors([
                     'project_id' => 'Proyek yang dipilih tidak terdaftar untuk perusahaan Anda.'
                 ])->withInput();
             }
+        } elseif (!$user->isAdmin() && ($user->isPm() || session('active_role') === 'pm')) {
+            $uid = (int) $user->id;
+            $isProjectPm = (int) ($project->pm_id ?? 0) === $uid || $project->pms()->where('users.id', $uid)->exists();
+            if (!$isProjectPm) {
+                abort(403, 'Anda hanya dapat mengajukan atau mengelola Change Request pada proyek yang ditugaskan kepada Anda.');
+            }
         }
 
-        $data = $request->except(['dokumen_cr', 'dokumen_lainnya', 'dokumen_fsd', 'cr_name', 'detail_cr', 'nama_project', 'nama_perusahaan', 'action', '_token', '_method']);
-        $data['client_id'] = $project->client_id;
-        $data['pm_id'] = $project->pm_id;
-        $data['deskripsi'] = $data['deskripsi'] ?? '';
+        // Allowlist eksplisit untuk mencegah mass assignment (termasuk memblokir injeksi status/pmh_approved_at)
+        $data = [
+            'project_id' => $project->id,
+            'client_id' => $project->client_id,
+            'pm_id' => $project->pm_id,
+            'judul' => trim((string) $request->input('judul')),
+            'prioritas' => $request->input('prioritas', 'normal'),
+            'deskripsi' => ChangeRequest::sanitizeHtml((string) $request->input('deskripsi', '')),
+            'alasan' => $request->input('alasan', $changeRequest->alasan),
+            'catatan_pengajuan' => $request->input('catatan_pengajuan') ?? $request->input('cr_notes') ?? $changeRequest->catatan_pengajuan,
+        ];
 
-        $isSubmittingDraft = !$isDraft && $changeRequest->status === 'draft';
-        if ($isDraft && $changeRequest->status === 'draft') {
+        $prevStatus = strtolower((string) $changeRequest->status);
+        $isSubmittingDraft = !$isDraft && in_array($prevStatus, ['draft', 'revision_needed'], true);
+        if ($isDraft && $prevStatus === 'draft') {
             $data['status'] = 'draft';
         } elseif ($isSubmittingDraft) {
             $data['status'] = 'diajukan';
+            $changeRequest->statusLogNotes = $prevStatus === 'revision_needed'
+                ? 'Change Request telah direvisi dan diajukan ulang untuk verifikasi PM.'
+                : 'Draft Change Request diajukan resmi.';
         }
 
         if ($request->filled('date')) {
@@ -496,18 +521,28 @@ class ChangeRequestController extends Controller
             } catch (\Exception $e) {}
         }
 
-        $uploadedDoc = $request->file('dokumen_cr') ?: $request->file('dokumen_fsd');
-        if ($uploadedDoc) {
-            $data['dokumen_cr'] = $uploadedDoc->store('change-requests/dokumen-cr', 'public');
+        $newFiles = [];
+        try {
+            $uploadedDoc = $request->file('dokumen_cr') ?: $request->file('dokumen_fsd');
+            if ($uploadedDoc) {
+                $data['dokumen_cr'] = $uploadedDoc->store('change-requests/dokumen-cr', 'public');
+                $newFiles[] = $data['dokumen_cr'];
+            }
+
+            if ($request->hasFile('dokumen_lainnya')) {
+                $data['dokumen_lainnya'] = $request->file('dokumen_lainnya')->store('change-requests/dokumen-lainnya', 'public');
+                $newFiles[] = $data['dokumen_lainnya'];
+            }
+
+            $changeRequest->update($data);
+        } catch (\Throwable $e) {
+            foreach ($newFiles as $path) {
+                Storage::disk('public')->delete($path);
+            }
+            throw $e;
         }
 
-        if ($request->hasFile('dokumen_lainnya')) {
-            $data['dokumen_lainnya'] = $request->file('dokumen_lainnya')->store('change-requests/dokumen-lainnya', 'public');
-        }
-
-        $changeRequest->update($data);
-
-        // Kirim notifikasi ke 1-2 PM proyek saat draft diajukan secara resmi
+        // Kirim notifikasi ke 1-2 PM proyek saat draft atau revisi diajukan ulang
         if ($isSubmittingDraft) {
             $targetPms = $this->resolveProjectPms($project, $changeRequest);
             if ($targetPms->isEmpty() && $user) {
@@ -515,21 +550,17 @@ class ChangeRequestController extends Controller
             }
 
             foreach ($targetPms as $pm) {
-                Notification::firstOrCreate(
-                    [
-                        'change_request_id' => $changeRequest->id,
-                        'user_id' => $pm->id,
-                        'category' => 'Pengajuan',
-                    ],
-                    [
-                        'target_role' => null,
-                        'title' => 'Pengajuan CR Baru',
-                        'message' => 'Pengajuan CR "' . $changeRequest->judul . '" (' . $changeRequest->kode_cr . ') telah resmi diajukan dan memerlukan review Anda.',
-                        'type' => 'info',
-                        'action_url' => route('change-requests.show', $changeRequest->id),
-                        'is_read' => false,
-                    ]
-                );
+                Notification::create([
+                    'change_request_id' => $changeRequest->id,
+                    'user_id' => $pm->id,
+                    'category' => 'Pengajuan',
+                    'target_role' => null,
+                    'title' => $prevStatus === 'revision_needed' ? 'Revisi CR Diajukan Ulang' : 'Pengajuan CR Baru',
+                    'message' => 'Pengajuan CR "' . $changeRequest->judul . '" (' . $changeRequest->kode_cr . ') telah diajukan dan memerlukan review Anda.',
+                    'type' => 'info',
+                    'action_url' => route('change-requests.show', $changeRequest->id),
+                    'is_read' => false,
+                ]);
             }
         }
 
@@ -544,15 +575,27 @@ class ChangeRequestController extends Controller
     public function show(ChangeRequest $changeRequest)
     {
         $this->authorizeClientAccess($changeRequest);
-        $changeRequest->load(['client.pics', 'project.pm.pegawai', 'project.pms.pegawai', 'pm.pegawai', 'pms.pegawai', 'user', 'verifier', 'pmhApprover', 'statusLogs.user', 'invoices.changeRequestGrs', 'invoices.grs', 'grs.invoices']);
         $user = auth()->user();
-        $activeRole = session('active_role', $user?->role);
+        $activeRole = $user ? $user->effectiveRole() : 'client';
 
-        if ($activeRole === 'pmh' || ($user && in_array($user->role, ['pmh', 'pm_head'])) || request('role') === 'pmh' || request('view_as') === 'pmh') {
+        // Terapkan aturan visibilitas PM, PMH, dan Presales pada URL langsung
+        if ($activeRole === 'pm' && $user && !$changeRequest->isAssignedToPm($user)) {
+            abort(403, 'Anda tidak memiliki izin untuk mengakses Change Request milik PM lain.');
+        }
+        if ($activeRole === 'pmh' && !ChangeRequest::visibleForRole('pmh')->whereKey($changeRequest->id)->exists()) {
+            abort(403, 'Change Request masih dalam tahap verifikasi PM sehingga belum tersedia untuk PM Head.');
+        }
+        if ($activeRole === 'presales' && !ChangeRequest::visibleForRole('presales')->whereKey($changeRequest->id)->exists()) {
+            abort(403, 'Change Request belum disetujui PM Head sehingga belum tersedia untuk Presales.');
+        }
+
+        $changeRequest->load(['client.pics', 'project.pm.pegawai', 'project.pms.pegawai', 'pm.pegawai', 'pms.pegawai', 'user', 'verifier', 'pmhApprover', 'statusLogs.user', 'invoices.changeRequestGrs', 'invoices.grs', 'grs.invoices']);
+
+        if ($activeRole === 'pmh') {
             return view('pmhead.review', compact('changeRequest'));
         }
 
-        if ($activeRole === 'presales' || ($user && $user->role === 'presales') || request('role') === 'presales' || request('view_as') === 'presales') {
+        if ($activeRole === 'presales') {
             return view('presales.review', compact('changeRequest'));
         }
 
@@ -562,21 +605,31 @@ class ChangeRequestController extends Controller
     public function edit(ChangeRequest $changeRequest)
     {
         $this->authorizeClientAccess($changeRequest);
+        $this->authorizePmAccess($changeRequest);
         $user = auth()->user();
         if ($user && $user->isClient() && !in_array(strtolower((string) $changeRequest->status), ['draft', 'revision_needed'], true)) {
             return redirect()->route('change-requests.show', $changeRequest)
                 ->with('error', 'Change Request yang sudah diajukan tidak dapat diedit kecuali sedang berstatus Draft atau Perlu Revisi.');
         }
-        $activeRole = session('active_role', $user->role);
 
         if ($user->isClient()) {
-            $client = $user->clientPic?->client ?: ($user->client ?: $changeRequest->client);
+            $client = $user->clientPic?->client ?: $user->client;
             if (!$client) {
-                $client = Client::find($changeRequest->client_id) ?: Client::first();
+                abort(403, 'Akun Anda belum terhubung dengan perusahaan klien mana pun.');
             }
-            $clientId = $client?->id ?? $changeRequest->client_id;
-            $projects = $clientId ? Project::where('client_id', $clientId)->orderBy('nama_proyek')->get() : collect();
-            $clients = $client ? collect([$client]) : collect();
+            $projects = Project::where('client_id', $client->id)->orderBy('nama_proyek')->get();
+            $clients = collect([$client]);
+        } elseif (!$user->isAdmin() && ($user->isPm() || session('active_role') === 'pm')) {
+            $uid = (int) $user->id;
+            $projects = Project::with('client')
+                ->where(function ($q) use ($uid) {
+                    $q->where('pm_id', $uid)
+                      ->orWhereHas('pms', fn ($pq) => $pq->where('users.id', $uid));
+                })
+                ->orderBy('nama_proyek')->get();
+            $pmClientIds = $projects->pluck('client_id')->filter()->unique()->all();
+            $clients = empty($pmClientIds) ? collect() : Client::with(['projects', 'pics'])->whereIn('id', $pmClientIds)->orderBy('company')->get();
+            $client = $changeRequest->client ?: $clients->first();
         } else {
             $clients = Client::with(['projects', 'pics'])->orderBy('company')->get();
             $projects = Project::with('client')->orderBy('nama_proyek')->get();
@@ -590,11 +643,22 @@ class ChangeRequestController extends Controller
     public function destroy(ChangeRequest $changeRequest)
     {
         $this->authorizeClientAccess($changeRequest);
-        $isDraft = $changeRequest->status === 'draft';
+        $this->authorizePmAccess($changeRequest);
+        $user = auth()->user();
+        $statusKey = strtolower((string) $changeRequest->status);
+
+        if (!$user?->isAdmin() && !in_array($statusKey, ['draft', 'revision_needed'], true)) {
+            return back()->with('error', 'Change Request yang sudah diajukan atau sedang diproses tidak dapat dihapus.');
+        }
+        if ($changeRequest->invoices()->exists()) {
+            return back()->with('error', 'Change Request yang sudah memiliki data invoice tidak dapat dihapus.');
+        }
+
+        $isDraft = $statusKey === 'draft';
         $changeRequest->delete();
 
-        $redirectUrl = $isDraft 
-            ? route('change-requests.index', ['view' => 'draft']) 
+        $redirectUrl = $isDraft
+            ? route('change-requests.index', ['view' => 'draft'])
             : route('change-requests.index');
 
         return redirect($redirectUrl)->with('success', 'Change Request berhasil dihapus.');
@@ -602,12 +666,87 @@ class ChangeRequestController extends Controller
 
     public function devboard()
     {
-        return view('cr.dashboard.devboard');
+        $user = auth()->user();
+        $query = ChangeRequest::with(['client', 'project', 'user'])
+            ->where('status', '!=', 'draft');
+
+        if ($user && $user->isClient()) {
+            $cid = optional($user->clientPic)->client_id;
+            if ($cid) {
+                $query->where('client_id', $cid);
+            } else {
+                $query->where('user_id', $user->id);
+            }
+        } elseif ($user && $user->isPm()) {
+            $query->forPm($user);
+        } elseif ($user && $user->isPmh()) {
+            if (strtolower((string) session('active_role', $user->role)) === 'pm') {
+                $query->forPm($user);
+            } else {
+                $query->visibleForRole('pmh');
+            }
+        } elseif ($user && $user->isPresales()) {
+            $query->visibleForRole('presales');
+        }
+
+        $changeRequests = $query->latest()->get();
+        $stageStats = [
+            'analisa' => $changeRequests->filter(fn ($c) => in_array(strtolower((string) $c->status), ['analisa', 'analysis', 'dianalisis', 'awaiting_pm'], true))->count(),
+            'development' => $changeRequests->filter(fn ($c) => in_array(strtolower((string) $c->status), ['development', 'develop', 'dikerjakan'], true))->count(),
+            'sit' => $changeRequests->filter(fn ($c) => strtolower((string) $c->status) === 'sit')->count(),
+            'uat' => $changeRequests->filter(fn ($c) => strtolower((string) $c->status) === 'uat')->count(),
+            'training' => $changeRequests->filter(fn ($c) => strtolower((string) $c->status) === 'training')->count(),
+            'golive' => $changeRequests->filter(fn ($c) => in_array(strtolower((string) $c->status), ['golive', 'go-live', 'go_live', 'invoicing', 'selesai'], true))->count(),
+        ];
+
+        return view('cr.dashboard.devboard', compact('changeRequests', 'stageStats'));
+    }
+
+    // Halaman khusus Verifikasi CR oleh PM
+    public function verify(ChangeRequest $changeRequest)
+    {
+        $this->authorizePmAccess($changeRequest);
+        $changeRequest->load(['client.pics', 'project.pm.pegawai', 'project.pms.pegawai', 'pm.pegawai', 'pms.pegawai', 'user']);
+        $statusKey = strtolower((string) ($changeRequest->status ?? ''));
+        $isVerificationLocked = in_array($statusKey, [
+            'validated',
+            'disetujui',
+            'awaiting_pmh',
+            'review_pmh',
+            'development',
+            'develop',
+            'dikerjakan',
+            'sit',
+            'uat',
+            'training',
+            'deploying',
+            'awaiting_golive_validation',
+            'golive',
+            'go-live',
+            'go_live',
+            'invoicing',
+            'selesai',
+        ], true);
+
+        if ($isVerificationLocked) {
+            return redirect()->route('change-requests.show', $changeRequest)
+                ->with('warning', 'Verifikasi CR telah selesai dan terkunci.');
+        }
+
+        return view('cr.verify', compact('changeRequest'));
     }
 
     // PM mengunggah Solution Paper & Mindesk Analisis atau mengembalikan CR untuk revisi
     public function storeAnalysis(Request $request, ChangeRequest $changeRequest)
     {
+        $this->authorizePmAccess($changeRequest);
+        $curStatusKey = strtolower((string) ($changeRequest->status ?? ''));
+        $allowedForAnalysis = ['diajukan', 'awaiting_pm', 'analisa', 'analysis', 'dianalisis', 'revision_needed', 'ditolak'];
+        if (!in_array($curStatusKey, $allowedForAnalysis, true)) {
+            return redirect()->route('change-requests.show', $changeRequest)
+                ->with('error', 'Verifikasi CR sudah terkunci dan tidak dapat diubah pada status saat ini.');
+        }
+
         $action = strtolower((string) $request->input('action', 'approve'));
         if (in_array($action, ['reject', 'revise', 'revision'], true)) {
             $request->validate([
@@ -652,9 +791,9 @@ class ChangeRequestController extends Controller
         $hasExistingSp = !empty($changeRequest->solution_paper_file);
 
         $rules = [
-            'mindesk_analisis' => 'required|integer|min:0',
-            'mindesk_development' => 'required|integer|min:0',
-            'mindesk_testing' => 'required|integer|min:0',
+            'mindesk_analisis' => 'required|integer|min:0|max:2147483647',
+            'mindesk_development' => 'required|integer|min:0|max:2147483647',
+            'mindesk_testing' => 'required|integer|min:0|max:2147483647',
             'catatan_analisis' => 'nullable|string',
             'solution_paper_required' => 'nullable|in:0,1',
         ];
@@ -673,39 +812,42 @@ class ChangeRequestController extends Controller
 
         $request->validate($rules, $messages);
 
-        $data = $request->except(['solution_paper_file', '_token', '_method', 'action']);
-        $data['solution_paper_required'] = $isSpRequired ? 1 : 0;
-        
+        $data = [
+            'mindesk_analisis' => (int) $request->input('mindesk_analisis'),
+            'mindesk_development' => (int) $request->input('mindesk_development'),
+            'mindesk_testing' => (int) $request->input('mindesk_testing'),
+            'catatan_analisis' => $request->input('catatan_analisis'),
+            'solution_paper_required' => $isSpRequired ? 1 : 0,
+            'status' => 'awaiting_pmh',
+            'verified_by' => auth()->id(),
+            'verified_at' => Carbon::now(),
+            'pmh_approved_at' => null,
+            'pmh_approved_by' => null,
+            'catatan_approval' => null,
+        ];
+
         if ($request->hasFile('solution_paper_file')) {
             $data['solution_paper_file'] = $request->file('solution_paper_file')->store('change-requests/solution-papers', 'public');
         }
 
-        $data['status'] = 'awaiting_pmh';
-        $data['verified_by'] = auth()->id();
-        $data['verified_at'] = Carbon::now();
-        $data['pmh_approved_at'] = null;
-        $data['pmh_approved_by'] = null;
-        $data['catatan_approval'] = null;
         $changeRequest->statusLogNotes = $request->input('catatan_analisis') ?: 'Verifikasi & estimasi mandays selesai oleh PM.';
         $changeRequest->update($data);
 
-        // Notifikasi ke PM Head
-        $pmHeadUser = User::whereIn('role', ['pmh', 'pm_head'])->first();
-        Notification::firstOrCreate(
-            [
+        // Notifikasi ke seluruh PM Head (selalu kirim notifikasi baru agar pengajuan ulang tetap terdeteksi)
+        $pmHeadUsers = User::whereIn('role', ['pmh', 'pm_head'])->get();
+        foreach ($pmHeadUsers as $pmHeadUser) {
+            Notification::create([
                 'change_request_id' => $changeRequest->id,
                 'category' => 'Approval PM Head',
-            ],
-            [
-                'user_id' => $pmHeadUser ? $pmHeadUser->id : 1,
-                'target_role' => 'pmh',
+                'user_id' => $pmHeadUser->id,
+                'target_role' => null,
                 'title' => 'Verifikasi CR & Estimasi Mandays Selesai',
                 'message' => 'CR "' . $changeRequest->judul . '" (' . $changeRequest->kode_cr . ') telah selesai diverifikasi oleh PM dan siap untuk diapprove.',
                 'type' => 'info',
                 'action_url' => route('change-requests.show', $changeRequest->id),
                 'is_read' => false,
-            ]
-        );
+            ]);
+        }
 
         return redirect()->route('change-requests.show', ['changeRequest' => $changeRequest->id, 'tab' => 'detail'])
                          ->with('success', 'Verifikasi CR berhasil disimpan dan diajukan ke PM Head.');
@@ -726,28 +868,15 @@ class ChangeRequestController extends Controller
                 ->with('error', 'Quotation untuk Change Request ini sudah disimpan dan terkunci.');
         }
 
+        $deliveryMethod = (string) $request->input('metode_pengiriman', 'email');
         $rules = [
-            'harga_penawaran' => 'required|numeric|gt:0',
-            'biaya_pengerjaan' => 'required|numeric|min:0',
-            'quotation_file' => 'nullable|mimes:pdf|max:5120',
-        ];
-        $messages = [
-            'harga_penawaran.required' => 'Total harga penawaran wajib diisi.',
-            'harga_penawaran.numeric' => 'Format total harga penawaran harus berupa angka.',
-            'harga_penawaran.gt' => 'Total harga penawaran wajib lebih besar dari Rp 0.',
-            'biaya_pengerjaan.numeric' => 'Format biaya pengerjaan harus berupa angka.',
-            'metode_pengiriman.required' => 'Metode pengiriman quotation wajib dipilih.',
-            'metode_pengiriman.in' => 'Metode pengiriman quotation tidak valid.',
-            'tujuan_pengiriman.required' => $request->input('metode_pengiriman') === 'whatsapp'
-                ? 'Nomor HP tujuan wajib diisi.'
-                : 'Alamat email tujuan wajib diisi.',
-        ];
-
-        // Wajibkan alamat email / nomor HP tujuan saat form Quotation Presales dikirimkan
-        if ($request->has('tujuan_pengiriman') || $request->has('metode_pengiriman')) {
-            $deliveryMethod = (string) $request->input('metode_pengiriman', 'email');
-            $rules['metode_pengiriman'] = 'required|in:email,whatsapp,portal';
-            $rules['tujuan_pengiriman'] = [
+            'harga_penawaran' => 'required|numeric|gt:0|max:9999999999999.99',
+            'biaya_pengerjaan' => 'required|numeric|min:0|max:9999999999999.99',
+            'quotation_file' => empty($changeRequest->quotation_file)
+                ? 'required|mimes:pdf|max:5120'
+                : 'nullable|mimes:pdf|max:5120',
+            'metode_pengiriman' => 'required|in:email,whatsapp,portal',
+            'tujuan_pengiriman' => [
                 'required',
                 'string',
                 'max:255',
@@ -768,20 +897,37 @@ class ChangeRequestController extends Controller
                         $fail('Format alamat email tujuan tidak valid (contoh: nama@perusahaan.com).');
                     }
                 },
-            ];
-        }
+            ],
+        ];
+        $messages = [
+            'harga_penawaran.required' => 'Total harga penawaran wajib diisi.',
+            'harga_penawaran.numeric' => 'Format total harga penawaran harus berupa angka.',
+            'harga_penawaran.gt' => 'Total harga penawaran wajib lebih besar dari Rp 0.',
+            'biaya_pengerjaan.numeric' => 'Format biaya pengerjaan harus berupa angka.',
+            'quotation_file.required' => 'Dokumen Quotation (PDF) wajib diunggah.',
+            'quotation_file.mimes' => 'Dokumen Quotation wajib berformat PDF (.pdf).',
+            'quotation_file.max' => 'Ukuran Dokumen Quotation maksimal 5 MB.',
+            'metode_pengiriman.required' => 'Metode pengiriman quotation wajib dipilih.',
+            'metode_pengiriman.in' => 'Metode pengiriman quotation tidak valid.',
+            'tujuan_pengiriman.required' => $deliveryMethod === 'whatsapp'
+                ? 'Nomor HP tujuan wajib diisi.'
+                : 'Alamat email tujuan wajib diisi.',
+        ];
 
         $request->validate($rules, $messages);
 
-        // Validasi termin pembayaran jika dikirimkan (nominal wajib > 0 dan terisi)
+        $hargaPenawaran = (float) $request->input('harga_penawaran');
+
+        // Validasi termin pembayaran jika dikirimkan (non-empty array, nominal > 0, due_date valid, total sesuai harga penawaran)
         $parsedTermins = null;
         if ($request->filled('termins_json')) {
             $parsedTermins = json_decode($request->termins_json, true);
-            if (!is_array($parsedTermins)) {
+            if (!is_array($parsedTermins) || count($parsedTermins) === 0) {
                 return redirect()->back()->withErrors([
-                    'termins_json' => 'Format skema termin pembayaran tidak valid.',
+                    'termins_json' => 'Format skema termin pembayaran tidak valid atau kosong.',
                 ])->withInput();
             }
+            $totalTerminNominal = 0.0;
             foreach ($parsedTermins as $idx => $t) {
                 $nom = $t['nominal'] ?? null;
                 if ($nom === '' || $nom === null || !is_numeric($nom) || (float) $nom <= 0) {
@@ -789,49 +935,71 @@ class ChangeRequestController extends Controller
                         'termins_json' => 'Nominal Termin ' . ($idx + 1) . ' wajib diisi dan harus lebih besar dari Rp 0.',
                     ])->withInput();
                 }
+                if (!empty($t['due_date'])) {
+                    try {
+                        Carbon::parse($t['due_date']);
+                    } catch (\Throwable $e) {
+                        return redirect()->back()->withErrors([
+                            'termins_json' => 'Tanggal jatuh tempo Termin ' . ($idx + 1) . ' tidak valid.',
+                        ])->withInput();
+                    }
+                }
+                $totalTerminNominal += (float) $nom;
+            }
+            if (count($parsedTermins) > 0 && abs($totalTerminNominal - $hargaPenawaran) > 1.0) {
+                return redirect()->back()->withErrors([
+                    'termins_json' => 'Total nominal seluruh termin (Rp ' . number_format($totalTerminNominal, 0, ',', '.') . ') harus sama dengan Total Harga Penawaran (Rp ' . number_format($hargaPenawaran, 0, ',', '.') . ').',
+                ])->withInput();
             }
         }
 
-        $data = $request->except(['quotation_file', 'termins_json', 'metode_pengiriman', 'tujuan_pengiriman']);
-        
+        $data = [
+            'harga_penawaran' => $hargaPenawaran,
+            'biaya_pengerjaan' => (float) $request->input('biaya_pengerjaan', 0),
+            'status' => 'development',
+            'terms_sent_at' => Carbon::now(),
+        ];
+
+        $newQuotationPath = null;
         if ($request->hasFile('quotation_file')) {
-            $data['quotation_file'] = $request->file('quotation_file')->store('change-requests/quotations', 'public');
+            $newQuotationPath = $request->file('quotation_file')->store('change-requests/quotations', 'public');
+            $data['quotation_file'] = $newQuotationPath;
         }
 
-        $data['status'] = 'development';
-        $data['terms_sent_at'] = Carbon::now();
-        $changeRequest->statusLogNotes = 'Quotation dan syarat pembayaran disimpan oleh Presales.';
-        $changeRequest->update($data);
+        try {
+            DB::transaction(function () use ($changeRequest, $data, $parsedTermins, $hargaPenawaran) {
+                $changeRequest->statusLogNotes = 'Quotation dan syarat pembayaran disimpan oleh Presales.';
+                $changeRequest->update($data);
 
-        // Sinkronisasi Termin of Payment ke Invoices
-        if (is_array($parsedTermins)) {
-            $changeRequest->invoices()->where('payment_status', 'pending')->delete();
-            foreach ($parsedTermins as $idx => $t) {
-                $invNum = 'INV-' . date('Ymd') . '-' . str_pad($changeRequest->id, 3, '0', STR_PAD_LEFT) . '-' . ($idx + 1);
-                while (\App\Models\Invoice::where('invoice_number', $invNum)->exists()) {
-                    $invNum .= '-' . rand(10, 99);
+                if (is_array($parsedTermins) && count($parsedTermins) > 0) {
+                    $changeRequest->invoices()->where('payment_status', 'pending')->whereNull('journal_file')->delete();
+                    foreach ($parsedTermins as $idx => $t) {
+                        $invNum = 'INV-' . date('Ymd') . '-' . str_pad((string) $changeRequest->id, 3, '0', STR_PAD_LEFT) . '-' . ($idx + 1);
+                        while (\App\Models\Invoice::where('invoice_number', $invNum)->exists()) {
+                            $invNum .= '-' . rand(10, 99);
+                        }
+                        $nom = (float) $t['nominal'];
+                        $pct = $hargaPenawaran > 0 ? round(min(100, ($nom / $hargaPenawaran) * 100), 2) : 0;
+                        $dueDate = !empty($t['due_date']) ? Carbon::parse($t['due_date']) : Carbon::now()->addDays(14 * ($idx + 1));
+                        \App\Models\Invoice::create([
+                            'change_request_id' => $changeRequest->id,
+                            'invoice_number' => $invNum,
+                            'term_name' => 'Termin ' . ($idx + 1),
+                            'percentage' => $pct,
+                            'nominal' => $nom,
+                            'job_description' => $t['deliverable'] ?? null,
+                            'invoice_date' => Carbon::now(),
+                            'planned_payment_date' => $dueDate,
+                            'payment_status' => 'pending',
+                        ]);
+                    }
                 }
-                $pct = 0;
-                if (!empty($t['badge'])) {
-                    preg_match('/(\d+(?:[.,]\d+)?)/', $t['badge'], $m);
-                    if (!empty($m[1])) $pct = (float)str_replace(',', '.', $m[1]);
-                }
-                if ($pct == 0 && $request->harga_penawaran > 0) {
-                    $pct = round(($t['nominal'] / $request->harga_penawaran) * 100, 2);
-                }
-                $dueDate = !empty($t['due_date']) ? Carbon::parse($t['due_date']) : Carbon::now()->addDays(14 * ($idx + 1));
-                \App\Models\Invoice::create([
-                    'change_request_id' => $changeRequest->id,
-                    'invoice_number' => $invNum,
-                    'term_name' => 'Termin ' . ($idx + 1),
-                    'percentage' => $pct,
-                    'nominal' => (float) $t['nominal'],
-                    'job_description' => $t['deliverable'] ?? null,
-                    'invoice_date' => Carbon::now(),
-                    'planned_payment_date' => $dueDate,
-                    'payment_status' => 'pending',
-                ]);
+            });
+        } catch (\Throwable $e) {
+            if ($newQuotationPath) {
+                Storage::disk('public')->delete($newQuotationPath);
             }
+            throw $e;
         }
 
         // Kirim notifikasi ke 1-2 PM penanggung jawab proyek/CR bahwa quotation selesai dan siap development
@@ -861,22 +1029,80 @@ class ChangeRequestController extends Controller
         return redirect()->back()->with('success', 'Data penawaran harga (Quotation) berhasil disimpan. CR telah dialihkan ke tahap Development dan notifikasi telah dikirimkan ke PM.');
     }
 
+    // Client menyetujui penawaran harga (Quotation) -> masuk Development
+    public function approveClientQuotation(Request $request, ChangeRequest $changeRequest)
+    {
+        $this->authorizeClientAccess($changeRequest);
+
+        $curKey = strtolower((string) ($changeRequest->status ?? ''));
+        if ($curKey !== 'quotation' || !$changeRequest->isPmhApproved() || (float) ($changeRequest->harga_penawaran ?? 0) <= 0) {
+            return redirect()->back()
+                ->with('error', 'Penawaran harga hanya dapat disetujui ketika CR berstatus Quotation, sudah disetujui PM Head, dan memiliki harga penawaran.');
+        }
+
+        $changeRequest->statusLogNotes = 'Penawaran harga (Quotation) disetujui; CR masuk tahap Development.';
+        $changeRequest->update(['status' => 'development']);
+
+        return redirect()->back()->with('success', 'Penawaran harga telah disetujui. CR masuk ke tahap pengerjaan (Development).');
+    }
+
     // PM Head memberikan Approval
     public function approvePmh(Request $request, ChangeRequest $changeRequest)
     {
+        $user = auth()->user();
+        if (!$user || (!$user->isPmh() && !$user->isAdmin())) {
+            abort(403, 'Hanya PM Head (dalam mode PM Head) yang dapat memberikan persetujuan.');
+        }
+
         if (!in_array(strtolower((string) $changeRequest->status), ['awaiting_pmh', 'review_pmh'], true)) {
             return redirect()->back()
                 ->withErrors(['status' => 'Change Request belum diverifikasi oleh PM sehingga belum dapat divalidasi oleh PM Head.'])
                 ->with('error', 'Change Request belum diverifikasi oleh PM.');
         }
 
-        $changeRequest->statusLogNotes = $request->catatan_approval ?: 'Disetujui oleh PM Head';
-        $changeRequest->update([
-            'pmh_approved_at' => Carbon::now(),
-            'pmh_approved_by' => auth()->id(),
-            'catatan_approval' => $request->catatan_approval,
-            'status' => 'validated',
+        $validated = $request->validate([
+            'catatan_approval' => 'nullable|string|max:2000',
         ]);
+        $notes = trim((string) ($validated['catatan_approval'] ?? ''));
+
+        DB::transaction(function () use ($changeRequest, $user, $notes) {
+            $changeRequest->statusLogNotes = $notes !== '' ? $notes : 'Disetujui oleh PM Head';
+            $changeRequest->update([
+                'pmh_approved_at' => Carbon::now(),
+                'pmh_approved_by' => $user->id,
+                'catatan_approval' => $notes !== '' ? $notes : 'Disetujui oleh PM Head',
+                'reject_reason' => null,
+                'status' => 'validated',
+            ]);
+
+            foreach ($this->resolveProjectPms($changeRequest->project, $changeRequest) as $pmUser) {
+                Notification::create([
+                    'user_id' => $pmUser->id,
+                    'change_request_id' => $changeRequest->id,
+                    'category' => 'Approval PM Head',
+                    'target_role' => null,
+                    'title' => 'Change Request Disetujui PM Head',
+                    'message' => 'CR "' . $changeRequest->judul . '" (' . $changeRequest->kode_cr . ') telah resmi disetujui oleh PM Head.',
+                    'type' => 'success',
+                    'action_url' => route('change-requests.show', $changeRequest->id),
+                    'is_read' => false,
+                ]);
+            }
+
+            foreach (User::where('role', 'presales')->get() as $psUser) {
+                Notification::create([
+                    'user_id' => $psUser->id,
+                    'change_request_id' => $changeRequest->id,
+                    'category' => 'Quotation CR',
+                    'target_role' => null,
+                    'title' => 'CR Siap Dibuatkan Quotation',
+                    'message' => 'CR "' . $changeRequest->judul . '" (' . $changeRequest->kode_cr . ') telah disetujui PM Head dan siap dilanjutkan ke tahap Quotation.',
+                    'type' => 'info',
+                    'action_url' => route('presales.review', $changeRequest->id),
+                    'is_read' => false,
+                ]);
+            }
+        });
 
         return redirect()->back()->with('success', 'Change Request telah disetujui oleh PM Head.');
     }
@@ -884,14 +1110,21 @@ class ChangeRequestController extends Controller
     // Method terpusat untuk mengubah status Change Request
     public function updateStatus(Request $request, ChangeRequest $changeRequest)
     {
+        $this->authorizePmAccess($changeRequest);
         $request->validate([
-            'status' => 'required|string|in:draft,diajukan,awaiting_pm,analisa,awaiting_pmh,validated,quotation,development,sit,uat,training,golive,invoicing,selesai,ditolak,revision_needed',
+            'status' => 'required|string|in:development,sit,uat,training,golive,ditolak,revision_needed',
             'catatan_revisi' => 'nullable|string',
             'reject_reason' => 'nullable|string',
-            'berita_acara_file' => 'nullable|mimes:pdf,doc,docx|max:5120',
+            'berita_acara_file' => 'required|file|mimes:pdf,doc,docx|max:5120',
+        ], [
+            'status.in' => 'Transisi status yang dipilih tidak diizinkan untuk tahap pengerjaan.',
+            'berita_acara_file.required' => 'Dokumen Berita Acara (PDF/DOC/DOCX) wajib diunggah setiap kali melakukan perubahan status.',
+            'berita_acara_file.file' => 'Dokumen Berita Acara tidak valid.',
+            'berita_acara_file.mimes' => 'Dokumen Berita Acara wajib berformat PDF, DOC, atau DOCX.',
+            'berita_acara_file.max' => 'Ukuran dokumen Berita Acara maksimal 5 MB.',
         ]);
 
-        // Validasi agar tahapan development teknis tidak dapat dimundurkan dan tidak dapat dijalankan sebelum validasi PMH
+        // Urutan tegas tahap pengembangan (tidak dapat mundur maupun melompati Go-Live/Invoicing/Selesai)
         $subStatusOrder = [
             'development' => 1,
             'dikerjakan' => 1,
@@ -900,14 +1133,19 @@ class ChangeRequestController extends Controller
             'uat' => 3,
             'training' => 4,
             'golive' => 5,
-            'selesai' => 5,
-            'invoicing' => 5,
+            'go-live' => 5,
+            'go_live' => 5,
+            'invoicing' => 6,
+            'selesai' => 7,
         ];
 
-        $curKey = strtolower($changeRequest->status ?? '');
-        $newKey = strtolower($request->status ?? '');
+        $curKey = strtolower((string) ($changeRequest->status ?? ''));
+        $newKey = strtolower((string) ($request->status ?? ''));
 
         if (in_array($newKey, ['ditolak', 'revision_needed'], true)) {
+            if (isset($subStatusOrder[$curKey]) && $subStatusOrder[$curKey] >= 5) {
+                return redirect()->back()->with('error', 'CR yang sudah mencapai Go-Live / Selesai tidak dapat ditolak atau dikembalikan ke revisi.');
+            }
             $reason = trim((string) ($request->input('reject_reason') ?: $request->input('catatan_revisi')));
             if ($reason === '') {
                 return redirect()->back()
@@ -918,28 +1156,28 @@ class ChangeRequestController extends Controller
 
         if (isset($subStatusOrder[$newKey])) {
             $eligibleBeforeDev = array_merge(['validated', 'disetujui', 'quotation'], array_keys($subStatusOrder));
-            if (!in_array($curKey, $eligibleBeforeDev, true)) {
+            if (!in_array($curKey, $eligibleBeforeDev, true) || !$changeRequest->isPmhApproved()) {
                 return redirect()->back()
                     ->withErrors(['status' => 'Status pengembangan hanya dapat diubah setelah Change Request diverifikasi PM dan divalidasi PM Head.'])
                     ->with('error', 'Status pengembangan belum dapat diubah sebelum CR divalidasi.');
             }
-        }
-
-        if (isset($subStatusOrder[$curKey]) && isset($subStatusOrder[$newKey])) {
-            $curStep = $subStatusOrder[$curKey];
-            $newStep = $subStatusOrder[$newKey];
-            if ($newStep < $curStep) {
+            if (isset($subStatusOrder[$curKey]) && $subStatusOrder[$newKey] < $subStatusOrder[$curKey]) {
                 return redirect()->back()->with('error', 'Status Change Request tidak dapat dimundurkan ke tahap sebelumnya.');
+            }
+            if (isset($subStatusOrder[$curKey]) && $subStatusOrder[$curKey] >= 5) {
+                return redirect()->back()->with('error', 'Tahap pengembangan teknis telah selesai (Go-Live / Selesai) sehingga status tidak dapat diubah lagi.');
             }
         }
 
-        $updateData = ['status' => $request->status];
+        $updateData = ['status' => $newKey];
+        $newBaPath = null;
 
         if ($request->hasFile('berita_acara_file')) {
-            $updateData['berita_acara_file'] = $request->file('berita_acara_file')->store('change-requests/berita-acara', 'public');
+            $newBaPath = $request->file('berita_acara_file')->store('change-requests/berita-acara', 'public');
+            $updateData['berita_acara_file'] = $newBaPath;
+            $updateData['berita_acara_date'] = Carbon::now();
         }
 
-        // Jika status ditolak / perlu revisi, simpan alasannya
         if (in_array($newKey, ['ditolak', 'revision_needed'], true)) {
             $reason = trim((string) ($request->input('reject_reason') ?: $request->input('catatan_revisi')));
             $updateData['reject_reason'] = $reason;
@@ -948,8 +1186,15 @@ class ChangeRequestController extends Controller
             $updateData['catatan_revisi'] = $request->catatan_revisi;
         }
 
-        $changeRequest->statusLogNotes = $request->input('catatan_revisi') ?: $request->input('reject_reason');
-        $changeRequest->update($updateData);
+        try {
+            $changeRequest->statusLogNotes = $request->input('catatan_revisi') ?: $request->input('reject_reason');
+            $changeRequest->update($updateData);
+        } catch (\Throwable $e) {
+            if ($newBaPath) {
+                Storage::disk('public')->delete($newBaPath);
+            }
+            throw $e;
+        }
 
         if ($newKey === 'golive') {
             $presalesUsers = User::where('role', 'presales')->get();
@@ -961,7 +1206,7 @@ class ChangeRequestController extends Controller
                         'category' => 'Pembayaran & GR',
                     ],
                     [
-                        'target_role' => 'presales',
+                        'target_role' => null,
                         'title' => 'CR Go-Live - Data Pembayaran & GR Terbuka',
                         'message' => 'CR "' . $changeRequest->judul . '" (' . $changeRequest->kode_cr . ') telah mencapai tahap Go-Live. Silakan unggah Data GR, Invoice, dan Bukti Pembayaran.',
                         'type' => 'success',
@@ -992,6 +1237,23 @@ class ChangeRequestController extends Controller
     }
 
     /**
+     * Isolasi penuh antar-PM: PM (atau PMH pada mode PM) hanya dapat mengakses CR yang ditugaskan kepadanya.
+     */
+    private function authorizePmAccess(ChangeRequest $changeRequest): void
+    {
+        $user = auth()->user();
+        if (!$user || $user->isAdmin()) {
+            return;
+        }
+
+        $activeRole = strtolower((string) session('active_role', $user->role));
+        $isActingAsPm = $user->isPm() || ($user->isPmh() && $activeRole === 'pm');
+        if ($isActingAsPm && !$changeRequest->isAssignedToPm($user)) {
+            abort(403, 'Anda tidak memiliki izin untuk mengakses atau mengelola Change Request milik PM lain.');
+        }
+    }
+
+    /**
      * Ambil koleksi (1-2) PM penanggung jawab dari CR/proyek, dengan fallback ke user PM pertama bila belum ditetapkan.
      */
     private function resolveProjectPms(?Project $project, ?ChangeRequest $changeRequest = null)
@@ -1006,7 +1268,7 @@ class ChangeRequestController extends Controller
             return $pms;
         }
 
-        $fallback = User::where('role', 'pm')->first();
-        return $fallback ? collect([$fallback]) : collect();
+        // Hindari mengirim notifikasi ke PM lain yang tidak ditugaskan (akan memicu 403 saat dibuka)
+        return User::where('role', 'admin')->get();
     }
 }

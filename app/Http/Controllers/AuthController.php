@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use App\Models\Client;
+use Illuminate\Support\Facades\Hash;
 use App\Models\ChangeRequest;
 
 class AuthController extends Controller
@@ -18,6 +18,9 @@ class AuthController extends Controller
     // Proses login
     public function login(Request $request)
     {
+        if ($request->has('email')) {
+            $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
+        }
         $credentials = $request->validate([
             'email' => 'required|email',
             'password' => 'required',
@@ -36,6 +39,7 @@ class AuthController extends Controller
             }
 
             $request->session()->regenerate();
+            $request->session()->forget('active_role');
 
             // Arahkan ke dashboard sesuai role
             return redirect()->intended(route('dashboard'))
@@ -81,19 +85,33 @@ class AuthController extends Controller
         $user = auth()->user();
         $clientRecord = optional($user->clientPic)->client;
 
-        if (!$clientRecord && $user->isClient()) {
-            $clientRecord = Client::first();
-        }
-        
-        $recentCRs = [];
-        if ($user->isClient() && $clientRecord) {
-            $recentCRs = ChangeRequest::where('client_id', $clientRecord->id)
+        $recentCRs = collect();
+        if ($user->isClient()) {
+            if ($clientRecord) {
+                $recentCRs = ChangeRequest::where('client_id', $clientRecord->id)
+                    ->orderBy('created_at', 'desc')
+                    ->take(5)
+                    ->get();
+            } else {
+                $recentCRs = ChangeRequest::where('user_id', $user->id)
+                    ->orderBy('created_at', 'desc')
+                    ->take(5)
+                    ->get();
+            }
+        } elseif ($user->isPm()) {
+            $recentCRs = ChangeRequest::forPm($user)
                 ->orderBy('created_at', 'desc')
                 ->take(5)
                 ->get();
-        } elseif ($user->isPm()) {
-            $recentCRs = ChangeRequest::where('pic_sales', $user->id)
-                ->orWhere('owner_cr', $user->name)
+        } elseif ($user->isPmh()) {
+            $recentCRs = ChangeRequest::where('status', '!=', 'draft')
+                ->visibleForRole('pmh')
+                ->orderBy('created_at', 'desc')
+                ->take(5)
+                ->get();
+        } elseif ($user->isPresales()) {
+            $recentCRs = ChangeRequest::where('status', '!=', 'draft')
+                ->visibleForRole('presales')
                 ->orderBy('created_at', 'desc')
                 ->take(5)
                 ->get();
@@ -102,5 +120,38 @@ class AuthController extends Controller
         }
 
         return view('client.profile', compact('user', 'clientRecord', 'recentCRs'));
+    }
+
+    public function updatePassword(Request $request)
+    {
+        $user = auth()->user();
+        $oldPasswordField = $request->has('current_password') ? 'current_password' : 'old_password';
+
+        $rules = [
+            $oldPasswordField => 'required|string',
+            'password' => $request->has('password_confirmation')
+                ? 'required|string|min:6|confirmed'
+                : 'required|string|min:6',
+        ];
+
+        $validated = $request->validate($rules, [
+            'old_password.required' => 'Password lama wajib diisi.',
+            'current_password.required' => 'Password lama wajib diisi.',
+            'password.required' => 'Password baru wajib diisi.',
+            'password.min' => 'Password baru minimal 6 karakter.',
+            'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
+        ]);
+
+        if (!Hash::check($validated[$oldPasswordField], $user->password)) {
+            return back()->withErrors([
+                $oldPasswordField => 'Password lama yang Anda masukkan tidak sesuai.',
+            ])->with('error', 'Password lama yang Anda masukkan tidak sesuai.');
+        }
+
+        $user->update([
+            'password' => Hash::make($validated['password']),
+        ]);
+
+        return back()->with('success', 'Password akun Anda berhasil diperbarui.');
     }
 }
